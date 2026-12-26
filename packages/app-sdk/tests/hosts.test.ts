@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { readFileSync } from "node:fs";
 import { browserHostError, browserHostProblems } from "../src/hosts.ts";
 import { artifactProblems, type BuiltApp } from "../src/app.ts";
+import { problemText } from "../src/problems.ts";
 import declarations from "../contract/declarations.json" with { type: "json" };
 
 const cases = JSON.parse(readFileSync(new URL("../contract/browser-hosts.json", import.meta.url), "utf8")) as {
@@ -39,19 +40,21 @@ function withConnector(host: string): BuiltApp {
   return app;
 }
 
+const problems = (app: BuiltApp) => artifactProblems(app, declarations.tables).map((p) => problemText(p));
+
 test("хосты Пачки: ни browser.ts, ни fetch, ни подключение, ни коннектор, кроме открытого API в fetch и подключении, как у платформы", () => {
   for (const h of [...cases.pachca, ...cases.openApi]) {
     assert.deepEqual(browserHostProblems([h]), [`browser.ts: "${h}": это API Пачки, в него функция ходит через ctx.pachca`], h);
     if (h.startsWith("*.")) continue; // в fetch масок нет вовсе
-    assert.ok(artifactProblems(withHost(h, false), declarations.tables).some((p) => p.includes(`fetch: "${h}": это API Пачки`)), h);
-    assert.ok(artifactProblems(withHost(h, true), declarations.tables).some((p) => p.includes(`подключение ${h}: это API Пачки`)), h);
-    assert.ok(artifactProblems(withConnector(h), declarations.tables).some((p) => p.includes(`коннектор sentry: hosts: "${h}": это API Пачки`)), h);
+    assert.ok(problems(withHost(h, false)).some((p) => p.includes(`fetch: "${h}": это API Пачки`)), h);
+    assert.ok(problems(withHost(h, true)).some((p) => p.includes(`подключение ${h}: это API Пачки`)), h);
+    assert.ok(problems(withConnector(h)).some((p) => p.includes(`коннектор sentry: hosts: "${h}": это API Пачки`)), h);
   }
   assert.ok(cases.openApi.length > 0);
   for (const h of cases.notPachca) {
     assert.deepEqual(browserHostProblems([h]), [], h);
     if (h.startsWith("*.")) continue;
-    assert.deepEqual(artifactProblems(withHost(h, true), declarations.tables), [], h);
-    assert.deepEqual(artifactProblems(withConnector(h), declarations.tables), [], h);
+    assert.deepEqual(problems(withHost(h, true)), [], h);
+    assert.deepEqual(problems(withConnector(h)), [], h);
   }
 });

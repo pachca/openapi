@@ -4,9 +4,12 @@
 import { readFileSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
-import { handlersOf, type BuiltApp, type BuiltConnector, type BuiltFunction } from '../app.js';
-
-type Node = { type: string; start: number; end: number; [key: string]: any };
+import { handlersOf, stepPlace, type BuiltApp, type BuiltConnector, type BuiltFunction } from '../app.js';
+import { DEFAULT_LIMITS, type Limits } from '../limits.js';
+import { Places, type Problem } from '../problems.js';
+import { bare, chain, children, isLiteral, keyName, walk, type Node } from './ast.js';
+import { checkCall, constsOf } from './known.js';
+import { handlerFlow, type Flow } from './transitions.js';
 
 const BUILDERS = new Set(['query', 'mutation', 'action', 'job', 'webhook', 'pachcaEvent', 'widget']);
 /** Поля объявления, которые сборка читает из кода: только литералы. */
@@ -21,8 +24,8 @@ const methodScope = ([section = '', method]: readonly string[]): string | undefi
 
 /** Что функция использует из `ctx`, как видно из кода её обработчика. */
 export interface Usage {
-  /** `ctx` передан туда, чей тип `Ctx<…>` из кода не прочитать: использование видно не целиком, предупреждений о лишнем нет. */
-  escaped: boolean;
+  /** Где `ctx` передан туда, чей тип `Ctx<…>` из кода не прочитать: использование видно не целиком, предупреждений о лишнем нет. */
+  escaped?: string;
   /** Хелперы, которым передан `ctx`: использованными считаются права из их типа `Ctx<…>`. */
   helpers: { name: string; index: number; from?: string; at: string }[];
   read: Set<string>;
@@ -35,13 +38,10 @@ export interface Usage {
   connectedCalls: { bot: string; from?: string; scope: string; at: string }[];
   /** Функции других приложений: `имя:сторона:модуль.функция`. */
   apps: Set<string>;
-  location?: string;
   calls: Set<string>;
   /** Функции кнопок и опросов виджета (`api.модуль.функция` в блоках): их вызывает человек, а не сам виджет. */
   buttons: Set<string>;
   schedules: { list: boolean; user: Set<string>; bot: Set<string> };
-  /** Шаги, на которые переходит `ctx.job.next`; `null`, если хотя бы один шаг не виден из кода. */
-  next: Set<string> | null;
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
   hosts: Set<string> | null;
   files: 'none' | 'read' | 'write';
@@ -50,61 +50,18 @@ export interface Usage {
 export interface LintResult {
   problems: string[];
   usage: Map<string, Usage>;
+  /** Файл и строка объявлений, их полей и элементов списков. */
+  places: Places;
+  /** Переходы заданий и их шагов. */
+  flows: Map<string, Flow>;
+  /** Вызовы `ctx.schedules` и `ctx.job`, где время или аргументы вычислит код: их проверит платформа. */
+  dynamic: string[];
 }
 
 let parser: ((file: string, code: string, o: { lang: 'ts' }) => { program: Node; errors: unknown[] }) | undefined;
 async function loadParser() {
   parser ??= ((await import('vite')) as unknown as { parseSync: typeof parser }).parseSync;
   return parser!;
-}
-
-const children = (n: Node): Node[] =>
-  Object.entries(n).flatMap(([k, v]) =>
-    k === 'parent' ? [] : Array.isArray(v) ? v.filter((x) => x && typeof x.type === 'string') : v && typeof v === 'object' && typeof v.type === 'string' ? [v] : []
-  );
-
-function walk(n: Node, visit: (n: Node, parent: Node | null) => void, parent: Node | null = null) {
-  visit(n, parent);
-  for (const c of children(n)) walk(c, visit, n);
-}
-
-/** Снять `as const`, `satisfies`, `!` и скобки. */
-const bare = (n: Node | null | undefined): Node | null | undefined => {
-  while (n && (n.type === 'TSAsExpression' || n.type === 'TSSatisfiesExpression' || n.type === 'TSNonNullExpression' || n.type === 'ParenthesizedExpression'))
-    n = n.expression;
-  return n;
-};
-
-function isLiteral(raw: Node | null | undefined): boolean {
-  const n = bare(raw);
-  if (!n) return false;
-  switch (n.type) {
-    case 'Literal':
-      return true;
-    case 'TemplateLiteral':
-      return n.expressions.length === 0;
-    case 'UnaryExpression':
-      return n.operator === '-' && bare(n.argument)?.type === 'Literal';
-    case 'ArrayExpression':
-      return n.elements.every((e: Node | null) => e !== null && isLiteral(e));
-    case 'ObjectExpression':
-      return n.properties.every((p: Node) => p.type === 'Property' && !p.computed && p.kind === 'init' && !p.method && isLiteral(p.value));
-    default:
-      return false;
-  }
-}
-
-const keyName = (p: Node): string | undefined => (p.computed ? undefined : p.key.type === 'Identifier' ? p.key.name : p.key.type === 'Literal' ? String(p.key.value) : undefined);
-
-/** Статическая цепочка `a.b.c` или `null`, если в ней есть вычисляемая часть. */
-function chain(n: Node): string[] | null {
-  n = bare(n)!;
-  if (n.type === 'Identifier') return [n.name];
-  if (n.type === 'MemberExpression' && !n.computed && n.property.type === 'Identifier') {
-    const head = chain(n.object);
-    return head && [...head, n.property.name];
-  }
-  return null;
 }
 
 /** Хост из адреса литералом или шаблоном с постоянным началом `https://host/`. */
@@ -120,8 +77,8 @@ function urlHost(raw: Node | undefined): string | null {
 }
 
 const newUsage = (): Usage => ({
-  escaped: false, helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Map(), user: new Map() }, connected: new Map(), connectedCalls: [], apps: new Set(),
-  calls: new Set(), buttons: new Set(), schedules: { list: false, user: new Set(), bot: new Set() }, next: new Set(), hosts: new Set(), files: 'none',
+  helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Map(), user: new Map() }, connected: new Map(), connectedCalls: [], apps: new Set(),
+  calls: new Set(), buttons: new Set(), schedules: { list: false, user: new Set(), bot: new Set() }, hosts: new Set(), files: 'none',
 });
 /** Запомнить право и первое место, где оно понадобилось. */
 const need = (scopes: Map<string, string>, scope: string, at: string) => void (scopes.has(scope) || scopes.set(scope, at));
@@ -242,15 +199,32 @@ interface FileLint {
   widgets: Usage[];
   /** Ссылки `api.модуль.функция` вне объявлений: из них хелперы собирают кнопки виджетов. */
   refs: Set<string>;
+  places: Places;
+  flows: Map<string, Flow>;
+  dynamic: string[];
 }
 
 const GENERATED_SERVER = /(^|\/)_generated\/server(\.\w+)?$/;
 const GENERATED_API = /(^|\/)_generated\/api(\.\w+)?$/;
 const APP_BINDINGS = /^apps(\.[tj]s)?$/;
 
-function lintFile(rel: string, program: Node, code: string): FileLint {
+/** Как объявление из `@pachca/app-sdk/server` называется в текстах: `подключение api.example.com`, `crons.nightly`. */
+const EXPORT_PLACES: Readonly<Record<string, (name: string, fields: ReadonlyMap<string, unknown>) => string>> = {
+  connection: (_, fields) => `подключение ${String(fields.get('host'))}`,
+  connector: (_, fields) => `коннектор ${String(fields.get('name'))}`,
+  audience: (name) => `аудитория ${name}`,
+  bot: (_, fields) => `bots.${String(fields.get('name'))}`,
+  cron: (name) => `crons.${name}`,
+  app: (name) => `apps.${name.replace(/App$/, '')}`,
+};
+
+function lintFile(rel: string, program: Node, code: string, limits: Limits): FileLint {
   const problems: string[] = [];
   const usage = new Map<string, Usage>();
+  const places = new Places();
+  const flows = new Map<string, Flow>();
+  const dynamic: string[] = [];
+  const consts = constsOf(program);
   const lineOf = (n: Node) => code.slice(0, n.start).split('\n').length;
   const at = (n: Node) => `${rel}:${lineOf(n)}`;
 
@@ -271,7 +245,13 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
   const refVars = new Set<string>();
   /** Другие приложения из `apps.ts`: имя в файле и имя привязки. */
   const appVars = new Map<string, string>();
+  /** Имя экспорта, если оно не то же, что у переменной: `export { build as buildReport }`. */
+  const exportedAs = new Map<string, string>();
+  /** Остальные объявления из `@pachca/app-sdk/server`: имя в файле и что это. */
+  const declarers = new Map<string, string>();
   for (const s of program.body as Node[]) {
+    if (s.type === 'ExportNamedDeclaration' && !s.source)
+      for (const sp of s.specifiers as Node[]) if (sp.local.type === 'Identifier') exportedAs.set(sp.local.name, sp.exported.name ?? sp.exported.value);
     // Строители только из _generated/server: реэкспорт прячет от сборки, какое объявление чьё
     if ((s.type === 'ExportNamedDeclaration' || s.type === 'ExportAllDeclaration') && s.source && GENERATED_SERVER.test(String(s.source.value)))
       problems.push(`${at(s)}: не реэкспортируйте _generated/server: строители импортируйте в каждом модуле прямо оттуда, так сборка читает объявления`);
@@ -286,6 +266,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
       if (GENERATED_API.test(from)) refVars.add(sp.local.name);
       if (from.startsWith('.') && APP_BINDINGS.test(join(dirname(rel), from)) && imported.endsWith('App')) appVars.set(sp.local.name, imported.slice(0, -3));
+      if (from === '@pachca/app-sdk/server' && Object.hasOwn(EXPORT_PLACES, imported)) declarers.set(sp.local.name, imported);
       if (server && BUILDERS.has(imported)) builders.set(sp.local.name, imported);
       else if (from === '@pachca/app-sdk/server' && imported === 'connection') connectionFns.add(sp.local.name);
       else if (from === '@pachca/app-sdk/server' && imported === 'connector') connectorFns.add(sp.local.name);
@@ -349,11 +330,44 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     },
   };
 
+  /** Как элемент списка называется в `app.json`: строка, `модуль.функция` или имя аудитории. */
+  const itemName = (x: Node | null | undefined): string | undefined => {
+    if (x?.type === 'Literal') return String(x.value);
+    if (x?.type === 'Identifier') return importedVars.get(x.name)?.imported ?? x.name;
+    const ref = x && chain(x);
+    return ref?.length === 3 ? `${ref[1]}.${ref[2]}` : undefined;
+  };
+  /** Запомнить места полей объявления `name` и элементов в их списках. */
+  const placeFields = (name: string, o: Node, prefix = '') => {
+    for (const p of o.properties as Node[]) {
+      const key = p.type === 'Property' ? keyName(p) : undefined;
+      if (key === undefined) continue;
+      const field = prefix + key;
+      places.add({ at: name, field }, at(p));
+      if (field === 'args' || field === 'returns' || field === 'steps' || field === 'body') continue;
+      const value = bare(p.value);
+      if (value?.type === 'ObjectExpression') placeFields(name, value, `${field}.`);
+      for (const e of (value?.type === 'ArrayExpression' ? value.elements : []) as (Node | null)[]) {
+        const x = bare(e);
+        const item = itemName(x);
+        if (!x || item === undefined) continue;
+        // Функции других приложений в `app.json` лежат по приложениям: apps.metabase.user
+        const app = prefix === 'apps.' && x.type === 'MemberExpression' ? appVars.get(chain(x)?.[0] ?? '') : undefined;
+        const holder = app === undefined ? field : `apps.${app}.${key}`;
+        places.add({ at: name, field: holder }, at(x));
+        places.add({ at: name, field: holder, item }, at(x));
+      }
+    }
+  };
+
   /** Объявление функции `name` или шага задания: поля, права и обработчик. */
   const readDeclaration = (def: Node, kind: string, name: string | undefined, place: Node) => {
     const u = newUsage();
-    u.location = at(place);
-    if (name) usage.set(name, u);
+    if (name) {
+      usage.set(name, u);
+      places.add({ at: name }, at(place));
+      placeFields(name, def);
+    }
     if (kind === 'widget') widgets.push(u);
     for (const p of def.properties as Node[]) {
       if (p.type !== 'Property') {
@@ -380,7 +394,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
           const step = s.type === 'Property' ? keyName(s) : undefined;
           const body = s.type === 'Property' ? bare(s.value) : undefined;
           if (step === undefined || body?.type !== 'ObjectExpression') problems.push(`${at(s)}: шаг задания пишется объектом прямо в steps: save: { docs, type, args, handler }`);
-          else readDeclaration(body, kind, name && `${name}, шаг ${step}`, s);
+          else readDeclaration(body, kind, name && stepPlace(name, step), s);
         }
       }
       if (key === 'handler') {
@@ -391,6 +405,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         }
         if (kind === 'widget') collectRefs(fn.body, u.buttons);
         const param = fn.params[0];
+        if (kind === 'job' && name) flows.set(name, handlerFlow(fn, { ctx: param?.type === 'Identifier' ? param.name : undefined, at, consts, apps: appVars }));
         if (param && param.type !== 'Identifier') problems.push(`${at(param)}: ctx берите целиком (handler: async (ctx, args) => …), без деструктуризации`);
         else if (param) roots.push({ param, body: fn.body, usage: u });
       }
@@ -414,6 +429,16 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         const o = bare(init.arguments[0]);
         const value = o?.type === 'ObjectExpression' ? bare(o.properties.find((p: Node) => p.type === 'Property' && keyName(p) === 'name')?.value) : undefined;
         if (typeof value?.value === 'string') botVars.set(n.id.name, value.value);
+      }
+      const declarer = init?.type === 'CallExpression' && init.callee.type === 'Identifier' ? declarers.get(init.callee.name) : undefined;
+      const fields = declarer ? bare(init!.arguments[0]) : undefined;
+      if (declarer && fields?.type === 'ObjectExpression') {
+        const own = exportedAs.get(n.id.name) ?? n.id.name;
+        const literals = new Map((fields.properties as Node[]).flatMap((p) => (p.type === 'Property' ? [[keyName(p) ?? '', bare(p.value)?.value] as const] : [])));
+        const title = EXPORT_PLACES[declarer]!(own, literals);
+        places.add({ at: title }, at(n));
+        placeFields(title, fields);
+        if (module) places.add({ at: `${module}.${own}` }, at(n));
       }
     }
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
@@ -445,7 +470,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
     }
     declarations.add(n);
     const decl = parent?.type === 'VariableDeclarator' ? parent : null;
-    readDeclaration(def, kind, module && decl?.id.type === 'Identifier' ? `${module}.${decl.id.name}` : undefined, n);
+    readDeclaration(def, kind, module && decl?.id.type === 'Identifier' ? `${module}.${exportedAs.get(decl.id.name) ?? decl.id.name}` : undefined, n);
   });
 
   collectRefs(program, refs);
@@ -479,7 +504,7 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
       if ((parent.type === 'Property' && parent.key === n && !parent.shorthand) || parent.type === 'TSTypeReference') return;
       if (parent.type === 'CallExpression' && parent.arguments.includes(n)) {
         const callee = bare(parent.callee);
-        if (callee?.type !== 'Identifier') u.escaped = true;
+        if (callee?.type !== 'Identifier') u.escaped ??= at(n);
         else {
           const imp = importedVars.get(callee.name);
           u.helpers.push({ name: imp?.imported ?? callee.name, index: parent.arguments.indexOf(n), from: imp?.from, at: at(n) });
@@ -527,9 +552,14 @@ function lintFile(rel: string, program: Node, code: string): FileLint {
         return;
       }
       record(path.slice(1), call, u, at(call ?? top), (msg) => problems.push(`${at(call ?? top)}: ${msg}`));
+      const timed = path[1] === 'schedules' ? path[2] === 'create' || path[2] === 'update' : path[1] === 'job';
+      if (!call || !timed) return;
+      const values = checkCall(path[2]!, call.arguments, consts, limits);
+      for (const problem of values.problems) problems.push(`${at(call)}: ${path.join('.')}: ${problem}`);
+      if (values.dynamic) dynamic.push(at(call));
     });
   }
-  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, bots: botVars, helpers, widgets, refs };
+  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, bots: botVars, helpers, widgets, refs, places, flows, dynamic };
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -610,10 +640,6 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
     for (const n of names) u.schedules[side].add(n);
   } else if (head === 'schedules' && a === 'list') {
     u.schedules.list = true;
-  } else if (head === 'job' && a === 'next' && call) {
-    const steps = stringsOf(arg(0));
-    if (!steps) u.next = null;
-    else for (const step of steps) u.next?.add(step);
   } else if (head === 'job' && a === 'call' && call) {
     const names = jobNames(arg(0));
     if (!names) return problem('задание в ctx.job.call только как есть: ctx.job.call(internal.модуль.задание, …) или ctx.job.call(ctx.apps(analystApp).user.модуль.задание, …)');
@@ -630,17 +656,14 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
   }
 }
 
-/** Строка литералом или выбор из двух (`done ? "save" : "wait"`). */
-function stringsOf(n: Node | null | undefined): string[] | null {
-  if (n?.type === 'ConditionalExpression') return both(stringsOf(bare(n.consequent)), stringsOf(bare(n.alternate)));
-  return n?.type === 'Literal' && typeof n.value === 'string' ? [n.value] : null;
-}
-
 /** Проверки исходников сервера: собственные файлы из графа сборки, без `node_modules` и `_generated`. */
-export async function lintSources(dir: string, inputs: string[]): Promise<LintResult> {
+export async function lintSources(dir: string, inputs: string[], limits: Limits = DEFAULT_LIMITS): Promise<LintResult> {
   const parse = await loadParser();
   const problems: string[] = [];
   const usage = new Map<string, Usage>();
+  const places = new Places();
+  const flows = new Map<string, Flow>();
+  const dynamic: string[] = [];
   const declared = new Map<string, FileLint['declared']>();
   const imported: Imported[] = [];
   const helpers = new Map<string, FileLint['helpers']>();
@@ -652,7 +675,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     if (!/\.(c|m)?tsx?$/.test(rel) || /(^|\/)node_modules\/|^_generated\//.test(rel) || rel.startsWith('..') || rel.startsWith('/')) continue;
     const code = readFileSync(join(dir, rel), 'utf8');
     const { program } = parse(rel, code, { lang: rel.endsWith('x') ? ('tsx' as 'ts') : 'ts' });
-    const r = lintFile(rel, program, code);
+    const r = lintFile(rel, program, code, limits);
     problems.push(...r.problems);
     const file = rel.replace(/\.(c|m)?tsx?$/, '');
     for (const [k, v] of r.usage) {
@@ -665,6 +688,9 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     imported.push(...r.imported);
     widgets.push(...r.widgets);
     for (const ref of r.refs) refs.add(ref);
+    places.merge(r.places);
+    for (const [at, flow] of r.flows) flows.set(at, flow);
+    dynamic.push(...r.dynamic);
   }
   for (const u of widgets) for (const ref of refs) u.buttons.add(ref);
   // Права хелперов: из их типа Ctx<…>, когда прочитаны все файлы. Тип не прочитать: использование функции видно не целиком
@@ -679,7 +705,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
     for (const h of u.helpers) {
       const rights = fileWith(helpers, h.from)?.get(h.name)?.[h.index];
       if (!rights) {
-        u.escaped = true;
+        u.escaped ??= h.at;
         continue;
       }
       for (const t of rights.read) u.read.add(t);
@@ -706,7 +732,7 @@ export async function lintSources(dir: string, inputs: string[]): Promise<LintRe
         : `${i.at}: ${i.local} не аудитория: в audiences только audience({...}), объявленные в server/`
     );
   }
-  return { problems, usage };
+  return { problems, usage, places, flows, dynamic };
 }
 
 /** Методы Пачки без права в объявлении: место вызова и готовая строка объявления. */
@@ -728,33 +754,34 @@ export function missingScopes(usage: ReadonlyMap<string, Usage>, functions: Read
   return out;
 }
 
-/** Объявленное, но не использованное: метод Пачки, функция другого приложения, таблица, подключение, коннектор, бот, функция из `calls` и `schedules`, шаг, файлы. */
+/** Объявленное, но не использованное: метод Пачки, функция другого приложения, таблица, подключение, коннектор, бот, функция из `calls` и `schedules`, файлы. */
 export function usageWarnings(
   usage: ReadonlyMap<string, Usage>,
   functions: Readonly<Record<string, BuiltFunction>>,
   connectors: Readonly<Record<string, BuiltConnector>> = {},
   bots: NonNullable<BuiltApp['bots']> = {}
-): string[] {
-  const out: string[] = [];
+): Problem[] {
+  const out: Problem[] = [];
   const owner = new Map(Object.entries(connectors).flatMap(([name, c]) => c.hosts.map((h) => [h, name] as const)));
   const handlers = Object.entries(functions).flatMap(([fn, f]) => handlersOf(fn, f));
   for (const f of handlers) {
     const fn = f.at;
     const u = usage.get(fn);
     if (!u || u.escaped) continue;
-    const unused = (what: string, list: readonly string[] | undefined, used: { has(x: string): boolean }) => {
-      for (const x of list ?? []) if (!used.has(x)) out.push(`${fn}: ${what} ${x} объявлено, но не используется: уберите из объявления`);
+    const warn = (text: string, field: string, item?: string) => void out.push({ place: { at: fn, field, item }, text: [`${fn}: ${text}`] });
+    const unused = (field: string, list: readonly string[] | undefined, used: { has(x: string): boolean }) => {
+      for (const x of list ?? []) if (!used.has(x)) warn(`${field} ${x} объявлено, но не используется: уберите из объявления`, field, x);
     };
     unused('db.read', f.db?.read?.filter((t) => !(f.db?.write ?? []).includes(t)), u.read);
     unused('db.write', f.db?.write?.filter((t) => !u.read.has(t)), new Set([...u.write]));
-    for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) out.push(`${fn}: ${t} только читается: перенесите в db.read`);
+    for (const t of f.db?.write ?? []) if (!u.write.has(t) && u.read.has(t)) warn(`${t} только читается: перенесите в db.read`, 'db.write', t);
     unused('pachca.bot', f.pachca?.bot, u.scopes.bot);
     unused('pachca.user', f.pachca?.user?.filter((s) => s !== 'profile:read' || u.scopes.user.size === 0), u.scopes.user);
     for (const [name, scopes] of Object.entries(f.pachca?.as ?? {})) unused(`pachca.as.${name}`, scopes, u.connected.get(name) ?? new Map());
     for (const [app, sides] of Object.entries(f.apps ?? {})) {
       for (const side of ['user', 'bot'] as const) unused(`apps.${app}.${side}`, sides[side], { has: (fn) => u.apps.has(`${app}:${side}:${fn}`) });
     }
-    if (f.schedules?.list && !u.schedules.list) out.push(`${fn}: schedules.list объявлено, но не используется: уберите из объявления`);
+    if (f.schedules?.list && !u.schedules.list) warn('schedules.list объявлено, но не используется: уберите из объявления', 'schedules.list');
     for (const side of ['user', 'bot'] as const) unused(`schedules.${side}`, f.schedules?.[side], u.schedules[side]);
     unused('calls', f.calls, new Set([...u.calls, ...u.buttons]));
     if (u.hosts) {
@@ -766,21 +793,17 @@ export function usageWarnings(
       }
       unused('fetch', f.fetch?.filter((h) => !owner.has(h)), u.hosts);
       for (const [name, hosts] of byConnector) {
-        if (!hosts.some((h) => u.hosts!.has(h))) out.push(`${fn}: fetch: коннектор ${name} объявлен, но его хосты не используются: уберите из объявления`);
+        if (!hosts.some((h) => u.hosts!.has(h))) warn(`fetch: коннектор ${name} объявлен, но его хосты не используются: уберите из объявления`, 'fetch');
       }
     }
-    if (f.files && u.files === 'none') out.push(`${fn}: files объявлено, но не используется: уберите из объявления`);
-    if (f.files === 'write' && u.files === 'read') out.push(`${fn}: файлы только читаются: files: "read"`);
-  }
-  for (const [fn, f] of Object.entries(functions)) {
-    const usages = handlersOf(fn, f).map((h) => usage.get(h.at));
-    if (!f.steps || usages.some((u) => !u || u.escaped || !u.next)) continue;
-    for (const step of Object.keys(f.steps)) if (!usages.some((u) => u!.next!.has(step))) out.push(`${fn}: на шаг ${step} нет перехода: вызовите ctx.job.next("${step}", …) или уберите его из steps`);
+    if (f.files && u.files === 'none') warn('files объявлено, но не используется: уберите из объявления', 'files');
+    if (f.files === 'write' && u.files === 'read') warn('файлы только читаются: files: "read"', 'files');
   }
   for (const [name, { scopes }] of Object.entries(bots)) {
     const needed = handlers.flatMap((f) => f.pachca?.as?.[name] ?? []);
-    if (!needed.length) out.push(`бот ${name} не нужен ни одной функции: уберите bot({ name: "${name}" }) или объявите его в pachca: { as: { ${name}: […] } }`);
-    else for (const scope of scopes) if (!needed.includes(scope)) out.push(`бот ${name}: право ${scope} не нужно ни одной функции: уберите его из scopes`);
+    const place = { at: `bots.${name}`, field: 'scopes' };
+    if (!needed.length) out.push({ place: { at: place.at }, text: [`бот ${name} не нужен ни одной функции: уберите bot({ name: "${name}" }) или объявите его в pachca: { as: { ${name}: […] } }`] });
+    else for (const scope of scopes) if (!needed.includes(scope)) out.push({ place: { ...place, item: scope }, text: [`бот ${name}: право ${scope} не нужно ни одной функции: уберите его из scopes`] });
   }
   return out;
 }

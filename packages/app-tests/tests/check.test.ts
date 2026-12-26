@@ -83,7 +83,64 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, schedu
     );
     const result = await checked(dir);
     expect(result.ok).toBe(false);
-    expect(result.problems.join('\n')).toContain('more.plan: schedules.bot: more.issues: работает с правами сотрудника, бот её не запустит');
+    expect(result.problems).toContain(
+      'server/more.ts:5: more.plan: schedules.bot: more.issues (server/more.ts:4): работает с правами сотрудника (коннектор tracker), бот её не запустит. Запускайте от сотрудника (schedules.user и as: "user") или перейдите в задании на права бота'
+    );
+  });
+
+  test('отказ называет файл и строку каждого звена, причину и что исправить', async () => {
+    const dir = copy('tasks', 'check-places');
+    writeFileSync(
+      join(dir, 'server/reports.ts'),
+      `import { cron, v } from "@pachca/app-sdk/server";
+import { internal } from "../_generated/api";
+import { job, mutation } from "../_generated/server";
+
+export const nightly = cron({
+  name: "Отчёт", as: "bot", args: {}, cron: "0 9 * *",
+  handler: "reports.build",
+});
+export const build = job({
+  docs: "Собирает отчёт", type: "action", args: {}, returns: v.null(),
+  handler: async (ctx) => ctx.job.next("load", {}),
+  steps: {
+    load: {
+      docs: "Загружает", type: "action", args: {},
+      calls: [internal.reports.chats],
+      handler: async (ctx) => ctx.job.call(internal.reports.chats, {}),
+    },
+    save: { docs: "Сохраняет", type: "mutation", args: {}, handler: async (): Promise<null> => null },
+  },
+});
+export const chats = job({
+  docs: "Читает чаты", type: "action", args: {}, returns: v.null(),
+  pachca: {
+    user: ["chats:read"],
+  },
+  handler: async (ctx) => { await ctx.pachca.user.chats.listChats(); return null; },
+});
+export const later = mutation({
+  docs: "Позже", callers: { ui: true }, args: {},
+  schedules: {
+    bot: [
+      internal.reports.build as never,
+    ],
+  },
+  handler: async () => null,
+});
+`
+    );
+    const { problems, warnings } = await checked(dir);
+    const chain = 'reports.build, шаг load (server/reports.ts:15) → reports.chats (server/reports.ts:24): работает с правами сотрудника (pachca.user), бот её не запустит.';
+    expect(problems).toEqual([
+      'server/reports.ts:6: crons.nightly: cron: нужны пять полей в UTC: минута, час, день месяца, месяц и день недели',
+      `server/reports.ts:7: crons.nightly: ${chain} Перейдите в задании на права бота или создавайте личное расписание из действия сотрудника: ctx.schedules.create`,
+      `server/reports.ts:32: reports.later: schedules.bot: ${chain} Запускайте от сотрудника (schedules.user и as: "user") или перейдите в задании на права бота`,
+    ]);
+    expect(warnings).toEqual([
+      'server/reports.ts:18: reports.build: шаг save недостижим от входа: на него нет перехода. Верните ctx.job.next("save", …) или уберите шаг из steps',
+      'server/reports.ts:32: reports.later: schedules.bot reports.build объявлено, но не используется: уберите из объявления',
+    ]);
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {

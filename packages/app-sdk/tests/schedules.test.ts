@@ -1,13 +1,16 @@
 // Расписания и исполнитель: кто создаёт правила, чьими правами работает задание, что доходит до платформы.
 import { describe, expect, test, vi } from 'vitest';
 import { artifactProblems, type BuiltApp, type BuiltFunction } from '../src/app.ts';
+import { cronProblem } from '../src/cron.ts';
+import { DEFAULT_LIMITS } from '../src/limits.ts';
+import { problemText } from '../src/problems.ts';
 import { declaredCtx, withDeclarations, type PachcaTransport } from '../src/client.ts';
 import { bot } from '../src/rights.ts';
 import { cron, type FunctionRef } from '../src/server.ts';
 
 const task: BuiltFunction = { kind: 'job', type: 'action', docs: 'Обрабатывает данные' };
 const personal: BuiltFunction = { ...task, docs: 'Читает чаты сотрудника', pachca: { user: ['chats:read'] } };
-const problems = (functions: Record<string, BuiltFunction>, rest: Partial<BuiltApp> = {}) => artifactProblems({ db: true, functions, ...rest }, ['_scheduled']);
+const problems = (functions: Record<string, BuiltFunction>, rest: Partial<BuiltApp> = {}) => artifactProblems({ db: true, functions, ...rest }, ['_scheduled']).map((p) => problemText(p));
 
 describe('исполнитель на всей цепочке', () => {
   const planner: BuiltFunction = { kind: 'mutation', docs: 'Планирует', schedules: { user: ['m.run'] } };
@@ -24,18 +27,38 @@ describe('исполнитель на всей цепочке', () => {
     const watch: BuiltFunction = { kind: 'pachcaEvent', docs: 'Сообщения', match: { event: 'message.new' }, calls: ['m.plan'] };
     const hook: BuiltFunction = { kind: 'webhook', docs: 'Заказы', webhook: { allow: ['10.0.0.1'] }, calls: ['m.plan'] };
     for (const [name, fn] of Object.entries({ 'm.watch': watch, 'm.hook': hook })) {
-      const refusal = [`${name}: m.plan: личное расписание (schedules.user) создают только при прямом обращении сотрудника`];
-      expect(problems({ ...direct, [name]: fn })).toEqual(refusal);
-      expect(problems({ [name]: fn, ...direct })).toEqual(refusal);
+      const [refusal, ...rest] = problems({ ...direct, [name]: fn });
+      expect(rest).toEqual([]);
+      expect(refusal).toMatch(new RegExp(`^${name}: m\\.plan: schedules\\.user: .*(нет сотрудника|сотрудника у него нет).*работайте от бота$`));
+      expect(problems({ [name]: fn, ...direct })).toEqual([refusal]);
+    }
+  });
+
+  test('прямое обращение получает всё, что есть у экрана: права, коннектор, личное расписание и чужое приложение', () => {
+    const connectors = { sentry: { hosts: ['sentry.example.com'] } };
+    const apps = { crm: { id: 'a1b2c3d4e5f6', functions: { 'deals.list': { kind: 'query', args: { type: 'object' as const, properties: {}, required: [], additionalProperties: false } } } } };
+    const personalWork = { pachca: { user: ['chats:read'] }, fetch: ['sentry.example.com'], schedules: { user: ['m.run'] }, apps: { crm: { user: ['deals.list'] } } };
+    const event = (match: BuiltFunction['match']): BuiltFunction => ({ kind: 'pachcaEvent', docs: 'Обращение', match, ...personalWork });
+    const direct: BuiltFunction['match'][] = [
+      { event: 'button.click' }, { event: 'view.submit' }, { event: 'message.new', addressing: ['direct'] }, { event: 'message.new', addressing: ['direct', 'mention', 'reply'] },
+    ];
+    for (const match of direct) expect(problems({ 'm.e': event(match), 'm.run': personal }, { connectors, apps }), JSON.stringify(match)).toEqual([]);
+    for (const match of [{ event: 'message.new' }, { event: 'message.new', addressing: ['mention', 'none'] }]) {
+      const refused = problems({ 'm.e': event(match), 'm.run': personal }, { connectors, apps });
+      expect(refused.map((p) => p.split(': ').slice(0, 2).join(': ')), JSON.stringify(match)).toEqual(['m.e: pachca.user', 'm.e: fetch', 'm.e: apps.crm.user', 'm.e: schedules.user']);
     }
   });
 
   test('личные права шага и вложенного задания видны у расписания от бота', () => {
     const batch: BuiltFunction = { ...task, returns: { type: 'null' }, steps: { send: { type: 'action', docs: 'Отправляет', args: {}, pachca: { user: ['chats:read'] } } } };
+    const fix = 'бот её не запустит. Запускайте от сотрудника (schedules.user и as: "user") или перейдите в задании на права бота';
     const plan = (handler: string): BuiltFunction => ({ kind: 'mutation', docs: 'Планирует', schedules: { bot: [handler] } });
-    expect(problems({ 'm.plan': plan('m.batch'), 'm.batch': batch })).toEqual(['m.plan: schedules.bot: m.batch: работает с правами сотрудника, бот её не запустит']);
+    expect(problems({ 'm.plan': plan('m.batch'), 'm.batch': batch })).toEqual([`m.plan: schedules.bot: m.batch, шаг send: работает с правами сотрудника (pachca.user), ${fix}`]);
     const outer: BuiltFunction = { ...task, calls: ['m.run'] };
-    expect(problems({ 'm.plan': plan('m.outer'), 'm.outer': outer, 'm.run': personal })).toEqual(['m.plan: schedules.bot: m.outer → m.run: работает с правами сотрудника, бот её не запустит']);
+    expect(problems({ 'm.plan': plan('m.outer'), 'm.outer': outer, 'm.run': personal })).toEqual([`m.plan: schedules.bot: m.outer → m.run: работает с правами сотрудника (pachca.user), ${fix}`]);
+    // Право названо то, из-за которого отказ
+    const sentry = { connectors: { sentry: { hosts: ['sentry.example.com'] } } };
+    expect(problems({ 'm.plan': plan('m.load'), 'm.load': { ...task, fetch: ['sentry.example.com'] } }, sentry)).toEqual([`m.plan: schedules.bot: m.load: работает с правами сотрудника (коннектор sentry), ${fix}`]);
   });
 
   test('внутри задания новых запусков нет, а цикл ctx.job.call называется целиком', () => {
@@ -43,7 +66,9 @@ describe('исполнитель на всей цепочке', () => {
       'm.batch: calls: внутри job нельзя ставить новые запуски, а m.plan создаёт расписания. Продолжение это ctx.job.next, вложенное задание ctx.job.call',
     );
     const loop = { 'm.a': { ...task, calls: ['m.b'] }, 'm.b': { ...task, returns: { type: 'null' }, steps: { wait: { type: 'mutation', docs: 'Ждёт', args: {}, calls: ['m.a'] } } } };
-    expect(problems(loop)).toEqual(['цикл ctx.job.call: m.a → m.b → m.a, задание ждёт само себя']);
+    expect(problems(loop)).toEqual(['цикл ctx.job.call: m.a → m.b, шаг wait → m.a, задание ждёт само себя. Повтор работы это переход к своему шагу через ctx.job.next']);
+    // Возврат к своему шагу через ctx.job.next не цикл вызовов
+    expect(problems({ 'm.a': { ...task, returns: { type: 'null' }, steps: { again: { type: 'action', docs: 'Повторяет', args: {} } } } })).toEqual([]);
   });
 
   test('виджет и запрос только читают расписания', () => {
@@ -62,11 +87,36 @@ test('cron из кода: имя задания, правило времени �
   const { kind, ...spec } = cron({ name: 'Подборка', as: 'bot', handler: run, args: {}, cron: '15 9 * * *' });
   expect([kind, spec]).toEqual(['cron', { name: 'Подборка', as: 'bot', handler: 'm.run', args: {}, cron: '15 9 * * *' }]);
   expect(problems({ 'm.run': task }, { crons: { daily: spec } })).toEqual([]);
-  expect(problems({ 'm.run': personal }, { crons: { daily: spec } })).toEqual(['crons.daily: m.run: работает с правами сотрудника, бот её не запустит']);
-  const time = 'crons.daily: нужен interval в миллисекундах или cron из пяти полей в UTC';
-  for (const bad of [{ ...spec, interval: 60_000 }, { ...spec, cron: '15 9 * *' }, { ...spec, cron: undefined }, { ...spec, cron: undefined, interval: 0.5 }, { ...spec, timezone: 'Europe/Moscow' }]) {
-    expect(problems({ 'm.run': task }, { crons: { daily: bad } }), JSON.stringify(bad)).toEqual([time]);
-  }
+  expect(problems({ 'm.run': personal }, { crons: { daily: spec } })).toEqual([
+    'crons.daily: m.run: работает с правами сотрудника (pachca.user), бот её не запустит. Перейдите в задании на права бота или создавайте личное расписание из действия сотрудника: ctx.schedules.create',
+  ]);
+  const bad: [Partial<typeof spec> & Record<string, unknown>, string][] = [
+    [{ interval: 60_000 }, 'нужно ровно одно из interval (миллисекунды) и cron (пять полей в UTC)'],
+    [{ cron: undefined }, 'нужно ровно одно из interval (миллисекунды) и cron (пять полей в UTC)'],
+    [{ cron: undefined, interval: 0.5 }, 'interval: нужно целое число миллисекунд от 1'],
+    [{ timezone: 'Europe/Moscow' }, 'часового пояса у расписания нет, поля cron в UTC'],
+    [{ name: ' ' }, 'нужен name, название правила'],
+    [{ name: 'я'.repeat(251) }, 'name больше 500 байт'],
+    [{ handler: 'm.none' }, 'handler: m.none не job, по времени запускаются только задания'],
+  ];
+  for (const [patch, problem] of bad) expect(problems({ 'm.run': task }, { crons: { daily: { ...spec, ...patch } as typeof spec } }), problem).toEqual([`crons.daily: ${problem}`]);
+  expect(problems({ 'm.run': task }, { crons: { daily: { ...spec, cron: '61 9 * * *' } } })).toEqual([`crons.daily: cron: ${cronProblem('61 9 * * *')}`]);
+});
+
+test('cron из кода: аргументы по схеме задания и в пределах размера', () => {
+  const args = { type: 'object' as const, properties: { text: { type: 'string' as const }, page: { type: 'integer' as const, minimum: 1 } }, required: ['text'], additionalProperties: false };
+  const check = (value: unknown, limits = DEFAULT_LIMITS) =>
+    artifactProblems({ db: true, functions: { 'm.run': { ...task, args } }, crons: { daily: { name: 'Подборка', as: 'bot', handler: 'm.run', args: value as Record<string, unknown>, interval: 60_000 } } }, [], limits).map((p) => problemText(p));
+  expect(check({ text: 'а', page: undefined })).toEqual([]);
+  const schema = 'Аргументы сверяются с args задания m.run';
+  expect(check({})).toEqual([`crons.daily: args.text: нет обязательного поля. ${schema}`]);
+  expect(check({ text: 1 })).toEqual([`crons.daily: args.text: ожидается string, получено number. ${schema}`]);
+  expect(check({ text: 'а', page: 0 })).toEqual([`crons.daily: args.page: ожидается целое число от 1. ${schema}`]);
+  expect(check({ text: 'а', more: 1 })).toEqual([`crons.daily: args.more: лишнее поле. ${schema}`]);
+  // Кириллица в UTF-8 это два байта: {"text":""} занимает 11 байт
+  const limits = { ...DEFAULT_LIMITS, args_bytes: 1024 };
+  expect(check({ text: 'я'.repeat(506) + 'x' }, limits)).toEqual([]);
+  expect(check({ text: 'я'.repeat(507) }, limits)).toEqual(['crons.daily: args: 1025 байт JSON в UTF-8, а предел 1 КБ (1024 байт)']);
 });
 
 test('права подключения, права функции и имя переданного бота', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../contract/declarations.json' with { type: 'json' };
 import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
+import { problemText } from '../src/problems.ts';
 import type { AppContract } from '../src/build/apps.ts';
 import { declarationCode } from './code.ts';
 import { appTypes, typecheck } from './tsc.ts';
@@ -35,7 +36,7 @@ function changed(b: Bad, c: Case): [string, BuiltFunction] {
   return [name, c.functions[name]!];
 }
 
-const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables);
+const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables).map((p) => problemText(p));
 
 describe('declarations.json: загрузка версии принимает', () => {
   test.each(ok.map((c) => [c.name, c] as const))('%s', (_, c) => {
@@ -120,7 +121,7 @@ describe('пределы на всё приложение', () => {
   const action = (fetch: string[]): BuiltFunction => ({ kind: 'action', docs: 'Ходит', callers: { ui: true }, fetch });
   const hook = (secret: string): BuiltFunction => ({ kind: 'webhook', docs: 'Заказы', webhook: { signature: { header: 'X-Signature', secret, value: '{hex}' } } });
   const hosts = (from: number, n: number) => Array.from({ length: n }, (_, i) => `h${from + i}.example.com`);
-  const problems = (app: BuiltApp) => artifactProblems(app, fixture.tables);
+  const problems = (app: BuiltApp) => artifactProblems(app, fixture.tables).map((p) => problemText(p));
 
   test('прокси один: у одного подключения проходит, у двух отказ с одним именем секрета и с разными', () => {
     const tg = { secret: 'TG_TOKEN', path: '/bot{key}', proxy: 'PROXY_URL' };

@@ -13,8 +13,10 @@ import {
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
+import { problemText, type Problem } from '../problems.js';
 import { lintSources, missingScopes, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
+import { transitionReport } from './transitions.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
 export { TSCONFIGS } from './files.js';
@@ -216,7 +218,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
   return { intro, contracts, tables, app };
 }
 
-function analyzedProblems(a: Analyzed): string[] {
+function analyzedProblems(a: Analyzed): Problem[] {
   return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables))];
 }
 
@@ -316,13 +318,10 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
         .then((a) => {
           functions = a.intro.functions;
           bots = a.app.bots;
-          for (const problem of analyzedProblems(a)) {
-            const fn = problem.split(':', 1)[0]!;
-            const location = lint.usage.get(fn)?.location;
-            problems.push(location && /schedules|pachca\.as|ctx\.job|match/.test(problem) ? `${location}: ${problem}` : problem);
-          }
-          problems.push(...missingScopes(lint.usage, a.intro.functions));
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions, a.intro.connectors, a.app.bots));
+          const located = (list: readonly Problem[]) => list.map((p) => problemText(p, lint.places.locate));
+          const transitions = transitionReport(lint.flows, functions, (at) => lint.usage.get(at)?.escaped);
+          problems.push(...located([...analyzedProblems(a), ...transitions.problems]), ...missingScopes(lint.usage, functions));
+          warnings.push(...analyzedWarnings(a), ...located([...transitions.warnings, ...usageWarnings(lint.usage, functions, a.intro.connectors, bots)]));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }
@@ -390,7 +389,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
     if (problems.length) throw new BuildError(problems.join('\n'));
     const a = await analyze(dir, tmp, define, contracts, inputs);
     const refused = analyzedProblems(a);
-    if (refused.length) throw new BuildError(refused.join('\n'));
+    if (refused.length) throw new BuildError(refused.map((p) => problemText(p)).join('\n'));
     const functions = a.intro.functions;
     const tables = a.tables;
     writeJson(join(dist, 'app.json'), { protocol: PROTOCOL, sdk: SDK_VERSION, ...a.app });

@@ -4,7 +4,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { lintSources, missingScopes, usageWarnings } from '../src/build/lint.ts';
+import { problemText } from '../src/problems.ts';
 import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
+
+/** Предупреждения текстом, без места в файле. */
+const warningsOf = (...args: Parameters<typeof usageWarnings>) => usageWarnings(...args).map((p) => problemText(p));
 
 const root = fileURLToPath(new URL('./.lint/', import.meta.url));
 let n = 0;
@@ -162,7 +166,7 @@ describe('принимает', () => {
 });
 
 describe('предупреждает о лишнем в объявлении', () => {
-  const warn = async (code: string, fn: BuiltFunction) => usageWarnings((await lint(code)).usage, { 'm.f': fn });
+  const warn = async (code: string, fn: BuiltFunction) => warningsOf((await lint(code)).usage, { 'm.f': fn });
   test('таблица, скоуп, вызов, хост и файлы не используются', async () => {
     const w = await warn(
       'export const f = action({ docs: "x", pachca: { bot: ["messages:create", "chats:read"] }, fetch: ["a.example.com", "b.example.com"], calls: ["m.q", "m.m"], files: "write", args: {}, handler: async (ctx) => { await ctx.pachca.bot.messages.createMessage({} as never); await ctx.fetch("https://a.example.com/x"); await ctx.runQuery(internal.m.q, {}); await ctx.files.url("x"); } });',
@@ -178,7 +182,7 @@ describe('предупреждает о лишнем в объявлении', (
     const connectors: Record<string, BuiltConnector> = { sentry: { hosts: ['sentry.example.com', 'api.sentry.example.com'] } };
     const fn: BuiltFunction = { kind: 'action', fetch: ['sentry.example.com', 'api.sentry.example.com', 'cdn.example.com'] };
     const code = (url: string) => `export const f = action({ docs: "x", args: {}, handler: async (ctx) => { await ctx.fetch("${url}"); } });`;
-    const warnC = async (url: string) => usageWarnings((await lint(code(url))).usage, { 'm.f': fn }, connectors);
+    const warnC = async (url: string) => warningsOf((await lint(code(url))).usage, { 'm.f': fn }, connectors);
     expect(await warnC('https://sentry.example.com/a')).toEqual(['m.f: fetch cdn.example.com объявлено, но не используется: уберите из объявления']);
     expect(await warnC('https://cdn.example.com/a')).toEqual(['m.f: fetch: коннектор sentry объявлен, но его хосты не используются: уберите из объявления']);
   });
@@ -197,7 +201,7 @@ describe('предупреждает о лишнем в объявлении', (
   test('ctx у хелпера с типом Ctx: использованы права из типа, остальное лишнее', async () => {
     const other = { 'server/people.ts': 'import type { Ctx } from "../_generated/server";\ntype Db = Ctx<{ db: { read: ["people"] } }>;\nexport async function isMember(ctx: Db, id: string) { return (await ctx.db.query("people").first()) !== null; }\n' };
     const code = 'import { isMember } from "./people";\nconst note = (ctx: Ctx<{ db: { write: ["notes"] }; calls: [typeof internal.m.q] }>) => ctx.db.insert("notes", {});\nexport const f = mutation({ docs: "x", db: { write: ["notes", "people"] }, calls: ["m.q", "m.m"], args: {}, handler: async (ctx) => { await isMember(ctx, "1"); await note(ctx); } });';
-    const w = usageWarnings((await lint(code, HEAD, other)).usage, { 'm.f': { kind: 'mutation', db: { write: ['notes', 'people'] }, calls: ['m.q', 'm.m'] } });
+    const w = warningsOf((await lint(code, HEAD, other)).usage, { 'm.f': { kind: 'mutation', db: { write: ['notes', 'people'] }, calls: ['m.q', 'm.m'] } });
     expect(w).toEqual(['m.f: people только читается: перенесите в db.read', 'm.f: calls m.m объявлено, но не используется: уберите из объявления']);
   });
   test('db.read объявлена и не используется', async () => {
@@ -238,7 +242,6 @@ describe('предупреждает о лишнем в объявлении', (
       'm.f: calls m.a объявлено, но не используется: уберите из объявления',
       'm.f: calls m.b объявлено, но не используется: уберите из объявления',
       'm.f, шаг save: db.write notes объявлено, но не используется: уберите из объявления',
-      'm.f: на шаг wait нет перехода: вызовите ctx.job.next("wait", …) или уберите его из steps',
     ]);
   });
   test('права подключённого бота', async () => {
@@ -310,7 +313,7 @@ describe('функции кнопок виджета', () => {
     `export const f = widget({ docs: "x", calls: ["m.q", "m.add", "m.vote"], args: {}, handler: async (ctx) => { await ctx.runQuery(api.m.q, {}); return { blocks: ${blocks} }; } });`;
   const button = (fn: string) => `{ type: "button", text: "x", action: { fn: ${fn}, args: {} } }`;
   const unused = (name: string) => `m.f: calls ${name} объявлено, но не используется: уберите из объявления`;
-  const warn = async (code: string, other: Record<string, string> = {}) => usageWarnings((await lint(code, head, other)).usage, { 'm.f': { kind: 'widget', calls } });
+  const warn = async (code: string, other: Record<string, string> = {}) => warningsOf((await lint(code, head, other)).usage, { 'm.f': { kind: 'widget', calls } });
 
   test('ссылка в блоке использована, остальное лишнее', async () => {
     expect(await warn(widget(`[${button('api.m.add')}]`))).toEqual([unused('m.vote')]);
@@ -326,6 +329,6 @@ describe('функции кнопок виджета', () => {
   });
   test('действие от имени сотрудника в кнопке это не постановка в очередь', async () => {
     const { usage } = await lint(widget(`[${button('api.m.add')}]`), head);
-    expect(usageWarnings(usage, { 'm.f': { kind: 'widget', calls: ['m.add'] }, 'm.add': { kind: 'action', pachca: { user: ['chats:read'] } } })).toEqual([]);
+    expect(warningsOf(usage, { 'm.f': { kind: 'widget', calls: ['m.add'] }, 'm.add': { kind: 'action', pachca: { user: ['chats:read'] } } })).toEqual([]);
   });
 });

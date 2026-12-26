@@ -199,6 +199,16 @@ describe('обёртка ctx: проверенное значение уходи
     expect(args[0]![0]).toBe('https://api.example.com/x');
   });
 
+  test('ctx.fetch: сигнал отмены уходит платформе, с отменённым запроса нет', async () => {
+    const { raw, args } = rawCtx();
+    const ctx: any = declaredCtx('c.f', fn({ kind: 'action', fetch: ['api.example.com'] }), raw);
+    const { signal } = new AbortController();
+    await ctx.fetch('https://api.example.com/x', { signal });
+    expect(args[0]![1]).toMatchObject({ signal });
+    await expect(ctx.fetch('https://api.example.com/x', { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(args).toHaveLength(1);
+  });
+
   test('имя таблицы с toString', async () => {
     const { raw, args } = rawCtx();
     const ctx: any = declaredCtx('c.f', fn({ kind: 'mutation', db: { write: ['notes'] } }), raw);

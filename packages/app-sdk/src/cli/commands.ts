@@ -7,7 +7,7 @@ import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRig
 import { ApiError, call, DEFAULT_API, resolveApi, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
 import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
-import { KIND_TEXT, ownChanges, rightsRows, shipReport, type ShipReport } from './report.js';
+import { KIND_TEXT, ownChanges, rightsRows, shipReport, type EntryMatch, type ShipReport } from './report.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
@@ -197,8 +197,8 @@ const itemLine = (io: Io, i: AppPermissionItem) => {
 };
 
 /** Права точки входа одной строкой: «запускает экран · читает tasks · сеть api.crm.ru». */
-const rightsText = (r: AppEntryRights | undefined) =>
-  rightsRows(r).map(([label, value]) => `${label} ${value}`).join(' · ');
+const rightsText = (r: AppEntryRights | undefined, match?: EntryMatch) =>
+  rightsRows(r, match).map(([label, value]) => `${label} ${value}`).join(' · ');
 
 /** Точки входа сборки относительно текущей версии: новые целиком, изменённые разницей, убранные именем. */
 function entryLines(io: Io, entries: AppEntry[], diff: AppEntryDiff[]): string[] {
@@ -208,9 +208,9 @@ function entryLines(io: Io, entries: AppEntry[], diff: AppEntryDiff[]): string[]
     if (d.status === 'removed') return `${c.dim('−')} ${d.fn} ${c.dim('убрана')}`;
     if (d.status === 'added') {
       const k = kind.get(d.fn);
-      return `${c.cyan('+')} ${d.fn}${k ? c.dim(` ${KIND_TEXT[k] ?? k}`) : ''}${d.added ? ` · ${rightsText(d.added)}` : ''}`;
+      return `${c.cyan('+')} ${d.fn}${k ? c.dim(` ${KIND_TEXT[k] ?? k}`) : ''}${d.added || d.match ? ` · ${rightsText(d.added, d.match)}` : ''}`;
     }
-    const parts = [d.added && `${c.cyan('добавлено')} ${rightsText(d.added)}`, d.removed && `${c.dim('убрано')} ${rightsText(d.removed)}`];
+    const parts = [d.match && `${c.cyan('теперь')} ${rightsText(undefined, d.match)}`, d.added && `${c.cyan('добавлено')} ${rightsText(d.added)}`, d.removed && `${c.dim('убрано')} ${rightsText(d.removed)}`];
     return `${c.cyan('~')} ${d.fn} · ${parts.filter(Boolean).join(' · ')}`;
   });
 }

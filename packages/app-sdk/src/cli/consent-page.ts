@@ -1,7 +1,7 @@
 // Отчёт `ship --html`: список, который ждёт согласия, одной страницей для человека. Файл открывают с диска и пересылают,
 // поэтому в нём всё своё: ни скриптов, ни внешних адресов (их закрывает и CSP), темы по настройке системы.
 import type { AppEntry, AppEntryDiff, AppEntryRights, AppPermissionItem } from '../generated/pachca.js';
-import { KIND_TEXT, rightsRows } from './report.js';
+import { KIND_TEXT, rightsRows, type EntryMatch } from './report.js';
 import { esc } from './text.js';
 
 export interface ConsentPage {
@@ -29,8 +29,8 @@ const item = (i: AppPermissionItem) => {
   return `<li>${esc(i.text)}${scope}${badge}${i.kind === 'warn' ? mark('warn', 'обратите внимание') : ''}</li>`;
 };
 
-const rights = (r: AppEntryRights | undefined, title?: string) => {
-  const rows = rightsRows(r).map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`);
+const rights = (r: AppEntryRights | undefined, { title, match }: { title?: string; match?: EntryMatch } = {}) => {
+  const rows = rightsRows(r, match).map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`);
   return rows.length ? `${title ? `<p class="part">${title}</p>` : ''}<dl>${rows.join('')}</dl>` : '';
 };
 
@@ -43,13 +43,13 @@ export function consentPage(p: ConsentPage): string {
   };
   const change = (d: AppEntryDiff) => {
     if (d.status === 'removed') return card(d.fn, '', mark('gone', 'убрана'));
-    if (d.status === 'added') return card(d.fn, rights(d.added), p.first ? '' : mark('new', 'новая'));
-    return card(d.fn, rights(d.added, 'Добавлено') + rights(d.removed, 'Убрано'), mark('new', 'изменена'));
+    if (d.status === 'added') return card(d.fn, rights(d.added, { match: d.match }), p.first ? '' : mark('new', 'новая'));
+    return card(d.fn, rights(undefined, { title: 'Теперь', match: d.match }) + rights(d.added, { title: 'Добавлено' }) + rights(d.removed, { title: 'Убрано' }), mark('new', 'изменена'));
   };
   const same = !p.first && !p.items.some((i) => i.new || i.removed);
   const all = p.first || !p.entries?.length ? '' : `
 <details><summary>Все точки входа: ${p.entries.length}</summary>
-${list(p.entries.map((e) => card(e.fn, rights(e.rights))))}
+${list(p.entries.map((e) => card(e.fn, rights(e.rights, { match: e.match }))))}
 </details>`;
   const entries = p.diff && p.entries ? `
 <section>

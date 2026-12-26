@@ -6584,12 +6584,27 @@ actions:
   - target: $.components.schemas.AppEntryRights.properties.bots
     update:
       description: "Connected bot permissions in the form `name:scope`"
-  - target: $.components.schemas.AppEntryRights.properties.scheduler
+  - target: $.components.schemas.AppEntryRights.properties.schedules
     update:
-      description: "Scheduled handlers with the type of transition, `user`, `bot` or `continue`"
+      description: "Schedules: `list` reads the list of them, `user:` and `bot:` with a job name run it by time on behalf of the employee or from the bot"
   - target: $.components.schemas.AppEntryRights.properties.reaches
     update:
       description: "App functions the call chain reaches"
+  - target: $.components.schemas.AppEntryMatch
+    update:
+      description: "Which Pachca events the handler gets. Without a refinement it gets every event of this type."
+  - target: $.components.schemas.AppEntryMatch.properties.event
+    update:
+      description: "Event: `message.new` (a new message), `button.click` (a button click) or `view.submit` (a form submission)"
+  - target: $.components.schemas.AppEntryMatch.properties.data
+    update:
+      description: "The `data` value of the clicked button"
+  - target: $.components.schemas.AppEntryMatch.properties.callback_id
+    update:
+      description: "The `callback_id` of the submitted form"
+  - target: $.components.schemas.AppEntryMatch.properties.addressing
+    update:
+      description: "Who the message is addressed to: `direct` (a direct chat with the bot), `mention` (a mention of the bot), `reply` (a reply to its message) or `none` (other messages in the chat)"
   - target: $.components.schemas.AppEntry
     update:
       description: "An app entry point: an open function, a job, a webhook or an event handler, with scopes along the whole call chain"
@@ -6599,6 +6614,9 @@ actions:
   - target: $.components.schemas.AppEntry.properties.kind
     update:
       description: "Kind of the entry point"
+  - target: $.components.schemas.AppEntry.properties.match
+    update:
+      description: "Condition of a Pachca event handler. Present only for the `pachcaEvent` kind."
   - target: $.components.schemas.AppEntry.properties.rights
     update:
       description: "Scopes of the entry point"
@@ -6618,6 +6636,9 @@ actions:
   - target: $.components.schemas.AppEntryDiff.properties.status
     update:
       description: "What changed"
+  - target: $.components.schemas.AppEntryDiff.properties.match
+    update:
+      description: "Condition of a Pachca event handler if the handler is new or its condition changed"
   - target: $.components.schemas.AppEntryDiff.properties.added
     update:
       description: "Scopes it did not have. A new entry point has all of its scopes here."

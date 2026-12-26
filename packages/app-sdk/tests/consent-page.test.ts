@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { consentPage, type ConsentPage } from '../src/cli/consent-page.ts';
+import { matchText, rightsRows } from '../src/cli/report.ts';
 
 const first: ConsentPage = {
   name: 'Заявки <script>alert(1)</script>',
@@ -14,11 +15,11 @@ const first: ConsentPage = {
   ],
   entries: [
     { fn: 'requests.add', kind: 'mutation', rights: { callers: ['ui', 'api'], write: ['requests'] } },
-    { fn: 'requests.onClick', kind: 'pachcaEvent', rights: { callers: ['event:button.click'], bot: ['messages:create'] } },
+    { fn: 'requests.onClick', kind: 'pachcaEvent', match: { event: 'button.click', data: 'approve' }, rights: { callers: ['event:button.click'], bot: ['messages:create'] } },
   ],
   diff: [
     { fn: 'requests.add', status: 'added', added: { callers: ['ui', 'api'], write: ['requests'] } },
-    { fn: 'requests.onClick', status: 'added', added: { callers: ['event:button.click'], bot: ['messages:create'] } },
+    { fn: 'requests.onClick', status: 'added', match: { event: 'button.click', data: 'approve' }, added: { callers: ['event:button.click'], bot: ['messages:create'] } },
   ],
   migrations: ['Таблица requests создана'],
   docs: { 'requests.add': 'Создаёт заявку & зовёт "согласующего"' },
@@ -31,7 +32,7 @@ describe('страница согласия', () => {
     const html = consentPage(first);
     for (const text of [
       'Отправка сообщений <code>messages:create</code>', 'Запросы на api.crm.ru</li>', 'обратите внимание',
-      '<code>requests.add</code> <span class="kind">мутация</span>', '<dt>запускает</dt><dd>экран, API</dd>', '<dt>пишет</dt><dd>requests</dd>', 'событие button.click',
+      '<code>requests.add</code> <span class="kind">мутация</span>', '<dt>запускает</dt><dd>экран, API</dd>', '<dt>пишет</dt><dd>requests</dd>', '<dt>условие</dt><dd>кнопка &#34;approve&#34;</dd>', 'событие button.click',
       'Таблица requests создана', 'рабочее приложение', '--approve-consent-screen k3x9q2m7a1bz:f6c09adba0c0ef89',
     ]) expect(html).toContain(text);
     // страницу из CI читают в другом поясе
@@ -67,6 +68,7 @@ describe('страница согласия', () => {
       items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: true }, { kind: 'user', text: 'Список чатов', scope: 'chats:read', removed: true }],
       diff: [
         { fn: 'requests.add', status: 'changed', added: { fetch: ['api.crm.ru'] }, removed: { fetch: ['old.crm.ru'] } },
+        { fn: 'requests.onClick', status: 'changed', match: { event: 'button.click' } },
         { fn: 'requests.old', status: 'removed', removed: { callers: ['ui'] } },
       ],
       migrations: [],
@@ -75,6 +77,7 @@ describe('страница согласия', () => {
     expect(html).toContain('<span class="mark new">новое</span>');
     expect(html).toContain('<span class="mark gone">убрано</span>');
     expect(html).toContain('Добавлено</p><dl><div><dt>сеть</dt><dd>api.crm.ru</dd></div></dl><p class="part">Убрано</p><dl><div><dt>сеть</dt><dd>old.crm.ru</dd></div></dl>');
+    expect(html).toContain('Теперь</p><dl><div><dt>условие</dt><dd>любая кнопка</dd></div></dl></li>');
     expect(html).toContain('<code>requests.old</code> <span class="mark gone">убрана</span>');
     expect(html).toContain('<summary>Все точки входа: 2</summary>');
     expect(count(html, 'Без изменений.')).toBe(1);
@@ -86,4 +89,21 @@ describe('страница согласия', () => {
     expect(html).not.toContain('Точки входа');
     expect(html).not.toContain('<h2>База</h2>');
   });
+});
+
+test('условие события словами: кнопка, форма и кому адресовано сообщение', () => {
+  expect([
+    { event: 'button.click', data: 'join' }, { event: 'button.click' }, { event: 'view.submit', callback_id: 'vacation' }, { event: 'view.submit' },
+    { event: 'message.new', addressing: ['direct', 'mention', 'reply'] }, { event: 'message.new', addressing: ['none'] }, { event: 'message.new' },
+  ].map(matchText)).toEqual([
+    'кнопка "join"', 'любая кнопка', 'форма "vacation"', 'любая форма',
+    'сообщения лично боту, с упоминанием бота, в ответ боту', 'сообщения остальные', 'все сообщения',
+  ]);
+});
+
+test('расписания и другие приложения словами', () => {
+  expect(rightsRows({ schedules: ['list', 'user:reports.remind', 'bot:reports.refresh'], apps: ['metabase:user:reports.sql'] })).toEqual([
+    ['другие приложения', 'metabase reports.sql от имени пользователя'],
+    ['расписания', 'читает список, запускает reports.remind от имени пользователя, запускает reports.refresh от бота'],
+  ]);
 });

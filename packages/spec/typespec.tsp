@@ -11814,13 +11814,32 @@ model AppEntryRights {
   @example(#["quiz:messages:create"])
   bots?: string[];
 
-  @doc("Обработчики заданий с типом перехода `user`, `bot` или `continue`")
-  @example(#["user:reports.daily", "continue:reports.nextPage"])
-  scheduler?: string[];
+  @doc("Расписания: `list` читает их список, `user:` и `bot:` с именем задания запускают его по времени от сотрудника или от бота")
+  @example(#["list", "user:reports.remind"])
+  schedules?: string[];
 
   @doc("Функции приложения, до которых доходит цепочка вызовов")
   @example(#["tasks.load"])
   reaches?: string[];
+}
+
+@doc("Какие события Пачки получает обработчик. Без уточнения он получает все события этого типа.")
+model AppEntryMatch {
+  @doc("Событие: `message.new` (новое сообщение), `button.click` (нажатие кнопки) или `view.submit` (отправка формы)")
+  @example("button.click")
+  event: string;
+
+  @doc("Значение `data` нажатой кнопки")
+  @example("join")
+  data?: string;
+
+  @doc("Идентификатор `callback_id` отправленной формы")
+  @example("vacation_request")
+  callback_id?: string;
+
+  @doc("Кому адресовано сообщение: `direct` (личный диалог с ботом), `mention` (упоминание бота), `reply` (ответ на его сообщение) или `none` (остальные сообщения чата)")
+  @example(#["direct", "mention"])
+  addressing?: string[];
 }
 
 @doc("Точка входа приложения: открытая функция, задание, вебхук или обработчик события, с правами по всей цепочке вызовов")
@@ -11832,6 +11851,9 @@ model AppEntry {
   @doc("Вид точки входа")
   @example(AppEntryKind.action)
   kind: AppEntryKind;
+
+  @doc("Условие обработчика события Пачки. Приходит только у вида `pachcaEvent`.")
+  match?: AppEntryMatch;
 
   @doc("Права точки входа")
   rights: AppEntryRights;
@@ -11858,6 +11880,9 @@ model AppEntryDiff {
   @doc("Что изменилось")
   @example(AppEntryChange.changed)
   status: AppEntryChange;
+
+  @doc("Условие обработчика события Пачки, если обработчик новый или условие изменилось")
+  match?: AppEntryMatch;
 
   @doc("Права, которых не было. У новой точки входа все её права.")
   added?: AppEntryRights;

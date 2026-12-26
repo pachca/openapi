@@ -1,10 +1,10 @@
-import type { PachcaDecl, ScheduleDecl } from "./rights.js";
 import { isIP } from "node:net";
 
 import { deviceProblems } from "./device.js";
+import { ADDRESSINGS, EVENTS, isDirect } from "./events.js";
 import { browserHostProblems, isClosedPachcaHost, isPachcaHost, PACHCA_HOST_HINT } from "./hosts.js";
 import { deniedContractScopes, scopeProblems } from "./scopes.js";
-import type { ConnectionInput } from "./rights.js";
+import type { ConnectionInput, PachcaDecl } from "./rights.js";
 import { FUNCTION_KINDS } from "./server.js";
 import { signatureProblems, type BuiltSignature, type BuiltWebhookId } from "./webhooks.js";
 
@@ -21,25 +21,36 @@ export type BuiltWebhook = { signature?: BuiltSignature; allow?: readonly string
 /** Аудитория: название и описание для админа. Ключ записи это имя экспорта `audience`. Состав задают владелец и администраторы: `pachca apps update-audience`. */
 export type BuiltAudience = { name?: string; docs?: string };
 
-/** Функция в `app.json`: вид, схемы и объявления как в коде, хосты `fetch` строками. */
-export interface BuiltFunction {
-  kind: string;
+/** Объявления обработчика в `app.json`: самой функции или шага задания, как в коде, хосты `fetch` строками. */
+export interface BuiltHandler {
+  /** У задания и каждого его шага: `action` или `mutation`. */
+  type?: string;
   docs?: string;
-  callers?: { ui?: boolean; api?: boolean };
-  /** Имена аудиторий, которым открыта функция (или событие, по автору). */
-  audiences?: readonly string[];
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: string;
   pachca?: PachcaDecl;
-  scheduler?: ScheduleDecl;
   /** Функции других приложений по имени привязки: `user` от имени сотрудника, `bot` от бота. */
   apps?: Readonly<Record<string, { user?: readonly string[]; bot?: readonly string[] }>>;
   fetch?: readonly string[];
   calls?: readonly string[];
-  event?: string;
+  /** Чтение правил и задания, которые функция запускает по времени от сотрудника и от бота. */
+  schedules?: { list?: boolean; user?: readonly string[]; bot?: readonly string[] };
+  /** JSON Schema аргументов. */
+  args?: unknown;
+}
+/** Какие события получает обработчик `pachcaEvent`. */
+export type BuiltMatch = { event: string; data?: string; callback_id?: string; addressing?: readonly string[] };
+/** Функция в `app.json`: вид, схемы и объявления, у задания ещё шаги. */
+export interface BuiltFunction extends BuiltHandler {
+  kind: string;
+  callers?: { ui?: boolean; api?: boolean };
+  /** Имена аудиторий, которым открыта функция (или событие, по автору). */
+  audiences?: readonly string[];
+  match?: BuiltMatch;
   webhook?: BuiltWebhook;
   /** JSON Schema результата (`returns`). */
   returns?: unknown;
+  steps?: Readonly<Record<string, BuiltHandler>>;
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
 
@@ -51,7 +62,7 @@ export interface BuiltOtherApp {
 
 /** `app.json` без версий протокола и SDK: всё, что сборка узнала о приложении из кода. Схема базы в `schema.json`. */
 export interface BuiltApp {
-  /** Нужна ли база: есть таблицы, вебхуки или события Пачки. */
+  /** Нужна ли база: есть таблицы, вебхуки, события Пачки, задания или расписания. */
   db?: boolean;
   audiences?: Readonly<Record<string, BuiltAudience>>;
   connections?: Readonly<Record<string, BuiltConnection>>;
@@ -70,6 +81,8 @@ export interface BuiltApp {
 
 const WEBHOOK_NAME = /^[a-z][A-Za-z0-9_]{0,63}$/;
 const AUDIENCE_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const STEP_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const STEPS_MAX = 50;
 const AUDIENCES_MAX = 10;
 const AUDIENCE_TITLE_MAX = 64;
 const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\d{1,5})?$/;
@@ -109,15 +122,29 @@ function prefixBits(entry: string): number | null {
 
 const KINDS: ReadonlySet<string> = new Set(FUNCTION_KINDS);
 const PUBLIC = new Set(["query", "mutation", "action", "job"]);
-const QUERY = new Set(["query"]);
-const MUTATION = new Set(["mutation"]);
-const BACKGROUND = new Set(["webhook", "pachcaEvent"]);
+/** Виды, которые запускаются снаружи всегда: у них нет `callers`. */
+const ALWAYS_ENTRY = new Set(["webhook", "pachcaEvent", "widget"]);
 /** Виды, которые вызывают функции других приложений. */
-const APPS = new Set(["action", "job", ...BACKGROUND]);
-const callable = (kind: string) => new Set(
-  QUERY.has(kind) || MUTATION.has(kind) ? [] :
-  kind === "widget" ? ["query", "mutation", "action", "job"] : ["query", "mutation"]
-);
+const APPS = new Set(["action", "job", "webhook", "pachcaEvent"]);
+
+/** Обработчик функции: она сама или шаг задания. `at` это место в тексте ошибки. */
+export type Handler = BuiltHandler & { at: string; kind: string; match?: BuiltMatch };
+export const handlersOf = (fn: string, f: BuiltFunction): Handler[] => [
+  { ...f, at: fn },
+  ...Object.entries(f.steps ?? {}).map(([name, step]) => ({ ...step, at: `${fn}, шаг ${name}`, kind: f.kind })),
+];
+/** Транзакция базы: мутация и задание с `type: "mutation"`. */
+const isTransaction = (h: Handler) => h.kind === "mutation" || (h.kind === "job" && h.type === "mutation");
+/** Обработчик без сотрудника: вебхук и событие, которое не обращено к приложению. */
+const isBackground = (h: Handler) => h.kind === "webhook" || (h.kind === "pachcaEvent" && !isDirect(h.match));
+const isEntry = (f: BuiltFunction) => !!f.callers || ALWAYS_ENTRY.has(f.kind);
+
+/** Какие функции обработчик перечисляет в `calls`. */
+function callable(h: Handler): ReadonlySet<string> {
+  if (h.kind === "query" || h.kind === "mutation") return new Set();
+  if (h.kind === "job") return new Set(isTransaction(h) ? ["job"] : ["query", "mutation", "job"]);
+  return new Set(h.kind === "widget" ? ["query", "mutation", "action", "job"] : ["query", "mutation"]);
+}
 const DOCS_MAX = 500;
 const REPLY_STATUS: ReadonlySet<number> = new Set([200, 201, 202, 204]);
 const REPLY_TYPES: ReadonlySet<string> = new Set(["text", "json", "xml"]);
@@ -204,31 +231,40 @@ function otherAppProblems(name: string, a: BuiltOtherApp): string[] {
   return out;
 }
 
-/** `apps` функции: вид, сторона и функции, которые есть в контракте. */
-function functionAppsProblems(fn: string, f: BuiltFunction, apps: NonNullable<BuiltApp["apps"]>): string[] {
-  const declared = Object.entries(f.apps ?? {});
+/** `apps` обработчика: вид, сторона и функции, которые есть в контракте. */
+function handlerAppsProblems(h: Handler, apps: NonNullable<BuiltApp["apps"]>): string[] {
+  const declared = Object.entries(h.apps ?? {});
   if (!declared.length) return [];
-  if (!APPS.has(f.kind)) return [`${fn}: у ${f.kind} не бывает apps`];
+  if (!APPS.has(h.kind)) return [`${h.at}: у ${h.kind} не бывает apps`];
   const out: string[] = [];
   for (const [name, sides] of declared) {
     const app = Object.hasOwn(apps, name) ? apps[name] : undefined;
     if (!app) {
-      out.push(`${fn}: приложение ${name} не объявлено. Экспортируйте ${name}App из apps.ts`);
+      out.push(`${h.at}: приложение ${name} не объявлено. Экспортируйте ${name}App из apps.ts`);
       continue;
     }
-    if (sides.user?.length && BACKGROUND.has(f.kind)) out.push(`${fn}: apps.${name}.user только у action и job, в фоне сотрудника нет`);
+    if (sides.user?.length && isBackground(h)) out.push(`${h.at}: apps.${name}.user: ${noActor(h)}`);
     for (const side of ["user", "bot"] as const) {
       const list = sides[side] ?? [];
-      if (new Set(list).size !== list.length) out.push(`${fn}: apps.${name}.${side}: функция повторяется`);
+      if (new Set(list).size !== list.length) out.push(`${h.at}: apps.${name}.${side}: функция повторяется`);
       for (const c of new Set(list)) {
         const target = Object.hasOwn(app.functions, c) ? app.functions[c] : undefined;
-        if (!target) out.push(`${fn}: функции ${c} нет в контракте ${name}`);
-        else if (side === "bot" && target.scopes?.length) out.push(`${fn}: ${c} работает от имени сотрудника, боту её не вызвать`);
+        if (!target) out.push(`${h.at}: функции ${c} нет в контракте ${name}`);
+        else if (isTransaction(h) && target.kind !== "job") out.push(`${h.at}: apps.${name}: ${c} (${target.kind}): транзакция вызывает только задания, через ctx.job.call`);
+        else if (side === "bot" && target.scopes?.length) out.push(`${h.at}: ${c} работает от имени сотрудника, боту её не вызвать`);
+        else if (side === "user" && target.kind === "job" && h.kind !== "job")
+          out.push(`${h.at}: apps.${name}.user: ${c} это задание, от имени сотрудника его запускают из job через ctx.job.call`);
       }
     }
   }
   return out;
 }
+
+/** Почему у обработчика нет прав сотрудника и что с этим сделать. */
+const noActor = (h: Handler) =>
+  h.kind === "webhook"
+    ? "у вебхука нет сотрудника, работайте от бота"
+    : 'событие может быть не обращено к приложению, и сотрудника у него нет. Перечислите в match.addressing только "direct", "mention" и "reply" или работайте от бота';
 
 function webhookProblems(fn: string, name: string, w: BuiltWebhook): string[] {
   const out: string[] = [];
@@ -269,60 +305,150 @@ function isJson(s: string): boolean {
   }
 }
 
-/** Объявления одной функции. */
-function functionProblems(fn: string, f: BuiltFunction, names: BuiltFunctions, tables: ReadonlySet<string>, audiences: ReadonlySet<string>): string[] {
-  if (!KINDS.has(f.kind)) return [`${fn}: вида ${f.kind} нет (есть ${FUNCTION_KINDS.join(", ")})`];
+/** Что есть только у функции целиком: вид, вызывающие, аудитории, событие, вебхук, итог и шаги. */
+function functionProblems(fn: string, f: BuiltFunction, audiences: ReadonlySet<string>): string[] {
   const out: string[] = [];
-  const docs = f.docs?.trim() ?? "";
-  if (!docs) out.push(`${fn}: нужен docs, что делает функция`);
-  else if ([...docs].length > DOCS_MAX) out.push(`${fn}: docs больше ${DOCS_MAX} символов`);
+  const add = (problem: string) => out.push(`${fn}: ${problem}`);
   if (PUBLIC.has(f.kind) && (f.callers || f.kind === "action")) {
-    if (!f.callers?.ui && !f.callers?.api) out.push(`${fn}: открытой функции нужен callers: { ui: true } и/или { api: true }, иначе её никто не вызовет`);
-  } else if (f.kind === "widget" && f.callers) out.push(`${fn}: callers у widget нет: виджет всегда открыт ленте сообщений и экрану приложения`);
-  else if (f.callers) out.push(`${fn}: callers бывает только у query, mutation, action и job`);
-  if (f.callers?.api && f.returns === undefined)
-    out.push(`${fn}: функции, открытой внешнему API (callers.api), нужен returns: схема ответа это контракт для внешних клиентов`);
+    if (!f.callers?.ui && !f.callers?.api) add("открытой функции нужен callers: { ui: true } и/или { api: true }, иначе её никто не вызовет");
+  } else if (f.kind === "widget" && f.callers) add("callers у widget нет: виджет всегда открыт ленте сообщений и экрану приложения");
+  else if (f.callers) add("callers бывает только у query, mutation, action и job");
+  if (f.callers?.api && f.returns === undefined) add("функции, открытой внешнему API (callers.api), нужен returns: схема ответа это контракт для внешних клиентов");
   if (f.audiences) {
     if (!f.callers && f.kind !== "pachcaEvent" && f.kind !== "widget")
-      out.push(`${fn}: audiences бывает только у query, mutation, action, job, widget и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей`);
-    if (!f.audiences.length) out.push(`${fn}: audiences пуст: уберите поле, чтобы открыть функцию всем, кто видит приложение, или перечислите аудитории`);
-    if (new Set(f.audiences).size !== f.audiences.length) out.push(`${fn}: audiences: аудитория повторяется`);
-    for (const a of f.audiences) if (!audiences.has(a)) out.push(`${fn}: audiences: аудитории ${a} нет, объявите её: export const ${a} = audience({ name: "…", docs: "…" }) в server/`);
-  }
-  const db = f.db ?? {};
-  if ((db.read?.length || db.write?.length) && !QUERY.has(f.kind) && !MUTATION.has(f.kind))
-    out.push(`${fn}: db бывает только у запросов и мутаций, действие работает с базой через ctx.runQuery и ctx.runMutation`);
-  if (db.write?.length && QUERY.has(f.kind)) out.push(`${fn}: запрос только читает, db.write бывает у мутаций`);
-  for (const t of db.read ?? []) if (!tables.has(t)) out.push(`${fn}: db.read: таблицы ${t} нет в schema.ts`);
-  for (const t of db.write ?? []) {
-    if (t.startsWith("_")) out.push(`${fn}: db.write: в ${t} пишет только платформа`);
-    else if (!tables.has(t)) out.push(`${fn}: db.write: таблицы ${t} нет в schema.ts`);
-  }
-  if (f.files !== undefined && f.files !== "read" && f.files !== "write") out.push(`${fn}: files это "read" или "write"`);
-  if (f.files === "write" && QUERY.has(f.kind)) out.push(`${fn}: запрос только читает, files: "write" бывает у мутаций и действий`);
-  const pachca = f.pachca ?? {};
-  if ((pachca.bot?.length || pachca.user?.length) && (QUERY.has(f.kind) || MUTATION.has(f.kind)))
-    out.push(`${fn}: pachca бывает только у действий: запрос и мутация в Пачку не ходят`);
-  if (pachca.user?.length && BACKGROUND.has(f.kind))
-    out.push(`${fn}: pachca.user только у action и job: в фоне пользователя нет, пишите от бота (pachca.bot)`);
-  out.push(...scopeProblems(pachca).map((p) => `${fn}: ${p}`));
-  if (f.fetch?.length && (QUERY.has(f.kind) || MUTATION.has(f.kind))) out.push(`${fn}: fetch бывает только у действий`);
-  for (const h of f.fetch ?? []) {
-    if (!HOST.test(h)) out.push(`${fn}: fetch: "${h}": нужен точный хост, можно с портом, без схемы, пути и маски`);
-    else if (isClosedPachcaHost(h)) out.push(`${fn}: fetch: "${h}": ${PACHCA_HOST_HINT}`);
-  }
-  const can = callable(f.kind);
-  if (new Set(f.calls).size !== (f.calls?.length ?? 0)) out.push(`${fn}: calls: функция повторяется`);
-  for (const c of f.calls ?? []) {
-    const target = names[c];
-    if (!target) out.push(`${fn}: calls: функции ${c} нет`);
-    else if (!can.has(target.kind)) out.push(`${fn}: calls: ${f.kind} не может вызвать ${c} (${target.kind})`);
+      add("audiences бывает только у query, mutation, action, job, widget и pachcaEvent: внутренние функции, вебхуки и задания из них наследуют доступ вызывающей");
+    if (!f.audiences.length) add("audiences пуст: уберите поле, чтобы открыть функцию всем, кто видит приложение, или перечислите аудитории");
+    if (new Set(f.audiences).size !== f.audiences.length) add("audiences: аудитория повторяется");
+    for (const a of f.audiences) if (!audiences.has(a)) add(`audiences: аудитории ${a} нет, объявите её: export const ${a} = audience({ name: "…", docs: "…" }) в server/`);
   }
   if (f.kind === "webhook") out.push(...webhookProblems(fn, fn.slice(fn.lastIndexOf(".") + 1), f.webhook ?? {}));
-  else if (f.webhook) out.push(`${fn}: настройки вебхука бывают только у webhook`);
-  if (f.kind === "widget" && f.returns !== undefined) out.push(`${fn}: returns у widget нет: ответ это { blocks }, его проверяет платформа`);
-  if (f.kind === "pachcaEvent" && !f.event) out.push(`${fn}: pachcaEvent нужен тип события`);
-  else if (f.kind !== "pachcaEvent" && f.event !== undefined) out.push(`${fn}: event бывает только у pachcaEvent`);
+  else if (f.webhook) add("настройки вебхука бывают только у webhook");
+  if (f.kind === "widget" && f.returns !== undefined) add("returns у widget нет: ответ это { blocks }, его проверяет платформа");
+  if (f.kind === "pachcaEvent") for (const p of matchProblems(f.match)) add(p);
+  else if (f.match !== undefined) add("match бывает только у pachcaEvent");
+  if (f.steps === undefined) return out;
+  if (f.kind !== "job") return [...out, `${fn}: steps бывает только у job`];
+  const steps = Object.entries(f.steps);
+  if (!steps.length) add("steps пуст: уберите поле или опишите шаги");
+  if (steps.length > STEPS_MAX) add(`шагов больше ${STEPS_MAX}`);
+  if (f.returns === undefined) add("заданию с steps нужен returns: это итог всего задания, его возвращает любой обработчик");
+  for (const [name, step] of steps) {
+    if (!STEP_NAME.test(name)) add(`шаг ${name}: имя это латиница, цифры и _, с буквы, до 64 символов`);
+    for (const field of ["callers", "audiences", "returns", "steps", "match", "webhook"]) if (field in step) add(`шаг ${name}: ${field} бывает только у самого задания`);
+    if (step.args === undefined) add(`шаг ${name}: нужен args, вход шага`);
+  }
+  return out;
+}
+
+const EVENT_NAMES: readonly string[] = EVENTS;
+/** Уточнение по типу события. */
+const REFINEMENTS: Readonly<Record<string, "data" | "callback_id" | "addressing">> = { "button.click": "data", "view.submit": "callback_id", "message.new": "addressing" };
+
+/** Условие события: известный тип и уточнение только этого типа. */
+function matchProblems(m: BuiltMatch | undefined): string[] {
+  if (!m) return ['pachcaEvent нужен match, какие события он получает: match: { event: "message.new" }'];
+  if (!EVENT_NAMES.includes(m.event)) return [`match.event: события «${m.event}» нет (есть ${EVENTS.join(", ")})`];
+  const out: string[] = [];
+  for (const [field, value] of Object.entries(m)) {
+    if (field === "event") continue;
+    const event = Object.keys(REFINEMENTS).find((e) => REFINEMENTS[e] === field);
+    if (!event) out.push(`match: поля ${field} нет`);
+    else if (event !== m.event) out.push(`match.${field} бывает только у ${event}`);
+    else if (field !== "addressing" && typeof value !== "string") out.push(`match.${field}: нужна строка`);
+  }
+  if (m.addressing === undefined || m.event !== "message.new") return out;
+  const list: readonly unknown[] = Array.isArray(m.addressing) ? m.addressing : [];
+  if (!list.length) out.push(`match.addressing пуст: уберите поле или перечислите варианты (${ADDRESSINGS.join(", ")})`);
+  for (const a of list) if (!(ADDRESSINGS as readonly unknown[]).includes(a)) out.push(`match.addressing: варианта «${String(a)}» нет (есть ${ADDRESSINGS.join(", ")})`);
+  if (list.some((a, i) => i > 0 && String(list[i - 1]) >= String(a))) out.push("match.addressing: варианты перечисляют по алфавиту и без повторов");
+  return out;
+}
+
+/** Событие, которое подходит обоим условиям, `null` если такого нет. */
+function overlap(a: BuiltMatch, b: BuiltMatch): string | null {
+  if (a.event !== b.event) return null;
+  const field = REFINEMENTS[a.event];
+  if (!field || (a[field] === undefined && b[field] === undefined)) return a.event;
+  if (field === "addressing") {
+    const both = ADDRESSINGS.filter((x) => (a.addressing ?? ADDRESSINGS).includes(x) && (b.addressing ?? ADDRESSINGS).includes(x));
+    return both.length ? `${a.event} с addressing ${both.join(", ")}` : null;
+  }
+  return a[field] !== undefined && b[field] !== undefined && a[field] !== b[field] ? null : `${a.event} с ${field} «${a[field] ?? b[field]}»`;
+}
+
+/** Что можно обработчику: функции или шагу задания. */
+function handlerProblems(h: Handler, m: BuiltApp, tables: ReadonlySet<string>, personalHosts: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  const add = (problem: string) => out.push(`${h.at}: ${problem}`);
+  const docs = h.docs?.trim() ?? "";
+  if (!docs) add("нужен docs, что делает функция");
+  else if ([...docs].length > DOCS_MAX) add(`docs больше ${DOCS_MAX} символов`);
+  if (h.kind === "job") {
+    if (h.type !== "action" && h.type !== "mutation") add('заданию нужен type: "action" работает с внешними сервисами, "mutation" это транзакция в базе');
+  } else if (h.type !== undefined) add("type бывает только у job и его шагов");
+  const local = h.kind === "query" || isTransaction(h);
+  const db = h.db ?? {};
+  if ((db.read?.length || db.write?.length) && !local) add('db бывает только у запросов, мутаций и заданий с type: "mutation", действие работает с базой через ctx.runQuery и ctx.runMutation');
+  if (db.write?.length && h.kind === "query") add("запрос только читает, db.write бывает у мутаций");
+  for (const t of db.read ?? []) if (!tables.has(t)) add(`db.read: таблицы ${t} нет в schema.ts`);
+  for (const t of db.write ?? []) {
+    if (t.startsWith("_")) add(`db.write: в ${t} пишет только платформа`);
+    else if (!tables.has(t)) add(`db.write: таблицы ${t} нет в schema.ts`);
+  }
+  if (h.files !== undefined && h.files !== "read" && h.files !== "write") add('files это "read" или "write"');
+  if (h.files === "write" && h.kind === "query") add('запрос только читает, files: "write" бывает у мутаций и действий');
+  const pachca = h.pachca ?? {};
+  const bots = Object.entries(pachca.as ?? {});
+  if ((pachca.bot?.length || pachca.user?.length || bots.length) && local) add("pachca бывает только у действий: запрос и транзакция в Пачку не ходят");
+  if (pachca.user?.length && isBackground(h)) add(`pachca.user: ${noActor(h)}`);
+  for (const p of scopeProblems(pachca)) add(p);
+  for (const [name, scopes] of bots) {
+    const bot = m.bots?.[name];
+    if (!bot) add(`pachca.as.${name}: бот не объявлен. Экспортируйте bot({ name: "${name}", scopes: […] }) в server/`);
+    else for (const scope of scopes) if (!bot.scopes?.includes(scope)) add(`pachca.as.${name}: ${scope} нет в scopes этого бота`);
+    for (const p of scopeProblems({ bot: scopes })) add(`pachca.as.${name}: ${p}`);
+  }
+  if (h.fetch?.length && local) add("fetch бывает только у действий");
+  for (const host of h.fetch ?? []) {
+    if (!HOST.test(host)) add(`fetch: "${host}": нужен точный хост, можно с портом, без схемы, пути и маски`);
+    else if (isClosedPachcaHost(host)) add(`fetch: "${host}": ${PACHCA_HOST_HINT}`);
+  }
+  if (isBackground(h)) for (const name of new Set((h.fetch ?? []).flatMap((host) => personalHosts.get(host) ?? []))) add(`fetch: коннектор ${name}: ${noActor(h)}`);
+  if (new Set(h.calls).size !== (h.calls?.length ?? 0)) add("calls: функция повторяется");
+  const can = callable(h);
+  for (const c of h.calls ?? []) {
+    const target = m.functions[c];
+    if (!target) add(`calls: функции ${c} нет`);
+    else if (can.has(target.kind)) continue;
+    else if (h.kind === "job" && isTransaction(h)) add(`calls: ${c} (${target.kind}): транзакция вызывает только другие задания, через ctx.job.call`);
+    else if (target.kind === "job") add(`calls: ${c} (job): задание запускают по времени, через schedules и ctx.schedules.create`);
+    else add(`calls: ${h.kind} не может вызвать ${c} (${target.kind})`);
+  }
+  return [...out, ...handlerAppsProblems(h, m.apps ?? {}), ...handlerSchedulesProblems(h, m)];
+}
+
+/** `schedules`: кто создаёт правила и для каких заданий. */
+function handlerSchedulesProblems(h: Handler, m: BuiltApp): string[] {
+  const s = h.schedules;
+  if (!s) return [];
+  const out: string[] = [];
+  const add = (problem: string) => out.push(`${h.at}: schedules${problem}`);
+  for (const field of Object.keys(s)) if (field !== "list" && field !== "user" && field !== "bot") add(`: поля ${field} нет (есть list, user, bot)`);
+  if (s.list !== undefined && s.list !== true) add(".list: пишут только list: true, без чтения поля нет");
+  if (s.list && isTransaction(h) && h.kind === "job") add('.list бывает только у type: "action"');
+  for (const side of ["user", "bot"] as const) {
+    const list = s[side];
+    if (!list) continue;
+    if (h.kind === "query" || h.kind === "widget") add(`.${side}: ${h.kind} только читает расписания, ему доступен list`);
+    else if (h.kind === "job") add(`.${side}: внутри job нельзя ставить новые запуски. Продолжение это ctx.job.next, вложенное задание ctx.job.call`);
+    else if (side === "user" && isBackground(h)) add(`.user: ${noActor(h)}`);
+    if (new Set(list).size !== list.length) add(`.${side}: функция повторяется`);
+    for (const name of list) {
+      const target = m.functions[name];
+      if (!target) add(`.${side}: функции ${name} нет`);
+      else if (target.kind !== "job") add(`.${side}: ${name} не job, по времени запускаются только задания`);
+    }
+  }
   return out;
 }
 
@@ -369,13 +495,8 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
       owners.set(h, name);
     }
   }
-  for (const [fn, f] of Object.entries(functions)) {
-    if (!BACKGROUND.has(f.kind)) continue;
-    for (const name of new Set((f.fetch ?? []).flatMap((h) => owners.get(h) ?? [])))
-      out.push(`${fn}: fetch: коннектор ${name} бывает только у action и job: у ${f.kind} нет сотрудника, от чьего имени идти в сервис`);
-  }
   // Платформа держит один список внешних хостов на приложение: fetch функций, подключения и коннекторы вместе
-  const external = new Set([...Object.values(functions).flatMap((f) => f.fetch ?? []), ...connections.map(([h]) => h), ...connectors.flatMap(([, c]) => c.hosts ?? [])]);
+  const external = new Set([...Object.entries(functions).flatMap(([fn, f]) => handlersOf(fn, f).flatMap((h) => h.fetch ?? [])), ...connections.map(([h]) => h), ...connectors.flatMap(([, c]) => c.hosts ?? [])]);
   if (external.size > EXTERNAL_HOSTS_MAX && connections.length <= 20) out.push(`внешних хостов больше ${EXTERNAL_HOSTS_MAX}: хосты fetch функций, подключений и коннекторов вместе`);
   out.push(...browserHostProblems(m.browser));
   out.push(...deviceProblems(m.device));
@@ -395,8 +516,11 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   }
   const tableSet = new Set(tables);
   const audienceSet = new Set(audiences.map(([n]) => n));
-  for (const [fn, f] of Object.entries(functions)) out.push(...functionProblems(fn, f, functions, tableSet, audienceSet), ...functionAppsProblems(fn, f, m.apps ?? {}));
-  out.push(...chainProblems(functions), ...scheduleProblems(m));
+  for (const [fn, f] of Object.entries(functions)) {
+    if (!KINDS.has(f.kind)) out.push(`${fn}: вида ${f.kind} нет (есть ${FUNCTION_KINDS.join(", ")})`);
+    else out.push(...functionProblems(fn, f, audienceSet), ...handlersOf(fn, f).flatMap((h) => handlerProblems(h, m, tableSet, owners)));
+  }
+  out.push(...chainProblems(functions), ...botProblems(m), ...actorProblems(m, owners), ...jobProblems(functions));
   const hooks = Object.entries(functions).filter(([, f]) => f.kind === "webhook");
   if (hooks.length > 10) out.push("вебхуков больше 10");
   const hookNames = new Map<string, string>();
@@ -413,14 +537,14 @@ export function artifactProblems(m: BuiltApp, tables: readonly string[]): string
   const secretNames = new Set([...secrets.keys(), ...hooks.flatMap(([, f]) => f.webhook?.signature?.secret ?? [])]);
   if (secretNames.size > SECRETS_MAX && keyCount <= SECRETS_MAX)
     out.push(`секретов больше ${SECRETS_MAX}: ключи подключений, прокси и подписи вебхуков считаются вместе`);
-  const events = new Map<string, string>();
-  for (const [fn, f] of Object.entries(functions)) {
-    if (f.kind !== "pachcaEvent") continue;
-    const other = events.get(f.event ?? "");
-    if (other) out.push(`${fn}: событие ${f.event} уже обрабатывает ${other}, на событие одна функция`);
-    events.set(f.event ?? "", fn);
-  }
-  if (m.db === false && (hooks.length || events.size)) out.push("в app.json db: false, а вебхуки и события Пачки идут через очередь базы");
+  const events = Object.entries(functions).filter(([, f]) => f.kind === "pachcaEvent");
+  events.forEach(([fn, f], i) => {
+    for (const [other, g] of events.slice(0, i)) {
+      const event = f.match && g.match && overlap(f.match, g.match);
+      if (event) out.push(`${fn}: событие ${event} уже обрабатывает ${other}, на событие одна функция`);
+    }
+  });
+  if (m.db === false && (hooks.length || events.length)) out.push("в app.json db: false, а вебхуки и события Пачки идут через очередь базы");
   return out;
 }
 
@@ -433,20 +557,20 @@ const who = (fn: string, f: BuiltFunction, set: readonly string[] | null) =>
 
 /**
  * Правило цепочки аудиторий: функция вызывает и ставит в очередь только функции, открытые всем её вызывающим. От каждой
- * точки входа (открытая функция, вебхук, событие Пачки) по `calls` через внутренние функции; у достигнутой открытой
+ * точки входа (открытая функция, вебхук, событие Пачки) по `calls` и `schedules.user` через внутренние функции; у достигнутой открытой
  * функции с audiences они должны включать аудитории точки входа. Без audiences у вызываемой открыто всем.
  */
 function chainProblems(functions: BuiltFunctions): string[] {
   const out: string[] = [];
   for (const [entry, f] of Object.entries(functions)) {
-    if (!f.callers && f.kind !== "webhook" && f.kind !== "pachcaEvent" && f.kind !== "widget") continue;
+    if (!isEntry(f)) continue;
     const set = entryAudiences(f);
     const seen = new Set<string>([entry]);
     const walk = (from: string, path: readonly string[]) => {
-      for (const callee of [...functions[from]?.calls ?? [], ...functions[from]?.scheduler?.user ?? []]) {
+      for (const callee of new Set(handlersOf(from, functions[from]!).flatMap((h) => [...(h.calls ?? []), ...(h.schedules?.user ?? [])]))) {
         const g = functions[callee];
         if (!g) continue;
-        if (!g.callers && PUBLIC.has(g.kind)) {
+        if (!isEntry(g)) {
           if (seen.has(callee)) continue;
           seen.add(callee);
           walk(callee, [...path, callee]);
@@ -468,24 +592,14 @@ function chainProblems(functions: BuiltFunctions): string[] {
   return out;
 }
 
-/** Нужна ли база: есть таблицы схемы, вебхуки или события Пачки. */
+/** Нужна ли база: есть таблицы схемы, вебхуки, события Пачки, задания или расписания. */
 export function builtDb(functions: BuiltFunctions, tables: readonly string[]): boolean {
-  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent" || f.kind === "job" || !!f.scheduler);
+  return tables.some((t) => !t.startsWith("_")) || Object.values(functions).some((f) => f.kind === "webhook" || f.kind === "pachcaEvent" || f.kind === "job" || !!f.schedules);
 }
 
-// Локальные рёбра проверяем и без сети. Платформа повторяет проверку по всему графу,
-// включая текущие контракты других приложений, и при каждом выполнении.
-function scheduleProblems(m: BuiltApp): string[] {
+/** Боты других приложений и расписания из кода (`cron`). */
+function botProblems(m: BuiltApp): string[] {
   const out: string[] = [];
-  const connectors = new Set(Object.values(m.connectors ?? {}).flatMap((c) => c.hosts));
-  const pending: [string, "bot" | "user", string][] = [];
-  const visited = new Set<string>();
-  const checkTarget = (path: string, handler: string, next = false) => {
-    const target = m.functions[handler];
-    if (!target || (target.kind !== "job" && (next || target.kind !== "mutation" || target.callers))) {
-      out.push(`${path}: ${handler}: нужен job${next ? "" : " или внутренняя mutation"}`);
-    }
-  };
   for (const [name, b] of Object.entries(m.bots ?? {})) {
     if (!APP_NAME.test(name) || !b.scopes?.length) out.push(`bots.${name}: нужны имя бота и scopes`);
     out.push(...scopeProblems({ bot: b.scopes }).map((problem) => `bots.${name}: ${problem}`));
@@ -493,41 +607,94 @@ function scheduleProblems(m: BuiltApp): string[] {
   for (const [key, spec] of Object.entries(m.crons ?? {})) {
     const path = `crons.${key}`;
     if (spec.as !== "bot" || !spec.name?.trim()) out.push(`${path}: нужны name и as: "bot"`);
-    if ((spec.cron === undefined) === (spec.interval === undefined) || (spec.interval !== undefined && (!Number.isSafeInteger(spec.interval) || spec.interval <= 0))
-        || (spec.cron !== undefined && spec.cron.trim().split(/\s+/).length !== 5) || "timezone" in spec) {
+    if (
+      (spec.cron === undefined) === (spec.interval === undefined) ||
+      (spec.interval !== undefined && (!Number.isSafeInteger(spec.interval) || spec.interval <= 0)) ||
+      (spec.cron !== undefined && spec.cron.trim().split(/\s+/).length !== 5) ||
+      "timezone" in spec
+    )
       out.push(`${path}: нужен interval в миллисекундах или cron из пяти полей в UTC`);
-    }
-    checkTarget(path, spec.handler);
-    pending.push([spec.handler, "bot", path]);
+    if (m.functions[spec.handler]?.kind !== "job") out.push(`${path}: ${spec.handler} не job, по времени запускаются только задания`);
   }
-  for (const [fn, f] of Object.entries(m.functions)) {
-    for (const [name, scopes] of Object.entries(f.pachca?.as ?? {})) {
-      const bot = m.bots?.[name];
-      if (!bot || (!APPS.has(f.kind) && f.kind !== "widget")) out.push(`${fn}: pachca.as.${name}: нужен объявленный бот и действие`);
-      for (const scope of scopes) if (!bot?.scopes?.includes(scope)) out.push(`${fn}: pachca.as.${name}: ${scope} нет в объявлении бота`);
-      out.push(...scopeProblems({ bot: scopes }).map((problem) => `${fn}: pachca.as.${name}: ${problem}`));
-    }
-    if (f.kind === "job" || BACKGROUND.has(f.kind)) pending.push([fn, f.kind === "job" ? "user" : "bot", fn]);
-    for (const [edge, names] of Object.entries(f.scheduler ?? {})) {
-      const path = `${fn}: scheduler.${edge}`;
-      if (f.kind === "query" || f.kind === "widget" || !["user", "bot", "continue"].includes(edge) ||
-          (edge === "continue" && f.kind !== "job")) out.push(`${path} недоступен в ${f.kind}`);
-      if (new Set(names).size !== names.length) out.push(`${path}: функция повторяется`);
-      for (const name of names) {
-        checkTarget(path, name, edge === "continue");
-        if (edge === "user" || edge === "bot") pending.push([name, edge, path]);
+  return out;
+}
+
+/**
+ * Путь от функции `start` до обработчика, который подходит под `found`, по `calls` и `schedules.user`: их работа идёт от того же
+ * сотрудника. Кнопки виджета не входят: нажатие это отдельный вызов.
+ */
+function pathTo(functions: BuiltFunctions, start: string, found: (h: Handler) => boolean): string[] | null {
+  const queue: string[][] = [[start]];
+  const seen = new Set([start]);
+  for (let path = queue.shift(); path; path = queue.shift()) {
+    const fn = path[path.length - 1]!;
+    const f = functions[fn];
+    if (!f) continue;
+    for (const h of handlersOf(fn, f)) {
+      if (found(h)) return path;
+      for (const next of [...(h.calls ?? []), ...(h.schedules?.user ?? [])]) {
+        const button = f.kind === "widget" && !!functions[next]?.callers && functions[next]?.kind !== "query";
+        if (button || seen.has(next)) continue;
+        seen.add(next);
+        queue.push([...path, next]);
       }
     }
   }
-  for (const [fn, actor, path] of pending) {
-    const f = m.functions[fn];
-    if (!f || visited.has(actor + fn)) continue;
-    visited.add(actor + fn);
-    const trace = fn === path ? fn : `${path} → ${fn}`;
-    if (f.scheduler?.user?.length) out.push(`${trace}: scheduler.user доступен только при прямом вызове сотрудника`);
-    if (actor === "bot" && (f.pachca?.user?.length || f.fetch?.some(h => connectors.has(h)) ||
-        Object.values(f.apps ?? {}).some(a => a.user?.length))) out.push(`${trace}: бот не может работать с правами сотрудника`);
-    for (const name of [...f.calls ?? [], ...f.scheduler?.continue ?? []]) pending.push([name, actor, trace]);
+  return null;
+}
+
+/** Права сотрудника не доходят туда, где его нет: к боту в расписаниях, к вебхуку и фоновому событию. */
+function actorProblems(m: BuiltApp, personalHosts: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  const personal = (h: Handler) =>
+    !!h.pachca?.user?.length || !!h.schedules?.user?.length || !!h.fetch?.some((host) => personalHosts.has(host)) || Object.values(h.apps ?? {}).some((a) => a.user?.length);
+  const byBot = (place: string, fn: string) => {
+    const path = pathTo(m.functions, fn, personal);
+    if (path) out.push(`${place}: ${path.join(" → ")}: работает с правами сотрудника, бот её не запустит`);
+  };
+  for (const [key, spec] of Object.entries(m.crons ?? {})) byBot(`crons.${key}`, spec.handler);
+  for (const [fn, f] of Object.entries(m.functions)) {
+    for (const h of handlersOf(fn, f)) for (const name of new Set(h.schedules?.bot)) byBot(`${h.at}: schedules.bot`, name);
+    if (f.kind !== "widget" && !isBackground({ ...f, at: fn })) continue;
+    const path = pathTo(m.functions, fn, (h) => !!h.schedules?.user?.length);
+    if (path && path.length > 1) out.push(`${fn}: ${path.slice(1).join(" → ")}: личное расписание (schedules.user) создают только при прямом обращении сотрудника`);
   }
   return out;
+}
+
+/** Задание не запускает новых ни само, ни через свои мутации, и не ждёт само себя через `ctx.job.call`. */
+function jobProblems(functions: BuiltFunctions): string[] {
+  const out: string[] = [];
+  const jobs = Object.entries(functions).filter(([, f]) => f.kind === "job");
+  const nested = new Map(jobs.map(([fn, f]) => [fn, [...new Set(handlersOf(fn, f).flatMap((h) => h.calls ?? []))].filter((c) => functions[c]?.kind === "job")]));
+  for (const [fn, f] of jobs)
+    for (const h of handlersOf(fn, f))
+      for (const c of h.calls ?? []) {
+        const s = functions[c]?.kind === "mutation" ? functions[c].schedules : undefined;
+        if (s?.user?.length || s?.bot?.length) out.push(`${h.at}: calls: внутри job нельзя ставить новые запуски, а ${c} создаёт расписания. Продолжение это ctx.job.next, вложенное задание ctx.job.call`);
+      }
+  const looped = new Set<string>();
+  for (const [fn] of jobs) {
+    if (looped.has(fn)) continue;
+    const loop = loopFrom(nested, fn);
+    if (!loop) continue;
+    for (const name of loop) looped.add(name);
+    out.push(`цикл ctx.job.call: ${[...loop, fn].join(" → ")}, задание ждёт само себя`);
+  }
+  return out;
+}
+
+/** Кратчайший путь от `start` обратно к нему, без повтора `start` в конце. */
+function loopFrom(edges: ReadonlyMap<string, readonly string[]>, start: string): string[] | null {
+  const queue: string[][] = [[start]];
+  const seen = new Set<string>();
+  for (let path = queue.shift(); path; path = queue.shift()) {
+    for (const next of edges.get(path[path.length - 1]!) ?? []) {
+      if (next === start) return path;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push([...path, next]);
+    }
+  }
+  return null;
 }

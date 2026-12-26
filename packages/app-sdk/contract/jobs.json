@@ -1,29 +1,37 @@
 {
-  "_comment": "Ответ встроенных _jobs.get и _jobs.cancel. row это строка _scheduled, status это то, что получает клиент. Изменение требует подъёма версии протокола, см. contract/README.md.",
+  "_comment": "Ответ встроенных _jobs.get и _jobs.cancel. row это строка _scheduled, status это то, что получает клиент. state это running с первого старта до конца задания, в том числе пока следующий шаг ждёт своего времени или очереди (phase: ready) и пока задание ждёт вложенное (phase: waiting), step это имя текущего шага, null у входа. Изменение требует подъёма версии протокола, см. contract/README.md.",
   "states": ["pending", "running", "success", "failed", "canceled"],
   "get": [
     {
-      "row": { "state": "pending", "result": null, "error": null, "errorCode": null, "runAt": 1000, "finishedAt": null },
+      "row": { "state": "pending", "step": null, "phase": null, "result": null, "error": null, "errorCode": null, "runAt": 1000, "startedAt": null, "finishedAt": null },
       "status": { "state": "pending", "result": null, "error": null, "runAt": 1000, "finishedAt": null }
     },
     {
-      "row": { "state": "running", "result": null, "error": null, "errorCode": null, "runAt": 1000, "finishedAt": null },
+      "row": { "state": "running", "step": null, "phase": "running", "result": null, "error": null, "errorCode": null, "runAt": 1000, "startedAt": 1100, "finishedAt": null },
       "status": { "state": "running", "result": null, "error": null, "runAt": 1000, "finishedAt": null }
     },
     {
-      "row": { "state": "success", "result": "{\"id\":\"m1\"}", "error": null, "errorCode": null, "runAt": 1000, "finishedAt": 2000 },
+      "row": { "state": "running", "step": "save", "phase": "ready", "result": null, "error": null, "errorCode": null, "runAt": 1000, "startedAt": 1100, "finishedAt": null },
+      "status": { "state": "running", "result": null, "error": null, "runAt": 1000, "finishedAt": null }
+    },
+    {
+      "row": { "state": "running", "step": null, "phase": "waiting", "result": null, "error": null, "errorCode": null, "runAt": 1000, "startedAt": 1100, "finishedAt": null },
+      "status": { "state": "running", "result": null, "error": null, "runAt": 1000, "finishedAt": null }
+    },
+    {
+      "row": { "state": "success", "step": null, "phase": null, "result": "{\"id\":\"m1\"}", "error": null, "errorCode": null, "runAt": 1000, "startedAt": 1100, "finishedAt": 2000 },
       "status": { "state": "success", "result": { "id": "m1" }, "error": null, "runAt": 1000, "finishedAt": 2000 }
     },
     {
-      "row": { "state": "failed", "result": null, "error": "почта не приняла", "errorCode": "mail_rejected", "runAt": 1000, "finishedAt": 2000 },
+      "row": { "state": "failed", "step": null, "phase": null, "result": null, "error": "почта не приняла", "errorCode": "mail_rejected", "runAt": 1000, "startedAt": 1100, "finishedAt": 2000 },
       "status": { "state": "failed", "result": null, "error": { "code": "mail_rejected", "message": "почта не приняла" }, "runAt": 1000, "finishedAt": 2000 }
     },
     {
-      "row": { "state": "failed", "result": null, "error": "Не удалось выполнить задание", "errorCode": null, "runAt": 1000, "finishedAt": 2000 },
+      "row": { "state": "failed", "step": null, "phase": null, "result": null, "error": "Не удалось выполнить задание", "errorCode": null, "runAt": 1000, "startedAt": 1100, "finishedAt": 2000 },
       "status": { "state": "failed", "result": null, "error": { "code": "job_failed", "message": "Не удалось выполнить задание" }, "runAt": 1000, "finishedAt": 2000 }
     },
     {
-      "row": { "state": "canceled", "result": null, "error": null, "errorCode": null, "runAt": 1000, "finishedAt": 1500 },
+      "row": { "state": "canceled", "step": null, "phase": null, "result": null, "error": null, "errorCode": null, "runAt": 1000, "startedAt": null, "finishedAt": 1500 },
       "status": { "state": "canceled", "result": null, "error": null, "runAt": 1000, "finishedAt": 1500 }
     }
   ],

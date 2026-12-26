@@ -1,7 +1,9 @@
 // Объявления функции: что она делает, кто её вызывает и какие права за ней стоят. Из них строятся типы `ctx`,
 // `app.json` и отчёт о приложении, по ним же платформа применяет права. Чего нет в объявлении, того нет в типах.
 
+import type { AppFunction } from "./apps.js";
 import type { PachcaOp } from "./pachca.js";
+import type { FunctionKind, FunctionRef } from "./server.js";
 
 /** Роль сотрудника в компании. */
 export type Role = "owner" | "admin" | "user" | "multi_guest" | "guest";
@@ -44,11 +46,12 @@ export interface PachcaDecl<Sc extends string = string> {
 }
 
 /**
- * Функции других приложений пространства: имя привязки (экспорт из `apps.ts` без суффикса App) и функции
- * `"модуль.функция"`. `user` от имени сотрудника, который вызвал функцию (у `action` и `job`), `bot` от бота приложения.
+ * Функции других приложений: ссылки из `apps.ts`, `user` от имени сотрудника, который вызвал функцию, `bot` от бота приложения.
+ * `apps: { user: [metabaseApp.sales.byRegion] }`.
  */
 export interface AppsDecl {
-  readonly [app: string]: { readonly user?: readonly string[]; readonly bot?: readonly string[] };
+  readonly user?: readonly AppFunction[];
+  readonly bot?: readonly AppFunction[];
 }
 
 /** Файлы приложения: `read` адреса и описания, `write` ещё загрузка и удаление. */
@@ -130,6 +133,8 @@ export interface FetchInit {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
+  /** Отмена запроса: `AbortSignal.timeout(30_000)` или свой `AbortController`. Отменённый запрос отклоняется причиной сигнала. */
+  signal?: AbortSignal;
 }
 
 /** Скоупы, которые встречаются в API Пачки. */
@@ -148,16 +153,22 @@ export interface Declarations {
   readonly pachca?: PachcaDecl;
   readonly apps?: AppsDecl;
   readonly fetch?: readonly FetchEntry[];
-  readonly scheduler?: ScheduleDecl;
-  readonly calls?: readonly string[];
+  readonly schedules?: ScheduleDecl;
+  readonly calls?: readonly CallTarget[];
 }
 
+/** Функция своего приложения в `calls` и `schedules`: ссылка `internal.reports.save`, `api.reports.build` или её имя строкой. */
+export type CallTarget<K extends FunctionKind = FunctionKind, N extends string = string> = FunctionRef<K, any, any> | N;
 
-export type ScheduleDecl<N extends string = string> = {
-  readonly user?: readonly N[];
-  readonly bot?: readonly N[];
-  readonly continue?: readonly N[];
-};
+/**
+ * Расписания: `list` читать правила (`ctx.schedules.list()`), `user` и `bot` задания, которые функция запускает по времени от
+ * имени сотрудника и от бота приложения.
+ */
+export interface ScheduleDecl<T = CallTarget<"job">> {
+  readonly list?: true;
+  readonly user?: readonly T[];
+  readonly bot?: readonly T[];
+}
 
 export type ConnectedBot<N extends string = string> = {
   readonly kind: "bot";

@@ -1,4 +1,3 @@
-
 /** Источник сообщения и приложение, из которого оно отправлено (если не человеком из клиента). */
 export interface PachcaEventApplication {
   readonly id: number;
@@ -67,3 +66,32 @@ export interface PachcaEvents {
   "view.submit": ViewSubmitEvent;
 }
 export type PachcaEventType = keyof PachcaEvents;
+export const EVENTS = ["message.new", "button.click", "view.submit"] as const satisfies readonly PachcaEventType[];
+
+/**
+ * Кому адресовано сообщение: `direct` личный диалог с ботом, `mention` упоминание бота, `reply` ответ на его сообщение, `none`
+ * остальные сообщения чата.
+ */
+export type Addressing = "direct" | "mention" | "reply" | "none";
+/** По алфавиту: в этом порядке `addressing` пишется в `app.json`. */
+export const ADDRESSINGS = ["direct", "mention", "none", "reply"] as const satisfies readonly Addressing[];
+
+/**
+ * Какие события получает обработчик. Условия обработчиков одного приложения не пересекаются: сообщения делят по `addressing`,
+ * кнопки по `data`, формы по `callback_id`. Без уточнения обработчик получает все события этого типа.
+ */
+export type EventMatch =
+  | { readonly event: "message.new"; readonly addressing?: Addressing | readonly [Addressing, ...Addressing[]]; readonly data?: never; readonly callback_id?: never }
+  | { readonly event: "button.click"; readonly data?: string; readonly addressing?: never; readonly callback_id?: never }
+  | { readonly event: "view.submit"; readonly callback_id?: string; readonly addressing?: never; readonly data?: never };
+
+/** Сотрудник обратился сам: нажал кнопку, отправил форму, написал боту, упомянул его или ответил ему. */
+export type IsDirect<M> = M extends { readonly event: "button.click" | "view.submit" }
+  ? true
+  : M extends { readonly addressing: infer A }
+    ? [A extends readonly (infer X)[] ? X : A] extends ["direct" | "mention" | "reply"] ? true : false
+    : false;
+
+/** То же по значению: условие `match` из `app.json`. */
+export const isDirect = (match: { readonly event: string; readonly addressing?: readonly string[] } | undefined): boolean =>
+  match?.event === "button.click" || match?.event === "view.submit" || (!!match?.addressing?.length && !match.addressing.includes("none"));

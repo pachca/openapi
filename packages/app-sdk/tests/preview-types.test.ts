@@ -14,7 +14,7 @@ const notes = {
   list: query({ docs: "Заметки", callers: { ui: true }, db: { read: ["notes"] }, args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
   get: query({ docs: "Заметка", callers: { ui: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, handler: async (ctx, { id }) => ctx.db.get("notes", id) }),
   add: mutation({ docs: "Добавить", callers: { ui: true }, db: { write: ["notes"] }, args: { text: v.string() }, handler: async (ctx, { text }) => ctx.db.insert("notes", { owner: "1", text }) }),
-  send: job({ docs: "Отправить", callers: { ui: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
+  send: job({ docs: "Отправить", type: "action", callers: { ui: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
   hidden: query({ docs: "Скрытая", args: {}, handler: async () => 1 }),
 };
 const search = {

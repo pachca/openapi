@@ -1,6 +1,6 @@
-import type { PachcaDecl, ScheduleDecl } from "./rights.js";
+import type { PachcaDecl } from "./rights.js";
 import table from "./generated/ops.json" with { type: "json" };
-import { appsOf, type AppsTransport } from "./apps.js";
+import { appsByName, appsOf, jobTargetOf, type AppsTransport, type BuiltAppsDecl } from "./apps.js";
 import { PachcaError, type PachcaDownload, type PachcaFileInput, type PachcaFileMethods } from "./pachca.js";
 
 /** Строка таблицы методов (`@pachca/generator --lang apps`). */
@@ -157,24 +157,41 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
   };
 }
 
-/** Объявления функции, по которым строится её `ctx`. */
-interface Declared {
-  kind?: string;
+/** Объявления обработчика, по которым строится его `ctx`: функции именами, чужие функции по имени привязки. */
+export interface DeclaredRights {
+  type?: string;
   db?: { read?: readonly string[]; write?: readonly string[] };
   files?: "read" | "write";
   pachca?: PachcaDecl;
-  scheduler?: ScheduleDecl;
-  apps?: Readonly<Record<string, { user?: readonly string[]; bot?: readonly string[] }>>;
+  schedules?: { list?: boolean; user?: readonly string[]; bot?: readonly string[] };
+  apps?: BuiltAppsDecl;
   fetch?: readonly (string | { host: string } | { hosts: readonly string[] })[];
   calls?: readonly string[];
 }
-type Ref = { _name?: unknown };
+/** Обработчик: вид функции, шаги её задания (у `job`) и объявления. */
+interface Declared extends DeclaredRights {
+  kind?: string;
+  steps?: readonly string[];
+}
 type RawCtx = Record<string, any> & {
   pachca?: { as?(name: string): PachcaTransport; bot: PachcaTransport; user: PachcaTransport };
   apps?: AppsTransport;
   actor?: unknown;
 };
-type Def = Declared & { kind: string; handler(ctx: RawCtx, args: unknown): unknown };
+/** Обработчик записан методом: точка входа сборки передаёт функции, у которых `ctx` каждого вида свой. */
+interface WithHandler {
+  handler(ctx: RawCtx, args: unknown): unknown;
+}
+/** Объявления, как их написал автор: в `calls`, `schedules` и `apps` ссылки. */
+type Written = Omit<DeclaredRights, "calls" | "schedules" | "apps"> & WithHandler & {
+  calls?: readonly unknown[];
+  schedules?: { list?: boolean; user?: readonly unknown[]; bot?: readonly unknown[] };
+  apps?: { user?: readonly unknown[]; bot?: readonly unknown[] };
+};
+type Def = Written & { kind: string; steps?: Readonly<Record<string, Written>> };
+
+/** Имя за ссылкой `internal.reports.save` или само имя строкой. */
+const refName = (ref: unknown): string => (typeof ref === "string" ? ref : String((ref as { _name?: unknown } | null | undefined)?._name ?? ""));
 
 /** Отказ обёртки: функция обратилась к тому, чего нет в её объявлении. Типы такой код не пропускают, это для `as any` и JS. */
 const undeclared = (fn: string, what: string, fix: string) =>
@@ -192,13 +209,65 @@ function fetchHost(url: string): string | null {
   return /[@\\]/.test(host) ? null : host;
 }
 
-const hostsOf = (fetch: Declared["fetch"]) => (fetch ?? []).flatMap((f) => (typeof f === "string" ? [f] : "hosts" in f ? f.hosts : [f.host]));
+const hostsOf = (fetch: DeclaredRights["fetch"]) => (fetch ?? []).flatMap((f) => (typeof f === "string" ? [f] : "hosts" in f ? f.hosts : [f.host]));
 
-const QUERY_KINDS = new Set(["query"]);
-/** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`): мутация только ставит в очередь. */
+/** Виды, которые вызывают запросы и мутации напрямую (`ctx.runQuery`, `ctx.runMutation`). */
 const RUN_KINDS = new Set(["action", "job", "webhook", "pachcaEvent", "widget"]);
 /** Виды, которые вызывают функции других приложений (`ctx.apps`): как `RUN_KINDS`, кроме виджета. */
 const APPS_KINDS = new Set(["action", "job", "webhook", "pachcaEvent"]);
+/** Виды, которые создают, меняют и возобновляют расписания. Задание только приостанавливает и отменяет, запрос и виджет читают. */
+const SCHEDULE_KINDS = new Set(["mutation", "action", "webhook", "pachcaEvent"]);
+
+/** `ctx.schedules`: правила создают только для заданий из `schedules`, читают с `schedules: { list: true }`. */
+function schedulesOf(name: string, def: Declared, s: Record<string, (...args: any[]) => unknown>): Record<string, unknown> {
+  type Input = { handler?: unknown; as?: unknown };
+  // Имя читается один раз и уходит платформе строкой: геттер не подменит его после проверки
+  const checked = (input: Input) => {
+    const copy = { ...input };
+    const handler = refName(copy.handler);
+    if ((copy.as !== "user" && copy.as !== "bot") || !def.schedules?.[copy.as]?.includes(handler)) {
+      throw undeclared(name, `задания ${handler || "без имени"} от ${copy.as === "bot" ? "бота" : "сотрудника"}`, `schedules: { ${copy.as === "bot" ? "bot" : "user"}: [internal.${handler}] }`);
+    }
+    return { ...copy, handler };
+  };
+  const manage = SCHEDULE_KINDS.has(def.kind ?? "");
+  return {
+    list: () => {
+      if (!def.schedules?.list) throw undeclared(name, "чтения расписаний", "schedules: { list: true }");
+      return s.list!();
+    },
+    ...(manage || def.kind === "job" ? { pause: (id: string) => s.pause!(id), cancel: (id: string) => s.cancel!(id) } : {}),
+    ...(manage
+      ? { create: (input: Input) => s.create!(checked(input)), update: (id: string, input: Input) => s.update!(id, checked(input)), resume: (id: string) => s.resume!(id) }
+      : {}),
+  };
+}
+
+const JOB_FIELDS = ["id", "scheduleId", "step", "stepId", "attempt", "scheduledAt", "startedAt", "deadline"] as const;
+
+/**
+ * `ctx.job`: поля запуска и описания следующей работы. Описания создаёт и проверяет платформа, здесь только имена: шаг из
+ * `steps`, своё задание из `calls`, чужое из `apps`.
+ */
+function jobOf(name: string, def: Declared, job: Record<string, any>): Record<string, unknown> {
+  const delay = (options: { delay?: unknown } | undefined) => ({ delay: options?.delay ?? 0 });
+  const target = (ref: unknown) => {
+    const other = jobTargetOf(ref);
+    if (other) return other;
+    const fn = refName(ref);
+    if (!def.calls?.includes(fn)) throw undeclared(name, `задания ${fn || "без имени"}`, `calls: [internal.${fn || "…"}] или функцию другого приложения в apps`);
+    return Object.freeze({ fn });
+  };
+  return Object.freeze({
+    ...Object.fromEntries(JOB_FIELDS.map((k) => [k, job[k]])),
+    next: (step: unknown, args: unknown, options?: { delay?: unknown }) => {
+      const to = String(step);
+      if (!def.steps?.includes(to)) throw refusal("invalid_transition", `${name}: шага ${to} у этого задания нет, есть ${def.steps?.join(", ") || "только вход"}`);
+      return job.next(to, args, delay(options));
+    },
+    call: (ref: unknown, args: unknown, options?: { delay?: unknown }) => job.call(target(ref), args, delay(options)),
+  });
+}
 
 /**
  * `ctx` функции по её объявлениям: только объявленные части, таблицы, функции из `calls`, хосты и скоупы. Обращение
@@ -242,48 +311,30 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
         : {}),
     };
   }
+  if (raw.schedules) {
+    const schedules = schedulesOf(name, def, raw.schedules);
+    if (def.schedules?.list || Object.keys(schedules).length > 1) ctx.schedules = schedules;
+  }
+  if (def.kind === "job" && raw.job) ctx.job = jobOf(name, def, raw.job);
   const calls = new Set(def.calls ?? []);
   // Имя читается один раз, платформе уходит новая ссылка с ним: геттер не подменит имя после проверки
   const named = (ref: unknown) => {
-    const n = String((ref as Ref)?._name ?? "");
-    if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: ["${n}"]`);
+    const n = refName(ref);
+    if (!calls.has(n)) throw undeclared(name, `функции ${n || "без имени"}`, `calls: [internal.${n || "…"}]`);
     return Object.freeze({ _name: n });
   };
-  if (def.kind === "job") ctx.job = raw.job;
-  if (raw.scheduler && !QUERY_KINDS.has(def.kind ?? "")) {
-    const s = raw.scheduler;
-    type Spec = { handler: Ref; as?: string };
-    const spec = (input: Spec, next = false) => {
-      const copy = { ...input };
-      const side = next ? "continue" : copy.as;
-      const handler = String(copy.handler?._name ?? "");
-      if ((next ? def.kind !== "job" : side !== "user" && side !== "bot") ||
-          !def.scheduler?.[side as keyof ScheduleDecl]?.includes(handler)) {
-        throw undeclared(name, `задания ${handler}`, `scheduler.${side}: ["${handler}"]`);
-      }
-      return { ...copy, handler };
-    };
-    ctx.scheduler = {
-      create: (input: Spec) => s.create(spec(input)),
-      update: (id: string, input: Spec) => s.update(id, spec(input)),
-      ...(def.kind === "job" ? { continue: (input: Spec) => s.continue(spec(input, true)) } : {}),
-      list: () => s.list(),
-      cancel: (id: string) => s.cancel(id),
-      pause: (id: string) => s.pause(id),
-      resume: (id: string) => s.resume(id),
-    };
-  }
-  if (calls.size && RUN_KINDS.has(def.kind ?? "")) {
+  if (calls.size && RUN_KINDS.has(def.kind ?? "") && def.type !== "mutation") {
     if (raw.runQuery) ctx.runQuery = (ref: unknown, a: unknown) => raw.runQuery(named(ref), a);
     if (raw.runMutation) ctx.runMutation = (ref: unknown, a: unknown) => raw.runMutation(named(ref), a);
   }
   const hosts = new Set(hostsOf(def.fetch));
   if (raw.fetch && hosts.size) {
-    ctx.fetch = (url: unknown, init?: unknown) => {
+    ctx.fetch = (url: unknown, init?: { signal?: AbortSignal }) => {
       const u = String(url);
       const host = fetchHost(u);
       if (host === null) throw refusal("bad_url", `${name}: ctx.fetch ходит только по https://<хост>/…, адрес ${u}`);
       if (!hosts.has(host)) throw undeclared(name, `хоста ${host}`, `fetch: ["${host}"]`);
+      if (init?.signal?.aborted) return Promise.reject(init.signal.reason);
       return raw.fetch(u, init);
     };
   }
@@ -305,11 +356,33 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     if (bot.length || user.length || def.pachca?.as) ctx.pachca = pachca;
   }
   // Платформа без вызовов между приложениями функции не даёт: ctx.apps есть и там, отказывает сам вызов
-  if (def.apps && Object.keys(def.apps).length && APPS_KINDS.has(def.kind ?? "")) ctx.apps = appsOf(name, def.apps, raw.apps, undeclared);
+  if (def.apps && Object.keys(def.apps).length && APPS_KINDS.has(def.kind ?? ""))
+    ctx.apps = appsOf(name, def.apps, raw.apps, { inJob: def.kind === "job", undeclared, forbidden: (message) => refusal("undeclared", message) });
   return ctx;
 }
 
-/** Функция `name` с обработчиком, который получает `ctx` по объявлениям (`declaredCtx`). */
-export function withDeclarations<D extends Def>(name: string, def: D): D {
-  return { ...def, handler: (ctx: RawCtx, args: unknown) => def.handler(declaredCtx(name, def, ctx) as RawCtx, args) };
+/** Объявления обработчика `name` именами вместо ссылок. */
+function declaredRights(name: string, { calls, schedules, apps, ...rest }: Written): DeclaredRights & WithHandler {
+  return {
+    ...rest,
+    ...(calls ? { calls: calls.map(refName) } : {}),
+    ...(schedules ? { schedules: { ...schedules, user: schedules.user?.map(refName), bot: schedules.bot?.map(refName) } } : {}),
+    ...(apps ? { apps: appsByName(name, apps) } : {}),
+  };
 }
+
+/**
+ * Функция `name` с обработчиком, который получает `ctx` по объявлениям (`declaredCtx`), и объявлениями именами. У задания то же
+ * для каждого шага.
+ */
+export function withDeclarations(name: string, { steps, ...def }: Def) {
+  const names = Object.keys(steps ?? {});
+  const wrap = (handlerName: string, { handler, ...written }: Written) => {
+    const rights = declaredRights(handlerName, { ...written, handler });
+    const declared = { ...rights, kind: def.kind, steps: names };
+    return { ...rights, handler: (ctx: RawCtx, args: unknown) => handler(declaredCtx(handlerName, declared, ctx) as RawCtx, args) };
+  };
+  return { ...def, ...wrap(name, def), ...(steps ? { steps: Object.fromEntries(names.map((step) => [step, wrap(`${name}, шаг ${step}`, steps[step]!)])) } : {}) };
+}
+
+export { bindApps, registerContracts } from "./apps.js";

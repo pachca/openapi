@@ -13,7 +13,7 @@ import {
 } from './internal.js';
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
-import { lintSources, usageWarnings } from './lint.js';
+import { lintSources, missingScopes, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
@@ -64,24 +64,25 @@ function generate(dir: string, contracts: Contracts, env: Record<string, unknown
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
   const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
   const appEnv = appEnvTypes(contracts, env);
+  const ids = Object.entries(contracts).map(([name, { id }]) => [name, id] as const);
   writeFileSync(join(out, 'apps-env.d.ts'), HEADER + appEnv);
   writeFileSync(join(out, 'apps.ts'), `${HEADER}${appEnv ? '/// <reference path="./apps-env.d.ts" />\n' : ''}${contractTypes(contracts)}`);
   writeFileSync(
     join(out, 'server.ts'),
     `${HEADER}import schema from "../schema";
 import type { PachcaApi } from "@pachca/app-sdk/pachca";
-import { createFunctions, type AppsDeclOf, type CtxDecl, type FunctionNames, type HelperCtx } from "@pachca/app-sdk/server";
-import type { Apps } from "./apps";
+import { createFunctions, type CtxDecl, type FunctionNames, type HelperCtx } from "@pachca/app-sdk/server";
+import type {} from "./apps";
 ${imports}
-/** Имена функций приложения для calls: "модуль.функция". */
+/** Имена функций приложения для calls и schedules: "модуль.функция". */
 export type FunctionName = FunctionNames<${typeOf}>;
 
-/** Строители функций: ctx по объявлениям функции (db, files, pachca, apps, fetch, calls). */
+/** Строители функций: ctx по объявлениям функции (db, files, pachca, apps, fetch, calls, schedules). */
 export const { query, mutation, action, webhook, pachcaEvent, job, widget } =
-  createFunctions<typeof schema, PachcaApi, FunctionName, Apps>();
+  createFunctions<typeof schema, PachcaApi, FunctionName>();
 
 /** ctx хелпера: только то, что он объявил. Функция без этих прав его не вызовет. */
-export type Ctx<D extends CtxDecl & { calls?: readonly FunctionName[]; apps?: AppsDeclOf<Apps> }> = HelperCtx<typeof schema, PachcaApi, D, Apps>;
+export type Ctx<D extends CtxDecl<FunctionName>> = HelperCtx<typeof schema, PachcaApi, D>;
 `
   );
   writeFileSync(
@@ -91,18 +92,16 @@ export type Ctx<D extends CtxDecl & { calls?: readonly FunctionName[]; apps?: Ap
 /** Типизированные ссылки на функции: api.<модуль>.<функция>; api._jobs.get и api._jobs.cancel для статуса заданий. */
 export const api = anyApi as unknown as ApiFromModules<${typeOf}> & { _jobs: JobsApi };
 
-/** Ссылки на внутренние функции: internal.<модуль>.<функция>. Вызвать можно только функцию из calls. */
+/** Ссылки на внутренние функции: internal.<модуль>.<функция>. Их перечисляют в calls и schedules и вызывают из своих функций. */
 export const internal = anyApi as unknown as InternalFromModules<${typeOf}>;
 `
   );
   writeFileSync(
     join(out, 'entry.ts'),
-    `${HEADER}import { FUNCTION_KINDS } from "@pachca/app-sdk/server";
-import { withDeclarations } from "@pachca/app-sdk/runtime";
+    `${HEADER}${ids.length ? 'import "./apps";\n' : ''}import { FUNCTION_KINDS } from "@pachca/app-sdk/server";
+import { ${ids.length ? 'bindApps, ' : ''}withDeclarations } from "@pachca/app-sdk/runtime";
 ${mods.map((m) => `import * as m_${m} from "../server/${m}";\n`).join('')}
-${Object.keys(contracts).length ? 'import * as bindings from "../apps";' : ''}
-${Object.entries(contracts).map(([name, { id }]) => `if (bindings.${name}App.id !== ${JSON.stringify(id)}) throw new Error("apps.ts: изменился id ${name}App во время сборки");
-Object.assign(bindings.${name}App, { name: "${name}" });`).join('\n')}
+${ids.length ? `import * as bindings from "../apps";\n\nbindApps(bindings, ${JSON.stringify(Object.fromEntries(ids))});` : ''}
 const modules: Record<string, Record<string, unknown>> = { ${mods.map((m) => `${m}: m_${m}`).join(', ')} };
 type Def = { kind: string; handler: (ctx: never, args: never) => unknown };
 const isFunction = (v: unknown): v is Def =>
@@ -155,7 +154,7 @@ function missingFile(dir: string): string | null {
       : 'в этой папке нет schema.ts: запустите из папки приложения';
   }
   if (existsSync(join(dir, 'manifest.ts')))
-    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, apps, fetch, calls), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, камера, микрофон и геолокация это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
+    return 'manifest.ts больше не читается: права объявляет каждая функция (docs, callers, db, pachca, apps, fetch, calls, schedules), ключи и прокси это connection() в server/, вход сотрудников в сервисы это connector() в server/, хосты фронта это defineBrowser в browser.ts, камера, микрофон и геолокация это defineDevice в device.ts, вебхуки и события выводятся из webhook и pachcaEvent. Перенесите и удалите manifest.ts';
   return null;
 }
 
@@ -319,10 +318,10 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
           for (const problem of analyzedProblems(a)) {
             const fn = problem.split(':', 1)[0]!;
             const location = lint.usage.get(fn)?.location;
-            problems.push(location && /scheduler|pachca\.as/.test(problem) ? `${location}: ${problem}` : problem);
+            problems.push(location && /schedules|pachca\.as|ctx\.job|match/.test(problem) ? `${location}: ${problem}` : problem);
           }
-          const declared = [lint.usage, a.intro.functions, a.intro.connectors] as const;
-          warnings.push(...analyzedWarnings(a), ...usageWarnings(...declared));
+          problems.push(...missingScopes(lint.usage, a.intro.functions));
+          warnings.push(...analyzedWarnings(a), ...usageWarnings(lint.usage, a.intro.functions, a.intro.connectors, a.app.bots));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
     }

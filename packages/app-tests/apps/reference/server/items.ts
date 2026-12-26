@@ -1,4 +1,4 @@
-import { AppError, audience, connection, connector, v } from "@pachca/app-sdk/server";
+import { AppError, audience, connection, connector, cron, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, job, mutation, query, pachcaEvent, webhook } from "../_generated/server";
 export const editors = audience({ name: "Редакторы списков", docs: "Кто добавляет пункты в списки" });
@@ -72,17 +72,19 @@ export const image = query({
 });
 
 export const share = action({
-  docs: "Пишет в чат число пунктов от бота и отмечает это заданием",
+  docs: "Пишет в чат число пунктов от бота, ставит отметку и личную сверку",
   callers: { ui: true },
   pachca: { bot: ["messages:create"], user: ["chats:read"] },
-  calls: ["items.count"], scheduler: { bot: ["items.tick"] },
+  calls: [internal.items.count],
+  schedules: { user: [internal.items.compare], bot: [internal.items.tick] },
   args: { chat: v.number() },
   returns: v.number(),
   handler: async (ctx, args) => {
     const n: number = await ctx.runQuery(internal.items.count, {});
     const chats = await ctx.pachca.user.chats.listChats({ query: { limit: 1 } });
     await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: args.chat, content: `Пунктов: ${n}` } } });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.items.tick, args: { n } });
+    await ctx.schedules.create({ name: "Отметка о числе пунктов", as: "bot", handler: internal.items.tick, args: { n }, delay: 0 });
+    await ctx.schedules.create({ name: "Сверка с чатами", as: "user", handler: internal.items.compare, args: {}, cron: "0 6 * * 1" });
     return chats.data.length;
   },
 });
@@ -106,16 +108,69 @@ export const mark = mutation({
 
 export const tick = job({
   docs: "Отметка по расписанию",
-  calls: ["items.mark"],
+  type: "mutation",
+  db: { write: ["lists", "items"] },
   args: { n: v.number() },
-  handler: async (ctx, args): Promise<void> => {
-    await ctx.runMutation(internal.items.mark, { text: `tick ${args.n}` });
+  returns: v.id("items"),
+  handler: async (ctx, args) => {
+    const list = await ctx.db.insert("lists", { title: "ticks", owner: "bot" });
+    return ctx.db.insert("items", { list, text: `tick ${args.n}`, rank: args.n, done: false });
   },
 });
+
+export const compare = job({
+  docs: "Сверяет пункты с чатами сотрудника и записывает расхождение",
+  type: "action",
+  calls: [internal.items.count, internal.items.tick],
+  pachca: { user: ["chats:read"] },
+  args: {},
+  returns: v.number(),
+  handler: async (ctx) => {
+    const { data } = await ctx.pachca.user.chats.listChats({ query: { limit: 50 } });
+    const n = await ctx.runQuery(internal.items.count, {});
+    if (n === 0 && ctx.job.attempt === 1) return ctx.job.next("wait", { chats: data.length }, { delay: 5000 });
+    return ctx.job.next("save", { diff: n - data.length, item: ctx.job.call(internal.items.tick, { n }) });
+  },
+  steps: {
+    wait: {
+      docs: "Ждёт первого пункта",
+      type: "action",
+      calls: [internal.items.count, internal.items.tick],
+      args: { chats: v.number() },
+      handler: async (ctx, { chats }) => {
+        const n = await ctx.runQuery(internal.items.count, {});
+        if (n === 0) return 0;
+        return ctx.job.next("save", { diff: n - chats, item: ctx.job.call(internal.items.tick, { n }) });
+      },
+    },
+    save: {
+      docs: "Отмечает пункт сверки",
+      type: "mutation",
+      db: { write: ["items"] },
+      args: { diff: v.number(), item: v.id("items") },
+      handler: async (ctx, { diff, item }) => {
+        await ctx.db.patch("items", item, { rank: diff, done: diff === 0 });
+        return diff;
+      },
+    },
+  },
+});
+
+export const plans = query({
+  docs: "Расписания сотрудника и приложения",
+  callers: { ui: true },
+  schedules: { list: true },
+  args: {},
+  returns: v.array(v.object({ id: v.string(), name: v.string(), state: v.string() })),
+  handler: async (ctx) => (await ctx.schedules.list()).map(({ id, name, state }) => ({ id, name, state })),
+});
+
+export const nightly = cron({ name: "Ночная отметка", as: "bot", handler: internal.items.tick, args: { n: 0 }, cron: "0 1 * * *" });
 
 export const send = job({
   docs: "Отправляет пункты во внешний сервис",
   callers: { ui: true },
+  type: "action",
   fetch: [api],
   args: { to: v.string(), tags: v.array(v.string()) },
   returns: v.object({ id: v.string() }),
@@ -130,7 +185,7 @@ export const orders = webhook({
   docs: "Заказы магазина",
   signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { header: "X-Event-Id" },
-  calls: ["items.mark"],
+  calls: [internal.items.mark],
   body: v.object({ order: v.object({ id: v.string() }), amount: v.number() }),
   verify: (req) => (req.method === "GET" ? { status: 200, body: "ok" } : undefined),
   reply: { body: { code: 0 } },
@@ -142,16 +197,26 @@ export const orders = webhook({
 export const alerts = webhook({
   docs: "Оповещения мониторинга из внутренней сети",
   allow: ["10.0.0.0/8"],
-  calls: ["items.mark"],
+  calls: [internal.items.mark],
   handler: async (ctx, req): Promise<void> => {
     await ctx.runMutation(internal.items.mark, { text: req.body });
   },
 });
 
-export const onMessage = pachcaEvent("message.new", {
-  docs: "Отвечает на новое сообщение",
+export const onMessage = pachcaEvent({
+  docs: "Отвечает на сообщение боту",
+  match: { event: "message.new", addressing: ["mention", "direct", "reply"] },
   pachca: { bot: ["messages:create"] },
   handler: async (ctx, event) => {
     await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: event.chat_id, content: "ok" } } });
+  },
+});
+
+export const onDone = pachcaEvent({
+  docs: "Отмечает пункт по кнопке под сообщением",
+  match: { event: "button.click", data: "done" },
+  calls: [internal.items.mark],
+  handler: async (ctx, event): Promise<void> => {
+    await ctx.runMutation(internal.items.mark, { text: `done ${event.message_id}` });
   },
 });

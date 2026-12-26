@@ -3,7 +3,7 @@ import { build as esbuild, type Plugin } from 'esbuild';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { BuiltApp, BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltWebhook } from '../app.js';
+import type { BuiltApp, BuiltAudience, BuiltConnection, BuiltConnector, BuiltFunction, BuiltHandler, BuiltMatch, BuiltWebhook } from '../app.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { buildSignature } from '../webhooks.js';
 import { walk } from './files.js';
@@ -18,9 +18,12 @@ type Described = { schema: JsonSchema; optional: boolean };
 type Conn = BuiltConnection & { kind: 'connection'; host: string };
 type Cnr = { kind: 'connector'; name?: unknown; hosts?: readonly unknown[]; scopes?: readonly unknown[] };
 type Aud = { kind: 'audience'; name?: unknown; docs?: unknown };
-type Def = Omit<BuiltFunction, 'fetch' | 'webhook' | 'returns' | 'audiences'> & {
-  args: FieldsDef; returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown }; fetch?: readonly (string | Conn | Cnr)[];
+type Rights = Omit<BuiltHandler, 'fetch' | 'args'> & { args?: FieldsDef; fetch?: readonly (string | Conn | Cnr)[] };
+type Def = Rights & Pick<BuiltFunction, 'kind' | 'callers'> & {
+  returns?: Described; audiences?: readonly unknown[]; body?: Described; verify?: unknown; reply?: { status?: unknown; type?: unknown; body?: unknown };
   signature?: unknown; allow?: readonly string[]; id?: BuiltWebhook['id'];
+  match?: Omit<BuiltMatch, 'addressing'> & { addressing?: string | readonly string[] };
+  steps?: Record<string, Rights & Record<string, unknown>>;
 };
 /** Функция в `app.json`: объявления и схемы аргументов, результата и тела вебхука. */
 export type FunctionInfo = BuiltFunction & { args?: JsonSchema; returns?: JsonSchema };
@@ -92,6 +95,15 @@ function builtAuth(fn: string, def: Def): Pick<BuiltWebhook, 'signature' | 'id'>
   return auth;
 }
 
+/** Условие события в app.json: `addressing` всегда списком по алфавиту. */
+const builtMatch = ({ addressing, ...match }: NonNullable<Def['match']>): BuiltMatch => ({
+  ...match,
+  ...(addressing === undefined ? {} : { addressing: typeof addressing === 'string' ? [addressing] : [...new Set(addressing)].sort() }),
+});
+
+/** Поля, которые бывают только у самого задания: у шага их видит проверка `app.json`. */
+const JOB_ONLY = ['callers', 'audiences', 'returns', 'steps', 'match'] as const;
+
 /** Ответ вебхука в app.json: тело всегда строка, объект становится JSON с типом json. */
 function builtReply(fn: string, r: { status?: unknown; type?: unknown; body?: unknown }): NonNullable<BuiltWebhook['reply']> {
   const object = r.body !== undefined && typeof r.body !== 'string';
@@ -162,14 +174,18 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     connectors[name] = built;
     return hosts;
   };
+  /** Права функции или шага в порядке полей `app.json`, `fetch` хостами. */
+  const rights = (at: string, def: Rights) => {
+    const fetch = def.fetch?.flatMap((f) => {
+      if (typeof f !== 'string') return f.kind === 'connector' ? takeConnector(at, f) : [take(at, f)];
+      plain.push([at, f]);
+      return [hostOf(`${at}: fetch`, f)];
+    });
+    return { ...pick(def, ['db', 'files', 'pachca', 'apps'] as const), ...(fetch ? { fetch } : {}), ...pick(def, ['calls', 'schedules'] as const) };
+  };
   for (const [name, def] of Object.entries(entry.functions as Record<string, Def>)) {
     if (!/^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/.test(name)) throw new BuildError(`${name}: имя функции это латиница, цифры и _, с буквы`);
     const fromPlatform = def.kind === 'webhook' || def.kind === 'pachcaEvent';
-    const fetch = def.fetch?.flatMap((f) => {
-      if (typeof f !== 'string') return f.kind === 'connector' ? takeConnector(name, f) : [take(name, f)];
-      plain.push([name, f]);
-      return [hostOf(`${name}: fetch`, f)];
-    });
     const webhook: BuiltWebhook | undefined =
       def.kind === 'webhook'
         ? {
@@ -188,14 +204,23 @@ export async function introspect(dir: string, tmp: string, define: Record<string
     if (!fromPlatform && !def.args) problems.push(`${name}: нет args: опишите аргументы через v, а функции без аргументов напишите args: {}`);
     functions[name] = {
       kind: def.kind,
-      ...pick(def, ['docs', 'callers'] as const),
+      ...pick(def, ['type', 'docs', 'callers'] as const),
       ...(aud ? { audiences: aud } : {}),
-      ...pick(def, ['db', 'files', 'pachca', 'apps'] as const),
-      ...(fetch ? { fetch } : {}),
-      ...pick(def, ['calls', 'scheduler', 'event'] as const),
+      ...rights(name, def),
+      ...(def.match ? { match: builtMatch(def.match) } : {}),
       ...(webhook ? { webhook } : {}),
       ...(fromPlatform ? {} : { args: objectSchema(def.args ?? {}) }),
       ...(def.returns ? { returns: def.returns.schema } : {}),
+      ...(def.steps
+        ? {
+            steps: Object.fromEntries(
+              Object.entries(def.steps).map(([step, d]) => [
+                step,
+                { ...pick(d, ['type', 'docs'] as const), ...rights(`${name}, шаг ${step}`, d), ...pick(d, JOB_ONLY), ...(d.args ? { args: objectSchema(d.args) } : {}) },
+              ])
+            ),
+          }
+        : {}),
     };
   }
   const connectorHosts = new Set(Object.values(connectors).flatMap((c) => c.hosts));

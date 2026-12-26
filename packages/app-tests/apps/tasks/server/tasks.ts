@@ -76,8 +76,9 @@ export const whoami = action({
   handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app }),
 });
 
-export const markReminded = mutation({
+export const markReminded = job({
   docs: "Отмечает напоминание у задачи",
+  type: "mutation",
   db: { write: ["tasks"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
@@ -87,21 +88,20 @@ export const markReminded = mutation({
 
 export const remindViaAction = job({
   docs: "Напоминание через действие",
-  calls: ["tasks.markReminded"],
+  type: "action",
+  calls: [internal.tasks.markReminded],
   args: { id: v.id("tasks") },
-  handler: async (ctx, args): Promise<void> => {
-    await ctx.runMutation(internal.tasks.markReminded, { id: args.id });
-  },
+  handler: async (ctx, args) => ctx.job.call(internal.tasks.markReminded, { id: args.id }),
 });
 
 export const remind = mutation({
   docs: "Ставит напоминание о задаче",
   callers: { ui: true },
-  scheduler: { bot: ["tasks.markReminded", "tasks.remindViaAction"] },
+  schedules: { bot: [internal.tasks.markReminded, internal.tasks.remindViaAction] },
   args: { id: v.id("tasks"), afterMs: v.number(), viaAction: v.optional(v.boolean()) },
   returns: v.string(),
-  handler: (ctx, args): Promise<string> =>
-    ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: args.afterMs, handler: args.viaAction ? internal.tasks.remindViaAction : internal.tasks.markReminded, args: { id: args.id } }),
+  handler: (ctx, args) =>
+    ctx.schedules.create({ name: "Напоминание", as: "bot", delay: args.afterMs, handler: args.viaAction ? internal.tasks.remindViaAction : internal.tasks.markReminded, args: { id: args.id } }),
 });
 
 export const jobs = query({
@@ -118,6 +118,7 @@ export const jobs = query({
 export const sendJob = job({
   docs: "Отправка с отказом по режиму, для проверки заданий",
   callers: { ui: true },
+  type: "action",
   args: { text: v.string(), mode: v.optional(v.string()), ms: v.optional(v.number()) },
   returns: v.object({ text: v.string(), noActor: v.boolean() }),
   handler: async (ctx, args) => {
@@ -131,9 +132,9 @@ export const sendJob = job({
 export const sendJobLater = mutation({
   docs: "Ставит отправку на время",
   callers: { ui: true },
-  scheduler: { bot: ["tasks.sendJob"] },
+  schedules: { bot: [api.tasks.sendJob] },
   args: { text: v.string(), afterMs: v.number() },
-  handler: (ctx, args): Promise<string> => ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: args.afterMs, handler: api.tasks.sendJob, args: { text: args.text } }),
+  handler: (ctx, args) => ctx.schedules.create({ name: "Отправка", as: "bot", delay: args.afterMs, handler: api.tasks.sendJob, args: { text: args.text } }),
 });
 
 export const addFromHook = mutation({
@@ -150,7 +151,7 @@ export const orders = webhook({
   docs: "Заказы магазина с подписью и из внутренней сети",
   signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   allow: ["127.0.0.1", "10.0.0.0/8"],
-  calls: ["tasks.addFromHook"],
+  calls: [internal.tasks.addFromHook],
   handler: async (ctx, req): Promise<void> => {
     const order = JSON.parse(req.body) as { text?: string };
     if (!order.text) throw new Error("в заказе нет text");
@@ -162,7 +163,7 @@ export const crm = webhook({
   docs: "Статусы заказов из CRM",
   signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },
   id: { header: "X-Event-Id" },
-  calls: ["tasks.addFromHook"],
+  calls: [internal.tasks.addFromHook],
   body: v.object({ order_id: v.string(), status: v.string() }),
   verify: (req) => {
     if (req.method !== "POST") return;
@@ -176,9 +177,10 @@ export const crm = webhook({
   },
 });
 
-export const onMessage = pachcaEvent("message.new", {
+export const onMessage = pachcaEvent({
   docs: "Задача из сообщения в чате",
-  calls: ["tasks.addFromHook"],
+  match: { event: "message.new" },
+  calls: [internal.tasks.addFromHook],
   handler: async (ctx, event): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromHook, { text: `msg:${event.chat_id}:${event.content}` });
   },

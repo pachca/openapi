@@ -54,15 +54,17 @@ export const projects = action({
 });
 // @ts-expect-error у запроса сети нет, коннектор её не даёт
 query({ docs: "Сеть", callers: { ui: true }, fetch: [sentry], args: {}, handler: async () => 1 });
-// В фоне сотрудника нет: коннектор не берёт ни один фоновый вид, а подключение и хост берут
-job({ docs: "Фон", fetch: [sentry], args: {}, handler: async () => 1 });
-job({ docs: "Задание", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
+// Вебхук и фоновое событие работают без сотрудника: коннектора у них нет, а у задания и нажатия кнопки есть
+job({ docs: "Фон", type: "action", fetch: [sentry], args: {}, handler: async () => 1 });
+job({ docs: "Задание", type: "action", callers: { ui: true }, fetch: [api, sentry], args: {}, handler: async () => 1 });
 // @ts-expect-error у вебхука нет сотрудника
 webhook({ docs: "Вебхук", allow: ["10.0.0.0/8"], fetch: [sentry], handler: async () => 1 });
-// @ts-expect-error у события нет сотрудника
-pachcaEvent("message.new", { docs: "Событие", fetch: [sentry], handler: async () => 1 });
+pachcaEvent({ docs: "Кнопка", match: { event: "button.click" }, fetch: [sentry], handler: async (ctx) => (await ctx.fetch("https://sentry.example.com/api")).status });
+// @ts-expect-error у фонового события нет сотрудника
+pachcaEvent({ docs: "Событие", match: { event: "message.new" }, fetch: [sentry], handler: async () => 1 });
 export const backgroundFetch = job({
   docs: "Фон ходит с ключом и без",
+  type: "action",
   fetch: [api, "cdn.example.com"],
   args: {},
   handler: async (ctx) => (await ctx.fetch("https://api.example.com/v1")).ok && (await ctx.fetch("https://cdn.example.com/a")).ok,
@@ -73,8 +75,8 @@ action({ docs: "Не то", callers: { ui: true }, fetch: [{ kind: "connector" }
 // @ts-expect-error action всегда нужен callers
 action({ docs: "Список", args: {}, handler: async () => 1 });
 // @ts-expect-error без docs
-job({ args: {}, handler: async () => 1 });
-job({ docs: "Фон", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });
+job({ type: "action", args: {}, handler: async () => 1 });
+job({ docs: "Фон", type: "action", pachca: { user: ["chats:read"] }, args: {}, handler: async () => 1 });
 
 export const orders = webhook({
   docs: "Заказы магазина",
@@ -98,9 +100,33 @@ webhook({ docs: "GitLab", signature: { from: "gitlab", secret: "S", header: "X-S
 // @ts-expect-error своей схеме нужен вид значения заголовка
 webhook({ docs: "Заказы", signature: { from: "custom", secret: "S", header: "X-Signature" }, handler: async () => {} });
 
-export const onMessage = pachcaEvent("message.new", { docs: "Новое сообщение", pachca: { bot: ["messages:create"] }, handler: async () => {} });
+// События: условие в match, права сотрудника только у прямого обращения
+export const onMessage = pachcaEvent({ docs: "Новое сообщение", match: { event: "message.new" }, pachca: { bot: ["messages:create"] }, handler: async (ctx, event) => {
+  const nobody: null = ctx.actor;
+  return [nobody, event.content];
+} });
+export const onAnswer = pachcaEvent({ docs: "Обращение к боту", match: { event: "message.new", addressing: ["direct", "mention", "reply"] }, pachca: { user: ["chats:read"] }, handler: async (ctx) => {
+  await ctx.pachca.user.chats.listChats({});
+  return ctx.actor?.id;
+} });
+export const onJoin = pachcaEvent({ docs: "Запись на смену", match: { event: "button.click", data: "join" }, handler: async (ctx, event) => [ctx.actor?.id, event.trigger_id, event.user_id] });
+export const onForm = pachcaEvent({ docs: "Заявка", match: { event: "view.submit", callback_id: "request" }, pachca: { user: ["messages:create"] }, handler: async (_, event) => event.data });
+// @ts-expect-error события других сообщений приходят без сотрудника
+pachcaEvent({ docs: "Все сообщения", match: { event: "message.new", addressing: ["direct", "none"] }, pachca: { user: ["chats:read"] }, handler: async () => {} });
 // @ts-expect-error неизвестное событие
-pachcaEvent("message.deleted", { docs: "Удаление", handler: async () => {} });
+pachcaEvent({ docs: "Удаление", match: { event: "message.deleted" }, handler: async () => {} });
+// @ts-expect-error data уточняет нажатие кнопки
+pachcaEvent({ docs: "Сообщение", match: { event: "message.new", data: "join" }, handler: async () => {} });
+// @ts-expect-error callback_id уточняет форму
+pachcaEvent({ docs: "Кнопка", match: { event: "button.click", callback_id: "request" }, handler: async () => {} });
+// @ts-expect-error неизвестное обращение
+pachcaEvent({ docs: "Сообщение", match: { event: "message.new", addressing: "thread" }, handler: async () => {} });
+// @ts-expect-error нужен match
+pachcaEvent({ docs: "Сообщение", handler: async () => {} });
+// @ts-expect-error тип события пишут в match, а не первым аргументом
+pachcaEvent("message.new", { docs: "Сообщение", handler: async () => {} });
+// @ts-expect-error у события нет callers
+pachcaEvent({ docs: "Сообщение", match: { event: "message.new" }, callers: { ui: true }, handler: async () => {} });
 
 const browser = defineBrowser({ hosts: ["*.tiles.example.com", "cdn.example.com"] });
 void browser.fetch("https://a.tiles.example.com/1/2/3.png");
@@ -117,7 +143,7 @@ export const plan = mutation({ docs: "План", callers: { ui: true }, audience
   const mine: readonly string[] = ctx.actor?.audiences ?? [];
   return mine.length;
 } });
-export const onPlan = pachcaEvent("message.new", { docs: "Сообщение планировщика", audiences: [planners], handler: async () => {} });
+export const onPlan = pachcaEvent({ docs: "Сообщение планировщика", match: { event: "message.new" }, audiences: [planners], handler: async () => {} });
 // @ts-expect-error пустой список аудиторий
 query({ docs: "Пусто", callers: { ui: true }, audiences: [], args: {}, handler: async () => 1 });
 // @ts-expect-error у внутренней функции аудиторий нет
@@ -132,15 +158,15 @@ export const forApi = query({ docs: "Для API", callers: { api: true }, args: 
 // @ts-expect-error открыта API без returns
 query({ docs: "Для API", callers: { api: true }, args: {}, handler: async () => 1 });
 // @ts-expect-error открыта API и экрану без returns
-job({ docs: "Задание", callers: { ui: true, api: true }, args: {}, handler: async () => 1 });
+job({ docs: "Задание", type: "action", callers: { ui: true, api: true }, args: {}, handler: async () => 1 });
 export const screen = query({ docs: "Экран", callers: { ui: true, api: false }, args: {}, handler: async () => 1 });
 declare const anyValue: any;
 // @ts-expect-error обработчик возвращает any
 query({ docs: "any", args: {}, handler: async () => anyValue });
 // @ts-expect-error обработчик возвращает unknown
-job({ docs: "unknown", args: {}, handler: async () => JSON.parse("1") as unknown });
+job({ docs: "unknown", type: "action", args: {}, handler: async () => JSON.parse("1") as unknown });
 export const typedAny = query({ docs: "any с returns", args: {}, returns: v.string(), handler: async () => anyValue });
-export const nothing = job({ docs: "Ничего", args: {}, handler: async () => {} });
+export const nothing = job({ docs: "Ничего", type: "mutation", args: {}, handler: async () => {} });
 // @ts-expect-error returns задан, а обработчик возвращает другое
 query({ docs: "Не то", callers: { api: true }, args: {}, returns: v.number(), handler: async () => "x" });
 

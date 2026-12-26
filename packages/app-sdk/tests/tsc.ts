@@ -1,9 +1,9 @@
-import { contractTypes, type Contracts } from '../src/build/apps.ts';
 // Проверка типов сценариев: один файл, у каждого сценария свои строки, ошибки tsc раскладываются по сценариям.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contractTypes, type Contracts } from '../src/build/apps.ts';
 import { tscBin } from '../src/build/files.ts';
 
 export interface Typed {
@@ -42,10 +42,11 @@ export function typecheck(name: string, header: string[], cases: string[][]): Ty
   };
 }
 
-/** В одном файле воспроизводим apps.ts и сгенерированные типы без установки SDK. */
+/** Привязки `apps.ts` и контракты приложений в одном файле, как их даёт сборка. */
 export function appTypes(contracts: Contracts): string[] {
   return [
-    ...Object.entries(contracts).map(([name, { id }]) => `export const ${name}App = { kind: "app", id: ${JSON.stringify(id)} } as const;`),
-    ...contractTypes(contracts).replace('@pachca/app-sdk/server', '../../src/server.ts').replaceAll('import("../apps").', '').trimEnd().split('\n'),
+    ...contractTypes(contracts).replace('@pachca/app-sdk/runtime', '../../src/client.ts').replaceAll('@pachca/app-sdk/server', '../../src/server.ts').trimEnd().split('\n'),
+    'import { app } from "../../src/server.ts";',
+    ...Object.entries(contracts).map(([name, { id }]) => `export const ${name}App = app({ id: ${JSON.stringify(id)} });`),
   ];
 }

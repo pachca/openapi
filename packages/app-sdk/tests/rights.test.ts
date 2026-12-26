@@ -5,9 +5,11 @@ import ctxFixture from '../contract/ctx.json' with { type: 'json' };
 import errors from '../contract/errors.json' with { type: 'json' };
 import transport from '../contract/pachca-transport.json' with { type: 'json' };
 import rights from '../contract/rights.json' with { type: 'json' };
-import { declaredCtx, type PachcaTransport } from '../src/client.ts';
 import { artifactProblems, type BuiltFunction } from '../src/app.ts';
+import { app, bindApps, registerContracts, type RegisteredFunction } from '../src/apps.ts';
 import type { AppContract } from '../src/build/apps.ts';
+import { declaredCtx, type PachcaTransport } from '../src/client.ts';
+import { declarationCode } from './code.ts';
 import { appTypes, typecheck } from './tsc.ts';
 
 type Access =
@@ -28,7 +30,6 @@ type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: F
 
 const cases = rights.cases as unknown as Case[];
 const PUBLIC = new Set(['query', 'mutation', 'action', 'job']);
-const REF_KIND: Record<string, string> = { query: 'query', mutation: 'mutation', job: 'job' };
 /** Сценарии слоя SDK: вызов снаружи (caller) и то, чего SDK не видит (`sdk: false`), применяет только платформа. */
 const inSdk = (c: Case) => !('caller' in c.access) && c.sdk !== false;
 
@@ -44,12 +45,12 @@ const built = (c: Case): BuiltFunction => ({
 }) as BuiltFunction;
 
 test.each(cases.map((c) => [c.name, c] as const))('каталог: объявление принимает загрузка версии: %s', (_, c) => {
-  const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n,  }]));
+  const functions: Record<string, BuiltFunction> = Object.fromEntries(Object.entries(rights.targets).map(([n, kind]) => [n, { kind, docs: n, ...(kind === 'job' ? { type: 'action' } : {}) }]));
   functions['c.f'] = built(c);
   expect(artifactProblems({ connections: rights.connections, connectors: rights.connectors, apps: rights.apps, audiences: rights.audiences, functions }, [...rights.tables, '_scheduled'])).toEqual([]);
 });
 
-/** Вид обращения: верхний ключ и метод (`db.get`, `run.runAt`, `pachca.user`). */
+/** Вид обращения: верхний ключ и метод (`db.get`, `run.create`, `pachca.user`). */
 const accessKind = (a: Access): string =>
   'db' in a ? `db.${a.db}` : 'files' in a ? `files.${a.files}` : 'pachca' in a ? `pachca.${a.pachca}` : 'apps' in a ? `apps.${a.side}` : 'run' in a ? `run.${a.run}` : 'fetch' in a ? 'fetch' : 'caller';
 const ACCESS_KINDS = [
@@ -101,11 +102,11 @@ function rawCtx() {
   });
   const db = Object.fromEntries(['query', 'get', 'insert', 'patch', 'delete'].map((m) => [m, hit(`db.${m}`)]));
   const files = Object.fromEntries(['url', 'metadata', 'generateUploadUrl', 'delete'].map((m) => [m, hit(`files.${m}`)]));
-  const scheduler = Object.fromEntries(['create', 'cancel'].map((m) => [m, hit(`scheduler.${m}`)]));
+  const schedules = Object.fromEntries(['create', 'update', 'list', 'pause', 'resume', 'cancel'].map((m) => [m, hit(`schedules.${m}`)]));
   const raw = {
-    actor: { id: '1', role: 'user', audiences: [], via: null }, app: { id: 'a', url: 'u' }, db, files, scheduler,
+    actor: { id: '1', role: 'user', audiences: [], via: null }, app: { id: 'a', url: 'u' }, db, files, schedules,
     runQuery: hit('runQuery'), runMutation: hit('runMutation'), fetch: hit('fetch'),
-    pachca: { bot: transport('bot'), user: transport('user') }, apps: hit('apps'),
+    pachca: { bot: transport('bot'), user: transport('user') }, apps: hit('apps'), job: {},
   };
   return { raw, seen, args };
 }
@@ -119,7 +120,7 @@ function partOf(a: Access): string[] {
   if ('pachca' in a) return ['pachca', a.pachca, ...a.method.split('.')];
   if ('apps' in a) return ['apps'];
   if ('fetch' in a) return ['fetch'];
-  if ('run' in a) return a.run === 'runQuery' || a.run === 'runMutation' ? [a.run] : ['scheduler', a.run];
+  if ('run' in a) return a.run === 'runQuery' || a.run === 'runMutation' ? [a.run] : ['schedules', a.run];
   throw new Error('вид обращения не для SDK');
 }
 const missing = (ctx: any, path: string[]) => {
@@ -130,6 +131,11 @@ const missing = (ctx: any, path: string[]) => {
   }
   return at === undefined;
 };
+
+/** Привязки `apps.ts` с контрактами каталога. */
+const bindings = Object.fromEntries(Object.entries(rights.apps).map(([name, { id }]) => [`${name}App`, app({ id })]));
+registerContracts(Object.fromEntries(Object.values(rights.apps).map((a) => [a.id, a.functions as unknown as Record<string, RegisteredFunction>])));
+bindApps(bindings, Object.fromEntries(Object.entries(rights.apps).map(([name, { id }]) => [name, id])));
 
 /** Объявления функции для обёртки: подключение как `{ host }`, коннектор как `{ hosts }`, как их видит код сборки. */
 const declOf = (c: Case) =>
@@ -150,11 +156,11 @@ async function access(ctx: any, a: Access): Promise<unknown> {
   }
   if ('apps' in a) {
     const [module, name] = a.fn.split('.') as [string, string];
-    return ctx.apps({ kind: 'app', name: a.apps })[a.side][module][name]({});
+    return ctx.apps(bindings[`${a.apps}App`])[a.side][module][name]({});
   }
   if ('fetch' in a) return ctx.fetch(a.fetch);
-  if ('run' in a && a.run === 'cancel') return ctx.scheduler.cancel(1);
-  if ('run' in a) return a.run === 'create' ? ctx.scheduler.create({ as: "bot", name: "test", delay: 0, handler: ref(a.target), args: {} }) : ctx[a.run](ref(a.target), {});
+  if ('run' in a && a.run === 'cancel') return ctx.schedules.cancel('s-1');
+  if ('run' in a) return a.run === 'create' ? ctx.schedules.create({ as: 'bot', name: 'test', delay: 0, handler: ref(a.target), args: {} }) : ctx[a.run](ref(a.target), {});
   throw new Error('вид обращения не для SDK');
 }
 
@@ -213,33 +219,37 @@ describe('обёртка ctx: проверенное значение уходи
 
 // Состав ctx обёртки при всех объявлениях вида на сыром ctx со всеми частями: тот же, что у типов (ctx.json)
 describe('обёртка ctx: состав по видам (ctx.json)', () => {
-  const max: Record<string, [string[], BuiltFunction]> = {
-    query: [['query'], { kind: '', db: { read: ['notes'] }, files: 'read' }],
-    mutation: [['mutation'], { kind: '', db: { write: ['notes'] }, files: 'write', calls: ['t.a'] }],
-    action: [['action'], { kind: '', files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, apps: { metabase: { user: ['reports.sql'] } }, fetch: ['api.example.com'], calls: ['t.m'] }],
-    widget: [['widget'], { kind: '', files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, fetch: ['api.example.com'], calls: ['t.m'] }],
-    job: [['job'], { kind: '', files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, apps: { metabase: { bot: ['reports.saved'] } }, fetch: ['api.example.com'], calls: ['t.m'] }],
-    background: [['webhook', 'pachcaEvent'], { kind: '', files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'] }, apps: { metabase: { bot: ['reports.saved'] } }, fetch: ['api.example.com'], calls: ['t.m'] }],
+  const sides = { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] };
+  const net = { files: 'write', fetch: ['api.example.com'], calls: ['t.m'], schedules: { list: true } };
+  const apps = { metabase: { user: ['reports.sql'], bot: ['reports.saved'] } };
+  const max: Record<string, [string[], Omit<BuiltFunction, 'kind'>]> = {
+    query: [['query'], { db: { read: ['notes'] }, files: 'read', schedules: { list: true } }],
+    mutation: [['mutation'], { db: { write: ['notes'] }, files: 'write', schedules: { list: true, bot: ['t.a'] } }],
+    action: [['action'], { ...net, pachca: sides, apps }],
+    widget: [['widget'], { ...net, pachca: sides }],
+    job: [['job'], { ...net, type: 'action', pachca: sides, apps }],
+    'job.transaction': [['job'], { type: 'mutation', db: { write: ['notes'] }, files: 'write', calls: ['t.a'], apps: { metabase: { bot: ['reports.refresh'] } } }],
+    background: [['webhook', 'pachcaEvent'], { ...net, pachca: { as: sides.as, bot: sides.bot }, apps: { metabase: { bot: ['reports.saved'] } } }],
+    direct: [['pachcaEvent'], { ...net, pachca: sides, apps }],
   };
   test.each(Object.entries(max).flatMap(([view, [kinds, decl]]) => kinds.map((k) => [view, k, decl] as const)))('%s: %s', (view, kind, decl) => {
-    const ctx = declaredCtx('c.f', { ...decl, kind } as Parameters<typeof declaredCtx>[1], rawCtx().raw);
+    const ctx = declaredCtx('c.f', { ...decl, kind } as Parameters<typeof declaredCtx>[1], rawCtx().raw) as Record<string, object>;
     expect(Object.keys(ctx).sort()).toEqual(ctxFixture[view as keyof typeof ctxFixture]);
-    if (ctx.pachca) expect(Object.keys(ctx.pachca).sort()).toEqual(ctxFixture[`${view}.pachca` as keyof typeof ctxFixture]);
+    const part = (name: string) => ctxFixture[name as keyof typeof ctxFixture];
+    if (ctx.pachca) expect(Object.keys(ctx.pachca).sort()).toEqual(part(`${view}.pachca`));
+    if (ctx.job) expect(Object.keys(ctx.job).sort()).toEqual(part('job.job'));
+    const schedules = kind === 'query' || kind === 'widget' ? 'reader.schedules' : kind === 'job' ? `${view}.schedules` : 'schedules';
+    // Метод list есть всегда: без объявления он объясняет, что добавить
+    expect(Object.keys(ctx.schedules!).filter((k) => k !== 'list' || decl.schedules?.list).sort()).toEqual(part(schedules));
   });
 });
 
 // Типы: файл со всеми сценариями, у каждого свои строки; отказ это ошибка tsc в строках сценария
-function tsDecl(c: Case): string {
-  const { webhook, ...f } = built(c);
-  // Настройки вебхука в коде лежат прямо в объявлении, тип события это первый аргумент pachcaEvent
-  const parts = Object.entries({ ...f, ...webhook })
-    .filter(([k]) => k !== 'kind' && k !== 'fetch' && k !== 'event' && k !== 'audiences' && k !== 'returns')
-    .map(([k, v]) => `${k}: ${JSON.stringify(v)}`);
-  // Аудитории в коде это экспорты audience(), returns это значение v
-  if (c.function.audiences) parts.push(`audiences: [${c.function.audiences.join(', ')}]`);
-  if (c.function.returns) parts.push('returns: v.number()');
-  if (c.function.fetch) parts.push(`fetch: [${c.function.fetch.map((x) => (typeof x === 'string' ? JSON.stringify(x) : 'connection' in x ? 'conn' : `cnr_${x.connector}`)).join(', ')}]`);
-  return parts.join(', ');
+function declaration(c: Case, handler: string, result: string): string {
+  const { fetch: _, ...f } = built(c);
+  // Подключение и коннектор в `fetch` это экспорты приложения
+  const fetch = c.function.fetch?.map((x) => (typeof x === 'string' ? JSON.stringify(x) : 'connection' in x ? 'conn' : `cnr_${x.connector}`));
+  return declarationCode(f, handler, result).replace('({ ', `({ ${fetch ? `fetch: [${fetch.join(', ')}], ` : ''}`);
 }
 
 function tsAccess(a: Access): string {
@@ -259,10 +269,10 @@ function tsAccess(a: Access): string {
   // Аргументы проверяют типы контракта (tests/types/helper.types.ts), здесь только право на вызов
   if ('apps' in a) return `ctx.apps(${a.apps}App).${a.side}.${a.fn}({} as never)`;
   if ('fetch' in a) return `ctx.fetch(${JSON.stringify(a.fetch)})`;
-  if ('run' in a && a.run === 'cancel') return 'ctx.scheduler.cancel("id")';
+  if ('run' in a && a.run === 'cancel') return 'ctx.schedules.cancel("id")';
   if ('run' in a) {
     const r = `ref_${a.target.replace('.', '_')}`;
-    return a.run === 'create' ? `ctx.scheduler.create({ as: "bot", name: "test", delay: 0, handler: ${r}, args: {} })` : `ctx.${a.run}(${r}, {})`;
+    return a.run === 'create' ? `ctx.schedules.create({ as: "bot", name: "test", delay: 0, handler: ${r}, args: {} })` : `ctx.${a.run}(${r}, {})`;
   }
   throw new Error('вид обращения не для SDK');
 }
@@ -274,23 +284,20 @@ describe('типы ctx (rights.json)', () => {
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
-    'const { query, mutation, action, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names, Apps>();',
+    'const { query, mutation, action, job, webhook, pachcaEvent } = createFunctions<typeof schema, PachcaApi, Names>();',
     ...appTypes(rights.apps as unknown as Record<string, AppContract>),
     `const conn = connection(${JSON.stringify({ host: 'api.example.com', ...rights.connections['api.example.com'] })});`,
     ...Object.entries(rights.connectors).map(([n, c]) => `const cnr_${n} = connector(${JSON.stringify({ name: n, ...c })});`),
     `void [${Object.keys(rights.connectors).map((n) => `cnr_${n}`).join(', ')}];`,
     ...Object.entries(rights.audiences).map(([n, a]) => `const ${n} = audience(${JSON.stringify(a)});`),
     `void [${Object.keys(rights.audiences).join(', ')}];`,
-    ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(REF_KIND[kind])}, {}, unknown, ${JSON.stringify(n)}> & {readonly _internal: true};`),
+    ...Object.entries(rights.targets).map(([n, kind]) => `declare const ref_${n.replace('.', '_')}: FunctionRef<${JSON.stringify(kind)}, {}, unknown, ${JSON.stringify(n)}>;`),
     'void [query, mutation, action, job, webhook, pachcaEvent];',
   ];
-  const open = (c: Case) =>
-    c.function.kind === 'pachcaEvent' ? `pachcaEvent(${JSON.stringify(c.function.event)}, { ${tsDecl(c)},` : `${c.function.kind}({ ${tsDecl(c)},${c.function.kind === 'webhook' ? '' : ' args: {},'}`;
-  const t = typecheck('rights', header, typed.map((c, i) => [
-    `export const case${i} = ${open(c)}`,
-    `  handler: async (ctx) => { ${tsAccess(c.access)}; },`,
-    '});',
-  ]));
+  const t = typecheck('rights', header, typed.map((c, i) => {
+    const [head, tail] = declaration(c, 'async (ctx) => { ACCESS }', '{}').split('ACCESS') as [string, string];
+    return [`export const case${i} = ${head}`, `  ${tsAccess(c.access)};`, `${tail};`];
+  }));
 
   test('файл сценариев без ошибок вне сценариев', () => {
     expect(t.outside, t.output).toEqual([]);
@@ -298,11 +305,10 @@ describe('типы ctx (rights.json)', () => {
 
   // Сценарии вызова применяет только платформа, но их объявления пишутся в коде и компилируются
   const callers = cases.filter((c) => 'caller' in c.access);
-  const d = typecheck('rights-callers', header, callers.map((c, i) => [
-    `export const case${i} = ${open(c)}`,
-    `  handler: async () => ${c.function.returns ? '1' : '{}'},`,
-    '});',
-  ]));
+  const d = typecheck('rights-callers', header, callers.map((c, i) => {
+    const result = c.function.returns ? '1' : '{}';
+    return [`export const case${i} = ${declaration(c, `async () => ${result}`, result)};`];
+  }));
   test.each(callers.map((c, i) => [c.name, i] as const))('объявление вызова компилируется: %s', (_, i) => {
     expect([...d.outside, ...d.errors(i)], d.output).toEqual([]);
   });

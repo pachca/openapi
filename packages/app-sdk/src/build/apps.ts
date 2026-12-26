@@ -2,16 +2,17 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join } from 'node:path';
 import type { AppFunctionContract } from '../generated/pachca.js';
 import { BuildError, nodeBundle } from './internal.js';
-import { APP_ID, APP_NAME, APP_NAME_HINT, type BuiltApp, type BuiltFunctions, type BuiltOtherApp } from '../app.js';
+import { handleOf } from '../apps.js';
+import { APP_ID, APP_NAME, APP_NAME_HINT, handlersOf, type BuiltApp, type BuiltFunctions, type BuiltOtherApp } from '../app.js';
 
 type Schema = Readonly<Record<string, unknown>>;
 
-/** Функция другого приложения. У `job` нет `returns`: вызов возвращает номер задания. */
+/** Функция другого приложения. У `job` в `returns` итог задания: его отдаёт `ctx.job.call`. */
 export interface ContractFunction {
   kind: string;
   docs?: string;
   args: Schema;
-  returns?: Schema;
+  returns: Schema;
   /** Права сотрудника, которые функция требует от того, кто её вызывает. */
   scopes?: string[];
 }
@@ -42,7 +43,7 @@ function contractProblem(file: unknown): string | null {
   for (const [fn, f] of Object.entries(file.functions)) {
     if (!FUNCTION_NAME.test(fn)) return 'имя функции это модуль.функция латиницей';
     if (!isObject(f) || typeof f.kind !== 'string' || !isObject(f.args)) return `у функции ${fn} нет kind или args`;
-    if (f.kind !== 'job' && !isObject(f.returns)) return `у функции ${fn} нет returns`;
+    if (!isObject(f.returns)) return `у функции ${fn} нет returns`;
     if (f.scopes !== undefined && !(Array.isArray(f.scopes) && f.scopes.every((s) => typeof s === 'string'))) return `scopes функции ${fn} это список прав`;
   }
   return null;
@@ -56,7 +57,7 @@ const contractOf = (f: AppFunctionContract): ContractFunction => ({
   kind: f.kind,
   docs: plainText(f.docs),
   args: f.args ?? {},
-  ...(f.kind === 'job' ? {} : { returns: f.returns ?? {} }),
+  returns: f.returns ?? {},
   ...(f.scopes?.length ? { scopes: f.scopes } : {}),
 });
 
@@ -76,10 +77,10 @@ export async function resolveContracts(dir: string, mode: string, define: Record
   const ids = new Set<string>();
   const entries = Object.entries(bindings).map(([key, ref]) => {
     const name = key.slice(0, -3);
-    if (!key.endsWith('App') || !APP_NAME.test(name) || !isObject(ref) || ref.kind !== 'app')
+    const id = handleOf(ref)?.id;
+    if (!key.endsWith('App') || !APP_NAME.test(name) || id === undefined)
       throw new BuildError(`apps.ts: ${key} — ожидается export const metabaseApp = app({ id: "..." }), ${APP_NAME_HINT}`);
-    const id = ref.id;
-    if (typeof id !== 'string' || !APP_ID.test(id)) throw new BuildError(`apps.ts: ${key} — нужен id из 12 строчных латинских букв и цифр`);
+    if (!APP_ID.test(id)) throw new BuildError(`apps.ts: ${key} — нужен id из 12 строчных латинских букв и цифр`);
     if (ids.has(id)) throw new BuildError(`apps.ts: ${key} — приложение ${id} объявлено дважды`);
     ids.add(id);
     return { name, id };
@@ -107,11 +108,11 @@ export async function resolveContracts(dir: string, mode: string, define: Record
   })));
 }
 
-/** Имена функций привязок, которые объявили функции приложения, по имени привязки. */
+/** Имена функций привязок, которые объявили функции приложения и шаги заданий, по имени привязки. */
 export function usedFunctions(functions: BuiltFunctions, side?: 'user' | 'bot'): Map<string, Set<string>> {
   const used = new Map<string, Set<string>>();
-  for (const f of Object.values(functions)) {
-    for (const [app, sides] of Object.entries(f.apps ?? {})) {
+  for (const [name, f] of Object.entries(functions)) {
+    for (const [app, sides] of handlersOf(name, f).flatMap((h) => Object.entries(h.apps ?? {}))) {
       const names = used.get(app) ?? new Set<string>();
       for (const s of ['user', 'bot'] as const) if (side === undefined || side === s) for (const fn of sides?.[s] ?? []) names.add(fn);
       used.set(app, names);
@@ -132,7 +133,7 @@ export function builtApps(contracts: Contracts, functions: BuiltFunctions): Buil
         [...names].sort().flatMap((fn) => {
           const f = own(contract.functions, fn);
           if (!f) return [];
-          return [[fn, { kind: f.kind, args: f.args, ...(f.kind === 'job' ? {} : { returns: f.returns }), ...(f.scopes?.length ? { scopes: f.scopes } : {}) }]];
+          return [[fn, { kind: f.kind, args: f.args, returns: f.returns, ...(f.scopes?.length ? { scopes: f.scopes } : {}) }]];
         }),
       ),
     };
@@ -182,16 +183,43 @@ export function appEnvTypes(contracts: Contracts, env: Record<string, unknown>):
   return fields.length ? `interface ImportMetaEnv {\n${fields.join('')}}\n` : '';
 }
 
+/**
+ * `_generated/apps.ts`: типы функций из контрактов по id приложения и сами контракты. По ним `metabaseApp.sales.byRegion` это
+ * ссылка с описаниями аргументов и результата.
+ */
 export function contractTypes(contracts: Contracts): string {
-  const apps = Object.entries(contracts).map(([name, c]) => {
-    const functions = Object.entries(c.functions).map(([fn, f]) => {
+  const list = Object.values(contracts);
+  if (!list.length) return 'export {};\n';
+  const types = list.map(({ id, functions }) => {
+    const modules = new Map<string, string[]>();
+    for (const [name, f] of Object.entries(functions)) {
+      const [module = '', fn] = name.split('.');
       const docs = comment(f.docs);
-      return `${docs ? `    /** ${docs} */\n` : ''}    ${JSON.stringify(fn)}: { args: ${tsType(f.args)}; returns: ${f.kind === 'job' ? 'number' : tsType(f.returns)}${f.scopes?.length ? '; needsUser: true' : ''} };\n`;
-    });
-    return `  ${JSON.stringify(name)}: AppBinding<typeof import("../apps").${name}App> & {\n${functions.join('')}  };\n`;
+      const type = `{ kind: ${JSON.stringify(f.kind)}; args: ${fieldTypes(f.args)}; returns: Validator<${tsType(f.returns)}, false>${f.scopes?.length ? '; needsUser: true' : ''} }`;
+      modules.set(module, [...(modules.get(module) ?? []), `${docs ? `        /** ${docs} */\n` : ''}        ${JSON.stringify(fn)}: ${type};\n`]);
+    }
+    return `    ${JSON.stringify(id)}: {\n${[...modules].map(([module, fns]) => `      ${JSON.stringify(module)}: {\n${fns.join('')}      };\n`).join('')}    };\n`;
   });
-  if (!apps.length) return 'export type Apps = {};\n';
-  return `import type { AppBinding } from "@pachca/app-sdk/server";\nexport type Apps = {\n${apps.join('')}};\n`;
+  const shapes = Object.fromEntries(
+    list.map(({ id, functions }) => [id, Object.fromEntries(Object.entries(functions).map(([fn, { kind, args, returns }]) => [fn, { kind, args, returns }]))]),
+  );
+  return `import { registerContracts } from "@pachca/app-sdk/runtime";
+import type { Validator } from "@pachca/app-sdk/server";
+
+declare module "@pachca/app-sdk/server" {
+  interface AppContracts {
+${types.join('')}  }
+}
+
+registerContracts(${JSON.stringify(shapes, null, 2)});
+`;
+}
+
+/** Аргументы контракта как описания полей: `{ "month": Validator<string, false> }`. */
+function fieldTypes(args: Schema): string {
+  const required = new Set(Array.isArray(args.required) ? args.required : []);
+  const fields = Object.entries(isObject(args.properties) ? args.properties : {}).map(([k, s]) => `${JSON.stringify(k)}: Validator<${tsType(s)}, ${!required.has(k)}>`);
+  return fields.length ? `{ ${fields.join('; ')} }` : '{}';
 }
 
 const COMPARED: ReadonlySet<string> = new Set(['type', 'properties', 'required', 'additionalProperties', 'items', 'anyOf']);
@@ -269,11 +297,11 @@ export interface ContractShape {
 
 /**
  * Что в живой функции сломает вызов по контракту: первая проблема с путём или пустая строка. Случаи общие с платформой,
- * `contract/apps.json`. У `job` результат не сравнивается: вызов возвращает номер задания.
+ * `contract/apps.json`. У `job` сравнивается итог задания: его ждёт `ctx.job.call`.
  */
 export function compatible(contract: ContractShape, live: ContractShape): string {
   if (callOf(contract.kind) !== callOf(live.kind)) return `вид был ${contract.kind}, стал ${live.kind}`;
   const args = fits(asSchema(contract.args), asSchema(live.args), 'args', false);
-  if (args || contract.kind === 'job') return args;
+  if (args) return args;
   return fits(asSchema(live.returns), asSchema(contract.returns), 'returns', true);
 }

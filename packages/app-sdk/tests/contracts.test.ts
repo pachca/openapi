@@ -89,7 +89,7 @@ describe('контракты приложений из apps.ts', () => {
     expect(contracts.metabase).toEqual({
       id: ID,
       functions: {
-        'reports.refresh': { kind: 'job', docs: 'reports.refresh', args: O({ day: S }) },
+        'reports.refresh': { kind: 'job', docs: 'reports.refresh', args: O({ day: S }), returns: N },
         'reports.saved': { kind: 'query', docs: 'reports.saved', args: O(), returns: { type: 'array', items: S } },
         'reports.sql': { kind: 'action', docs: 'Выполняет вопрос', args: O({ question: S }), returns: O({ rows: N }), scopes: ['chats:read'] },
       },

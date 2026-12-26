@@ -1,4 +1,5 @@
-import { test } from 'vitest';
+import { expect, test } from 'vitest';
+import fetchFixture from '../contract/fetch.json' with { type: 'json' };
 import { anyApi, jobsApi } from '../src/api.ts';
 import { AppError, PachcaError } from '../src/server.ts';
 import { errors, refs, same } from './contract.ts';
@@ -29,4 +30,20 @@ test('PachcaError: ответ Пачки с ошибкой, отказ до за
   same('errors.json', 'поля PachcaError', [own instanceof Error, own.name, own.status, own.code], [true, 'PachcaError', 404, 'not_found']);
   const refusal = Object.assign(new Error('нет скоупа'), { code: 'scope_missing' });
   same('errors.json', 'отказ до запроса это не PachcaError', refusal instanceof PachcaError, false);
+});
+
+test('fetch.json: метаданные и тела раскодируются в то, что описано рядом, предел тела 5 МиБ', () => {
+  const decoded = (text: string) => JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as unknown;
+  for (const x of fetchFixture.exchanges) {
+    same('fetch.json', `${x.name}: x-fetch`, decoded(x.header), x.request);
+    same('fetch.json', `${x.name}: x-fetch-result`, decoded(x.result), x.response);
+    for (const header of [x.header, x.result]) expect(header, x.name).toMatch(/^[A-Za-z0-9_-]+$/);
+    for (const body of [x.body, x.responseBody]) same('fetch.json', `${x.name}: тело в base64`, Buffer.from(body, 'base64').toString('base64'), body);
+  }
+  same('fetch.json', 'пределы', fetchFixture.limits, { request_bytes: 5 * 1024 * 1024, response_bytes: 5 * 1024 * 1024 });
+});
+
+test('fetch.json: отказы те же, что в errors.json', () => {
+  const { _comment, ...codes } = errors.fetch;
+  same('fetch.json', 'коды и статусы', Object.fromEntries(fetchFixture.refusals.map((r) => [r.code, r.status])), codes);
 });

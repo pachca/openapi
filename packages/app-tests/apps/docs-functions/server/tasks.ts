@@ -55,13 +55,13 @@ export const close = mutation({
   docs: "Закрывает свою задачу и ставит уведомление в чат",
   callers: { ui: true },
   db: { write: ["tasks"] },
-  scheduler: { bot: ["tasks.notify"] },
+  schedules: { bot: ["tasks.notify"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     const task = await ownTask(ctx, args.id);
     if (task.done) return;
     await ctx.db.patch("tasks", task._id, { done: true, hours: null });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.tasks.notify, args: { id: task._id } });
+    await ctx.schedules.create({ name: "Уведомление о закрытой задаче", as: "bot", delay: 0, handler: "tasks.notify", args: { id: task._id } });
   },
 });
 
@@ -80,6 +80,7 @@ export const translate = action({
 
 export const feedback = job({
   docs: "Отправляет отзыв во внешний сервис и возвращает его номер",
+  type: "action",
   callers: { ui: true },
   fetch: ["api.example.com"],
   args: { text: v.string() },
@@ -88,6 +89,32 @@ export const feedback = job({
     const res = await ctx.fetch("https://api.example.com/feedback", { method: "POST", body: args.text });
     if (!res.ok) throw new AppError("Сервис не принял отзыв", { code: "feedback_rejected" });
     return { number: await res.text() };
+  },
+});
+
+export const importTask = job({
+  docs: "Берёт задачу из внешнего сервиса и добавляет её сотруднику",
+  type: "action",
+  callers: { ui: true },
+  fetch: ["api.example.com"],
+  args: { project: v.id("projects"), number: v.string() },
+  returns: v.id("tasks"),
+  handler: async (ctx, args) => {
+    const res = await ctx.fetch(`https://api.example.com/tasks/${encodeURIComponent(args.number)}/title`);
+    if (!res.ok) throw new AppError("Такой задачи в сервисе нет", { code: "not_found", status: 404 });
+    return ctx.job.next("save", { project: args.project, title: await res.text() });
+  },
+  steps: {
+    save: {
+      docs: "Добавляет задачу в проект",
+      type: "mutation",
+      db: { write: ["tasks"] },
+      args: { project: v.id("projects"), title: v.string() },
+      handler: async (ctx, args) => {
+        if (!ctx.actor) throw new AppError("Запустите импорт с экрана", { code: "unauthorized", status: 401 });
+        return ctx.db.insert("tasks", { ...args, owner: ctx.actor.id, done: false });
+      },
+    },
   },
 });
 
@@ -111,6 +138,7 @@ export const addFromDeal = mutation({
 
 export const notify = job({
   docs: "Пишет сотруднику в личные сообщения, что задача закрыта",
+  type: "action",
   pachca: { bot: ["messages:create"] },
   calls: ["tasks.find"],
   args: { id: v.id("tasks") },

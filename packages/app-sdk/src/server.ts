@@ -8,7 +8,9 @@ import type {
 } from "./rights.js";
 import { makeObject, v, type AnyValidator, type FieldsDef, type FileId, type Flatten, type Id, type Infer, type ObjectValidator, type PatchOf, type TypeOf, type Validator } from "./values.js";
 
-export type * from "./events.js";
+export type {
+  Addressing, ButtonClickEvent, EventMatch, MessageNewEvent, PachcaEventApplication, PachcaEvents, PachcaEventType, ViewSubmitEvent,
+} from "./events.js";
 export type * from "./widgets.js";
 export { objectSchema, v, type FieldsDef, type FileId, type Id, type Infer, type JsonSchema, type ObjectValidator, type Validator } from "./values.js";
 export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, WebhookSignature, WebhookTimestamp } from "./webhooks.js";

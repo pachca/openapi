@@ -81,7 +81,8 @@ const REACT = new Set([
 const members: Record<string, Set<string>> = {
   db: new Set(contract['db.writer']),
   files: new Set(contract['files.writer']),
-  scheduler: new Set(contract['job.scheduler']),
+  schedules: new Set(contract.schedules),
+  job: new Set(contract['job.job']),
   app: new Set(contract.app),
   actor: new Set(contract.actor),
 };

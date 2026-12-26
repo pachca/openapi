@@ -155,9 +155,9 @@ declarations:
   files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
   pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
   fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
-  scheduler: 'Имена обработчиков отдельно для `user`, `bot` и `continue`'
-  calls: 'Синхронные запросы и мутации: `"модуль.функция"`'
-  apps: 'Функции других приложений: от имени сотрудника (`user`) и от бота (`bot`)'
+  schedules: 'Задания, которые функция ставит по расписанию: от имени сотрудника (`user`) и от бота (`bot`). `list: true` открывает список правил'
+  calls: 'Функции приложения, которые вызывает эта: запросы, мутации и задания'
+  apps: 'Функции других приложений, ссылки из `apps.ts`: от имени сотрудника (`user`) и от бота (`bot`)'
 
 v:
   string: { ts: string, table: true, text: Строка }
@@ -203,10 +203,7 @@ builders:
       text: 'Прочитать данные. Значение на экране обновляется само',
     }
   mutation:
-    {
-      who: 'Экран, внешний API, другая функция или расписание',
-      text: Записать данные одной транзакцией,
-    }
+    { who: 'Экран, внешний API или другая функция', text: Записать данные одной транзакцией }
   action:
     {
       who: 'Экран или внешний API',
@@ -214,8 +211,8 @@ builders:
     }
   job:
     {
-      who: 'Экран, внешний API или расписание',
-      text: 'Внешний вызов, который нельзя повторять: письмо, платёж, запись в CRM',
+      who: 'Экран, внешний API, расписание или другое задание',
+      text: 'Работа в фоне и по расписанию, из нескольких шагов, и внешний вызов, который нельзя повторять: письмо, платёж, запись в CRM',
     }
   webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
   pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
@@ -230,9 +227,9 @@ ctx:
   actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
-  job: Плановое и фактическое время запуска
+  job: 'Запуск: номер, шаг и сроки, переход к следующему шагу и ожидание другого задания'
   pachca.as: API Пачки от подключённого бота
-  scheduler: Задания по расписанию
+  schedules: Задания по расписанию
   fetch: Запрос к внешнему сервису
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
@@ -247,7 +244,7 @@ events:
 
 jobStates:
   pending: Ждёт запуска. Можно отменить
-  running: Выполняется. Отменить нельзя
+  running: 'Выполняется, в том числе ждёт следующего шага или другого задания'
   success: Закончилось, результат в `result`
   failed: Закончилось ошибкой, код и текст в `error`
   canceled: Отменено до начала
@@ -652,6 +649,12 @@ errors:
           when: 'Функция обратилась к таблице, скоупу, хосту или функции, которых нет в её объявлениях',
           todo: 'Добавить в объявление функции. Обычно это ловит ещё TypeScript',
         }
+      invalid_transition:
+        {
+          status: 0,
+          when: 'В `ctx.job.next` передан шаг, которого нет в `steps` задания',
+          todo: 'Исправить имя шага. Обычно это ловит ещё TypeScript',
+        }
       bad_filename:
         { status: 0, when: 'Для `Blob` не задано имя файла', todo: 'Передать `filename`' }
       busy:
@@ -682,26 +685,93 @@ errors:
           todo: 'Запустить заново от имени сотрудника, у которого доступ есть',
           source: platform,
         }
-      timeout:
-        { when: Задание не успело, todo: Разбить работу на несколько заданий, source: platform }
       unavailable:
         {
           when: 'Приложение было недоступно или сутки не удавалось проверить доступ сотрудника',
           todo: Запустить заново,
           source: platform,
         }
-      result_too_large:
+      invalid_transition:
         {
-          when: Результат слишком большой,
-          todo: 'Записать данные в базу и вернуть id',
-          source: platform,
+          when: 'Обработчик вернул не то: переход к шагу, которого нет, аргументы не по `args` шага, вызов функции не из `calls` или срок позже общего срока задания',
+          todo: 'Исправить `return ctx.job.next(…)` или `return ctx.job.call(…)`, подробности в журнале',
+        }
+      incompatible:
+        {
+          when: 'После загрузки новой версии ожидающий запуск или следующий шаг ей не подходит, или шагу нужны права, которых у задания не было при запуске',
+          todo: 'Проверить, что успело выполниться, и запустить заново',
         }
       interrupted:
         {
-          when: Выполнение прервалось на полпути,
-          todo: 'Проверить, что успело выполниться, и поставить заново',
-          source: platform,
+          when: 'Выполнение шага `type: "action"` прервалось на полпути, чем кончились внешние запросы, неизвестно',
+          todo: 'Проверить, что успело выполниться, и запустить заново',
         }
+      expired:
+        {
+          when: Задание не началось до своего срока,
+          todo: Запустить заново или дать больше времени на ожидание,
+        }
+      timeout:
+        {
+          when: Задание вместе со всеми шагами и ожиданиями не уложилось в общий срок,
+          todo: 'Сократить работу или разбить её на несколько запусков',
+        }
+      call_cycle:
+        { when: 'Задание вызвало то, которое уже ждёт его ответа', todo: Убрать вызов по кругу }
+      call_too_deep:
+        { when: Задания слишком глубоко вызывают друг друга, todo: Сократить цепочку вызовов }
+      call_limit:
+        {
+          when: За один запуск вызвано слишком много других заданий,
+          todo: Обрабатывать записи пачками внутри одного задания,
+        }
+      args_too_large:
+        {
+          when: Аргументы шага или вызванного задания слишком большие,
+          todo: Записать данные в базу и передать id,
+        }
+      result_too_large:
+        { when: Результат слишком большой, todo: Записать данные в базу и вернуть id }
+      contract_changed:
+        {
+          when: Аргументы или результат функции другого приложения больше не подходят,
+          todo: 'Обновить контракт командой `npx pachca-app check` и загрузить версию',
+        }
+      consent_required:
+        {
+          when: 'Сотрудник, от имени которого идёт задание, не дал согласия на права',
+          todo: 'Попросить его открыть приложение и нажать **Разрешить**',
+        }
+      scope_required:
+        {
+          when: 'Токену, с которым запущено задание, не хватает скоупов',
+          todo: Выпустить токен с ними,
+        }
+      access_denied:
+        {
+          when: У сотрудника больше нет доступа к приложению,
+          todo: 'Запустить заново от имени сотрудника, у которого доступ есть',
+        }
+      not_in_audience:
+        {
+          when: 'Сотрудник не входит в аудитории функции (`audiences`)',
+          todo: Добавить его в аудиторию или запустить от имени другого сотрудника,
+        }
+      bot_not_connected:
+        { when: Бот не подключён к приложению, todo: Подключить бота в настройках приложения }
+      bot_scope_missing:
+        { when: Подключённому боту не хватает скоупов, todo: Выдать их боту и запустить заново }
+      connector_consent_required:
+        {
+          when: Сотрудник не вошёл в сервис коннектора,
+          todo: Показать на экране вход и запустить заново,
+        }
+      connector_user_required:
+        {
+          when: Задание без сотрудника обратилось к сервису коннектора,
+          todo: Запускать его от имени сотрудника,
+        }
+      canceled: { when: Задание отменили, todo: Ничего }
       start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
   pachca:
     title: API Пачки в коде
@@ -829,7 +899,17 @@ errors:
 # Codes of contract/errors.json that no author meets. `absent` comes only to code
 # that went around the wrapper of ctx, and check does not let such code through.
 errorsInternal:
-  [method_not_allowed, read_only, protocol, overloaded, unauthorized, outdated, closed, absent]
+  [
+    method_not_allowed,
+    read_only,
+    protocol,
+    overloaded,
+    unauthorized,
+    outdated,
+    closed,
+    absent,
+    request_too_large,
+  ]
 
 # What the packages export. public: an author uses it, `sig` names the block with
 # its signature. internal: an author does not need it, with the reason.
@@ -919,6 +999,11 @@ exports:
         AppCallError,
         AppCallOptions,
         PachcaError,
+        HandlerType,
+        JobInfo,
+        JobDelay,
+        Addressing,
+        EventMatch,
         Actor,
         Via,
         AppInfo,
@@ -927,8 +1012,6 @@ exports:
         QueryBuilder,
         OrderedQuery,
         IndexRange,
-        Scheduler,
-        JobContinuation,
         ScheduleInfo,
         ScheduleTime,
         ScheduleDecl,
@@ -1042,8 +1125,16 @@ exports:
       FetchCtx: части ctx, их собирает FnCtx
       PachcaCtx: части ctx, их собирает FnCtx
       AppsCtx: части ctx, их собирает FnCtx
-      AppBinding: тип приложения из apps.ts, по которому ctx.apps находит методы
-      AppsDeclOf: поле apps по контрактам приложений из apps.ts, его проверяет сгенерированный код
+      SchedulesCtx: части ctx, их собирает FnCtx
+      JobCtx: части ctx, их собирает FnCtx
+      JobNext: значение ctx.job.next(), его возвращают из обработчика
+      JobCall: значение ctx.job.call(), его возвращают из обработчика
+      JobOutcome: результат обработчика задания
+      AppJob: задание другого приложения из ctx.apps(), его передают в ctx.job.call
+      CallTarget: элемент calls и schedules
+      OtherApp: значение app(), пишут через app
+      AppFunction: функция другого приложения, ссылка вида reportsApp.sales.month
+      AppContracts: контракты приложений из apps.ts, их дополняет сгенерированный код
       HelperCtx: тип Ctx из _generated/server
       FnCtx: ctx функции, его выводит строитель
       FunctionNames: типы сгенерированного кода

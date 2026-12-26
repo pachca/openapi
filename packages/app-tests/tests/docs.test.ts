@@ -26,8 +26,8 @@ describe.concurrent('примеры документации', () => {
       const { apps } = json(dir, 'app.json');
       expect(apps.reports.id).toBe(REPORTS);
       expect(apps.reports.functions['sales.month']).toMatchObject({ kind: 'query', returns: { type: 'object' } });
-      // Вызов задания возвращает номер. Результат остаётся в «Отчётах».
-      expect(apps.reports.functions['sales.refresh']).not.toHaveProperty('returns');
+      // Итог задания ждут через ctx.job.call, поэтому контракт описывает и его.
+      expect(apps.reports.functions['sales.refresh']).toMatchObject({ kind: 'job', returns: { type: 'object' } });
     }
   });
 

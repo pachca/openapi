@@ -2,10 +2,11 @@ import { internal } from "../_generated/api";
 import { pachcaEvent } from "../_generated/server";
 
 // Сообщение вида «/заказ 1042»: бот отвечает статусом
-export const onMessage = pachcaEvent("message.new", {
+export const onMessage = pachcaEvent({
   docs: "Отвечает на «/заказ номер» статусом заказа",
+  match: { event: "message.new" },
   pachca: { bot: ["messages:create"] },
-  calls: ["orders.byNumber"],
+  calls: [internal.orders.byNumber],
   handler: async (ctx, event): Promise<void> => {
     const number = /^\/заказ\s+(\S+)/.exec(event.content)?.[1];
     if (!number) return;

@@ -117,6 +117,7 @@ const main = sourceFile(path.join(SDK, 'src/cli/main.ts'));
 const io = sourceFile(path.join(SDK, 'src/cli/io.ts'));
 const setup = sourceFile(path.join(SDK, 'src/cli/setup.ts'));
 const server = sourceFile(path.join(SDK, 'src/server.ts'));
+const values = sourceFile(path.join(SDK, 'src/values.ts'));
 const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
 const webhooks = sourceFile(path.join(SDK, 'src/webhooks.ts'));
 const appCalls = sourceFile(path.join(SDK, 'src/apps.ts'));
@@ -436,8 +437,8 @@ function declarations() {
 }
 
 function validators() {
-  const names = object(server, 'v').properties.map(keyName);
-  same('v', names, Object.keys(texts.v), '`v` of packages/app-sdk/src/server.ts');
+  const names = object(values, 'v').properties.map(keyName);
+  same('v', names, Object.keys(texts.v), '`v` of packages/app-sdk/src/values.ts');
   blocks.v = table(
     ['Описание', 'Тип', 'В таблице', 'Что это'],
     names
@@ -463,9 +464,9 @@ function functions() {
       /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined) ??
       // A widget gets the ctx of an action without the functions of other apps.
-      (/WidgetBuilder</.test(type) ? 'Widget' : undefined);
+      /\b(Widget|Job)Builder</.exec(type)?.[1];
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
-    kinds[keyName(p)] = keyName(p) === 'job' ? 'Job' : ctx!;
+    kinds[keyName(p)] = ctx!;
   }
   same(
     'builders',
@@ -484,7 +485,8 @@ function functions() {
     { key: 'query', ctx: 'Query' },
     { key: 'mutation', ctx: 'Mutation' },
     { key: 'action', ctx: 'Action' },
-    { key: 'job', ctx: 'Job' },
+    { key: 'job', ctx: 'Job', type: 'action' },
+    { key: 'job.transaction', ctx: 'Job', type: 'mutation' },
     { key: 'widget', ctx: 'Widget' },
     { key: 'background', ctx: 'Background' },
   ];
@@ -497,22 +499,36 @@ function functions() {
     }
   }
   same('ctx', rows, Object.keys(texts.ctx), 'packages/app-sdk/contract/ctx.json');
+  // An event addressed to the app has the rights of its author: the column of the background says so.
+  for (const member of ctx.direct) {
+    if (member === 'pachca') for (const side of ctx['direct.pachca']) rows.add(`pachca.${side}`);
+    else rows.add(member);
+  }
   const list = (key: string) => (ctx[key] ?? []).map(code).join(', ');
+  const DIRECT = 'в событии с обращением к приложению';
   const value = (column: string, row: string): string => {
-    if (row.startsWith('pachca.'))
-      return ctx[`${column}.pachca`]?.includes(row.slice(7)) ? 'да' : 'нет';
+    if (row.startsWith('pachca.')) {
+      if (ctx[`${column}.pachca`]?.includes(row.slice(7))) return 'да';
+      return column === 'background' && ctx['direct.pachca'].includes(row.slice(7))
+        ? DIRECT
+        : 'нет';
+    }
     if (!ctx[column]?.includes(row)) return 'нет';
     // The contract lists the key everywhere, what is in it the platform decides:
     // nobody opened the app when a schedule, a webhook or an event runs the code.
     if (row === 'actor') {
-      if (column === 'background') return 'всегда `null`';
+      if (column === 'background') return `${DIRECT}, иначе \`null\``;
       return 'да, без сотрудника `null`';
     }
     const writes = column !== 'query';
     if (row === 'db') return list(column === 'query' ? 'db.reader' : 'db.writer');
     if (row === 'files') return list(writes ? 'files.writer' : 'files.reader');
-    if (row === 'scheduler') return list(column === 'job' ? 'job.scheduler' : 'scheduler');
-    if (row === 'apps') return column === 'background' ? '`bot`' : '`user`, `bot`';
+    if (row === 'schedules') {
+      if (column === 'query' || column === 'widget') return list('reader.schedules');
+      return list(ctx[`${column}.schedules`] ? `${column}.schedules` : 'schedules');
+    }
+    if (row === 'apps')
+      return column === 'background' ? `\`bot\`, ${DIRECT} ещё \`user\`` : '`user`, `bot`';
     return 'да';
   };
   blocks.ctx = table(
@@ -521,7 +537,7 @@ function functions() {
       ...columns.map((c) =>
         names
           .filter((n) => kinds[n] === c.ctx)
-          .map(code)
+          .map((n) => (c.type ? `${code(n)}, ${code(`type: "${c.type}"`)}` : code(n)))
           .join(', ')
       ),
     ],
@@ -608,12 +624,20 @@ async function fromSpec() {
 function errors() {
   const contract = json(path.join(SDK, 'contract/errors.json')) as Record<
     string,
-    Record<string, number | string> | string[] | string
+    Record<string, number | string | string[]> | string[] | string
   >;
   const inContract = new Map<string, Set<string>>();
   for (const [group, codes] of Object.entries(contract)) {
     if (typeof codes !== 'object' || Array.isArray(codes)) continue;
-    inContract.set(group, new Set(Object.keys(codes).filter((c) => c !== '_comment')));
+    // `codes` of the jobs is a list: the platform finishes a job with one of them, without a status.
+    inContract.set(
+      group,
+      new Set(
+        Object.entries(codes).flatMap(([key, value]) =>
+          key === '_comment' ? [] : Array.isArray(value) ? value : [key]
+        )
+      )
+    );
   }
   for (const [group, { codes, platformOnly, hideStatus }] of Object.entries(texts.errors)) {
     const known = inContract.get(group);
@@ -636,7 +660,7 @@ function errors() {
       if (of === group) described.add(key);
       const status = (contract[of] as Record<string, number | string> | undefined)?.[key];
       const statuses = ([] as number[]).concat(e.status ?? 0);
-      if (status === undefined) {
+      if (!inContract.get(of)?.has(key)) {
         problems.push(
           `${TEXTS}: remove errors.${group}.${name} (${of}.${key} not in contract/errors.json)`
         );
@@ -704,6 +728,7 @@ function signatures() {
     hooks,
     fileHooks,
     server,
+    values,
     rights,
     webhooks,
     appCalls,

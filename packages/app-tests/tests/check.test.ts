@@ -30,15 +30,17 @@ const cases: [string, string, string, string, string?][] = [
   ['голая * в browser.ts', 'browser.ts', '', 'import { defineBrowser } from "@pachca/app-sdk";\n\nexport default defineBrowser({ hosts: ["*"] });\n', 'голая * открыла бы любой хост'],
   ['вебхук без проверки запроса', TASKS, '  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },\n  allow: ["127.0.0.1", "10.0.0.0/8"],', '', 'tasks.orders: нужна проверка запроса, signature (подпись) или allow (список адресов)'],
   ['любой адрес без подписи', TASKS, '  signature: { from: "custom", secret: "ORDERS_SECRET", header: "X-Signature", value: "{hex}" },\n  allow: ["127.0.0.1", "10.0.0.0/8"],', '  allow: ["0.0.0.0/0"],', 'tasks.orders: allow «0.0.0.0/0» разрешает любой адрес'],
-  ['два обработчика одного события', TASKS, 'export const onMessage =', 'export const onMessage2 = pachcaEvent("message.new", { docs: "Ещё", handler: () => {} });\nexport const onMessage =', 'message.new'],
+  ['два обработчика одного события', TASKS, 'export const onMessage =', 'export const onMessage2 = pachcaEvent({ docs: "Ещё", match: { event: "message.new", addressing: "none" }, handler: () => {} });\nexport const onMessage =', 'message.new'],
   ['хост fetch со схемой', TASKS, 'docs: "Кто вызвал и какое приложение",', 'docs: "Кто вызвал и какое приложение",\n  fetch: ["https://api.example.com"],', 'tasks.whoami: fetch: "https://api.example.com": нужен точный хост'],
   ['имя секрета подключения', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connection } from "@pachca/app-sdk/server";\nconst crmApi = connection({ host: "api.example.com", secret: "api_key", header: "X-Key" });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [crmApi],', 'secret это имя секрета'],
   ['хост у коннектора и подключения', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connection, connector } from "@pachca/app-sdk/server";\nconst crmApi = connection({ host: "sentry.example.com", secret: "API_KEY", header: "X-Key" });\nconst sentry = connector({ name: "sentry", hosts: ["sentry.example.com"] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [crmApi, sentry],', 'коннектор sentry: хост «sentry.example.com» уже у подключения'],
   ['имя коннектора не по маске', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connector } from "@pachca/app-sdk/server";\nconst sentry = connector({ name: "Sentry", hosts: ["sentry.example.com"] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [sentry],', 'коннектор Sentry: имя это строчные латинские буквы'],
   ['коннектор с тем же именем и другими хостами', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connector } from "@pachca/app-sdk/server";\nconst a = connector({ name: "sentry", hosts: ["sentry.example.com"] });\nconst b = connector({ name: "sentry", hosts: ["other.example.com"] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [a, b],', 'tasks.whoami: коннектор sentry объявлен дважды по-разному'],
   ['хосты коннектора не литералом', TASKS, 'export const whoami = action({\n  docs: "Кто вызвал и какое приложение",', 'import { connector } from "@pachca/app-sdk/server";\nconst host = "sentry.example.com";\nconst sentry = connector({ name: "sentry", hosts: [host] });\nexport const whoami = action({\n  docs: "Кто вызвал и какое приложение",\n  fetch: [sentry],', 'connector({...}) только литералами'],
-  ['функции нет в calls', TASKS, 'calls: ["tasks.markReminded"],', 'calls: ["tasks.markReminded", "tasks.nope"],', 'tasks.remindViaAction: calls: функции tasks.nope нет'],
-  ['вызов функции не из scheduler.bot', TASKS, 'scheduler: { bot: ["tasks.markReminded", "tasks.remindViaAction"] },', 'scheduler: { bot: ["tasks.markReminded"] },'],
+  ['функции нет в calls', TASKS, 'calls: [internal.tasks.markReminded],', 'calls: [internal.tasks.markReminded, "tasks.nope" as never],', 'tasks.remindViaAction: calls: функции tasks.nope нет'],
+  ['задание не из schedules.bot', TASKS, 'schedules: { bot: [internal.tasks.markReminded, internal.tasks.remindViaAction] },', 'schedules: { bot: [internal.tasks.markReminded] },'],
+  ['по расписанию не задание', TASKS, 'schedules: { bot: [internal.tasks.markReminded, internal.tasks.remindViaAction] },', 'schedules: { bot: [internal.tasks.addFromHook as never] },', 'tasks.remind: schedules.bot: tasks.addFromHook'],
+  ['задание без type', TASKS, '  docs: "Напоминание через действие",\n  type: "action",', '  docs: "Напоминание через действие",', 'tasks.remindViaAction: заданию нужен type'],
   ['таблицы нет в db', TASKS, 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { ui: true },\n  db: { write: ["tasks"] },', 'docs: "Отмечает задачу сделанной или снимает отметку",\n  callers: { ui: true },'],
   ['без docs', TASKS, '  docs: "Кто вызвал и какое приложение",\n', '', 'tasks.whoami: нужен docs'],
   ['открытая функция без callers', TASKS, 'docs: "Кто вызвал и какое приложение",\n  callers: { ui: true },', 'docs: "Кто вызвал и какое приложение",', 'tasks.whoami: открытой функции нужен callers'],
@@ -68,21 +70,20 @@ describe('check', () => {
     expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
   });
 
-  test('job с коннектором в планировщике от бота: check отклоняет', async () => {
+  test('job с коннектором по расписанию от бота: check отклоняет', async () => {
     const dir = copy('tasks', 'check-scheduled-connector');
     writeFileSync(
       join(dir, 'server/more.ts'),
       `import { connector } from "@pachca/app-sdk/server";
-import { api } from "../_generated/api";
 import { job, mutation } from "../_generated/server";
 const tracker = connector({ name: "tracker", hosts: ["tracker.example.com"] });
-export const issues = job({ docs: "Задачи", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
-export const plan = mutation({ docs: "Позже", callers: { ui: true }, scheduler: { bot: ["more.issues"] }, args: {}, handler: async (ctx): Promise<void> => void (await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: api.more.issues, args: {} })) });
+export const issues = job({ docs: "Задачи", type: "action", callers: { ui: true }, fetch: [tracker], args: {}, handler: async (ctx): Promise<number> => (await ctx.fetch("https://tracker.example.com/issues")).status });
+export const plan = mutation({ docs: "Позже", callers: { ui: true }, schedules: { bot: ["more.issues"] }, args: {}, handler: async (ctx) => ctx.schedules.create({ name: "Задачи", as: "bot", delay: 0, handler: "more.issues", args: {} }) });
 `
     );
     const result = await checked(dir);
     expect(result.ok).toBe(false);
-    expect(result.problems.join('\n')).toContain('more.plan: scheduler.bot → more.issues: бот не может работать с правами сотрудника');
+    expect(result.problems.join('\n')).toContain('more.plan: schedules.bot: more.issues: работает с правами сотрудника, бот её не запустит');
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
@@ -150,16 +151,16 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, schedu
   });
   // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
   test.each([
-    ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })'],
-    ['pachcaEvent', 'pachcaEvent("message.new", { docs: "Фон", fetch: [tracker as never], handler: () => 1 })'],
-  ])('коннектор у %s', async (kind, def) => {
+    ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })', 'у вебхука нет сотрудника, работайте от бота'],
+    ['pachcaEvent', 'pachcaEvent({ docs: "Фон", match: { event: "message.new" }, fetch: [tracker as never], handler: () => 1 })', 'событие может быть не обращено к приложению, и сотрудника у него нет'],
+  ])('коннектор у %s', async (kind, def, reason) => {
     const p = await reference(`check-connector-${kind}`, (d) =>
       writeFileSync(
         join(d, 'server/more.ts'),
         `import { connector } from "@pachca/app-sdk/server";\nimport { ${kind} } from "../_generated/server";\nconst tracker = connector({ name: "more", hosts: ["more.example.com"] });\nexport const back = ${def};\n`
       )
     );
-    expect(p).toContain(`more.back: fetch: коннектор more бывает только у action и job: у ${kind} нет сотрудника`);
+    expect(p).toContain(`more.back: fetch: коннектор more: ${reason}`);
   });
   test('аудитория под двумя именами', async () => {
     const p = await reference('check-audience-alias', (d) =>

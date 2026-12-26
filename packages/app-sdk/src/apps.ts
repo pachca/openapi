@@ -79,8 +79,8 @@ type ModulesOf<Id extends string, C> = {
 };
 /** Приложение из `apps.ts`: его открытые функции `metabaseApp.<модуль>.<функция>`. */
 export type OtherApp<Id extends string> = { readonly [appHandle]: Id } & ModulesOf<Id, Id extends keyof AppContracts ? AppContracts[Id] : {}>;
-/** Из id, который зависит от режима, остаётся тот, чей контракт загрузил `check` этого режима. */
-type KnownId<Id extends string> = [Extract<Id, keyof AppContracts>] extends [never] ? Id : Extract<Id, keyof AppContracts>;
+/** Из id, который зависит от режима, остаётся тот, чей контракт загрузил `check` этого режима. Id неизвестного типа может быть любым из них. */
+type KnownId<Id extends string> = string extends Id ? keyof AppContracts & string : [Extract<Id, keyof AppContracts>] extends [never] ? Id : Extract<Id, keyof AppContracts>;
 
 /** Приложение, как его видят SDK и сборка. `name` ставит сборка по имени экспорта в `apps.ts`. */
 export interface AppHandle {

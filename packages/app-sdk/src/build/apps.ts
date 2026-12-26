@@ -174,12 +174,12 @@ function tsType(schema: unknown): string {
 
 const comment = (text: unknown) => plainText(text).replaceAll('*/', '* /');
 
-export function appEnvTypes(contracts: Contracts, env: Record<string, unknown>): string {
-  // У Vite произвольный VITE_* имеет тип any. Без уточнения два таких id дают одинаковые перегрузки ctx.apps.
-  const ids = new Set(Object.values(contracts).map((c) => c.id));
-  const fields = Object.entries(env)
-    .filter(([key, value]) => key.startsWith('VITE_') && typeof value === 'string' && ids.has(value))
-    .map(([key, value]) => `  readonly ${JSON.stringify(key)}: ${JSON.stringify(value)};\n`);
+export function appEnvTypes(contracts: Contracts, env: Record<string, unknown>, source: string): string {
+  // У Vite произвольный VITE_* имеет тип any, и по нему не понять, какое это приложение. Переменной, которой в этом режиме нет,
+  // достаётся never: ветка с ней в этом режиме не выполняется.
+  const ids = new Set<unknown>(Object.values(contracts).map((c) => c.id));
+  const keys = new Set([...Object.keys(env).filter((key) => key.startsWith('VITE_') && ids.has(env[key])), ...(ids.size ? source.match(/\bVITE_\w+/g) ?? [] : [])]);
+  const fields = [...keys].map((key) => `  readonly ${JSON.stringify(key)}: ${typeof env[key] === 'string' ? JSON.stringify(env[key]) : 'never'};\n`);
   return fields.length ? `interface ImportMetaEnv {\n${fields.join('')}}\n` : '';
 }
 

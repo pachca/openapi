@@ -94,6 +94,6 @@ test('собирается: заметки, вебхук и событие Па�
   expect(fns['notes.update'].kind).toBe('mutation');
   expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
   expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET', value: '{hex}' } });
-  expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
+  expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', match: { event: 'message.new' }, pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
   expect(app).toMatchObject({ db: true });
 });

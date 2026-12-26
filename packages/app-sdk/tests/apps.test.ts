@@ -9,7 +9,7 @@ import errors from '../contract/errors.json' with { type: 'json' };
 import { app, appsByName, bindApps, registerContracts, type AppsTransport, type RegisteredFunction } from '../src/apps.ts';
 import type { BuiltFunction } from '../src/app.ts';
 import {
-  builtApps, compatible, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, resolveContracts, usedFunctions,
+  appEnvTypes, builtApps, compatible, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, resolveContracts, usedFunctions,
   type AppContract, type ContractFunction, type ContractShape,
 } from '../src/build/apps.ts';
 import { envDefine } from '../src/build/internal.ts';
@@ -248,4 +248,12 @@ registerContracts(${JSON.stringify({ lzvwvexo2ccq: shapes }, null, 2)});
     expect(plainText('Отчёты\u001b]0;взлом\u0007\n\r второй\u202eкод\u2066')).toBe('Отчёты ]0;взлом второй код');
     expect(plainText(undefined)).toBe('');
   });
+});
+
+test('id из окружения: тип переменной это её значение в этом режиме, без значения ветка не выполняется', () => {
+  const env = { MODE: 'staging', VITE_REPORTS_ID: 'lzvwvexo2ccq', VITE_OTHER: 'x' };
+  const source = 'export const metabaseApp = app({ id: import.meta.env.MODE === "staging" ? import.meta.env.VITE_REPORTS_ID : import.meta.env.VITE_PRODUCTION_ID });';
+  expect(appEnvTypes({ metabase: METABASE }, env, source)).toBe('interface ImportMetaEnv {\n  readonly "VITE_REPORTS_ID": "lzvwvexo2ccq";\n  readonly "VITE_PRODUCTION_ID": never;\n}\n');
+  expect(appEnvTypes({ metabase: METABASE }, env, 'export { metabaseApp } from "./shared/apps";')).toBe('interface ImportMetaEnv {\n  readonly "VITE_REPORTS_ID": "lzvwvexo2ccq";\n}\n');
+  expect(appEnvTypes({}, env, source)).toBe('');
 });

@@ -62,10 +62,10 @@ describe('сборка и проверка', () => {
   test('build получает контракт по id из apps.ts и записывает его в app.json', async () => {
     const r = await run(['build']);
     expect(r.code).toBe(0);
-    const app = json(dir, 'app.json') as { apps: Record<string, { id: string; functions: Record<string, { returns?: unknown }> }>; functions: Record<string, { apps?: unknown }> };
+    const app = json(dir, 'app.json') as { apps: Record<string, { id: string; functions: Record<string, { returns?: unknown }> }>; functions: Record<string, { apps?: unknown; returns?: unknown }> };
     expect(app.apps.reports!.id).toBe(REPORTS);
     expect(Object.keys(app.apps.reports!.functions)).toEqual(['sales.month', 'sales.refresh']);
-    expect(app.apps.reports!.functions['sales.refresh']).not.toHaveProperty('returns');
+    expect(app.apps.reports!.functions['sales.refresh']!.returns).toEqual(app.functions['loads.refresh']!.returns);
     expect(app.functions['summary.month']!.apps).toEqual({ reports: { user: ['sales.month'] } });
     expect(app.functions['loads.refresh']!.apps).toEqual({ reports: { bot: ['sales.refresh'] } });
     expect(paths()).toEqual([`GET /apps/${REPORTS}/contract`]);
@@ -230,10 +230,10 @@ test('проверочная копия использует адрес из в�
   expect(paths()).toEqual([`GET /apps/${STAGING}/contract`]);
   expect((await run(['build'], { cwd: fresh })).code).toBe(0);
   expect(json(fresh, 'app.json').apps.reports.id).toBe(REPORTS);
-  patch(fresh, 'server/summary.ts', 'user: ["sales.month"]', 'user: ["sales.year"]');
+  patch(fresh, 'server/summary.ts', 'user: [reportsApp.sales.month]', 'user: [reportsApp.sales.year]');
   const wrong = await run(['build'], { cwd: fresh });
   expect(wrong.code).toBe(3);
-  expect(wrong.stderr).toContain('sales.year');
+  expect(wrong.stderr).toMatch(/Property 'year' does not exist/);
 });
 
 test('два id из окружения: одноимённые методы сохраняют разные типы аргументов', async () => {
@@ -247,7 +247,7 @@ export const secondApp = app({ id: import.meta.env.VITE_SECOND_ID });
 `);
   writeFileSync(join(fresh, '.env'), `VITE_REPORTS_ID=${REPORTS}\nVITE_SECOND_ID=${STAGING}\nVITE_OTHER=unrelated\n`);
   patch(fresh, 'server/summary.ts', 'import { reportsApp }', 'import { reportsApp, secondApp }');
-  patch(fresh, 'server/summary.ts', 'apps: { reports:', 'apps: { second: { user: ["sales.month"] }, reports:');
+  patch(fresh, 'server/summary.ts', 'user: [reportsApp.sales.month]', 'user: [secondApp.sales.month, reportsApp.sales.month]');
   patch(fresh, 'server/summary.ts', 'try {', 'try { await ctx.apps(secondApp).user.sales.month({ month: 12 });');
   const ok = await run(['check'], { cwd: fresh });
   expect(ok.code, ok.stderr).toBe(0);

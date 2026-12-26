@@ -6,17 +6,18 @@ import { job, mutation } from "../_generated/server";
 export const start = mutation({
   docs: "Просит загрузить продажи за день",
   callers: { ui: true },
-  scheduler: { bot: ["loads.refresh"] },
+  schedules: { bot: [internal.loads.refresh] },
   args: { day: v.string() },
-  handler: async (ctx, { day }): Promise<string> => ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.loads.refresh, args: { day } }),
+  handler: async (ctx, { day }) =>
+    ctx.schedules.create({ name: `Продажи за ${day}`, as: "bot", handler: internal.loads.refresh, args: { day }, delay: 0, idempotencyKey: `refresh-${day}` }),
 });
 
 export const refresh = job({
-  docs: "Просит «Отчёты» загрузить продажи за день",
-  apps: { reports: { bot: ["sales.refresh"] } },
+  docs: "Просит «Отчёты» загрузить продажи за день и ждёт итог",
+  type: "action",
+  apps: { bot: [reportsApp.sales.refresh] },
   args: { day: v.string() },
-  handler: async (ctx, { day }): Promise<void> => {
-    // sales.refresh это задание: вызов возвращает его номер, а не результат
-    await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `refresh-${day}` });
-  },
+  returns: reportsApp.sales.refresh.returns,
+  // sales.refresh тоже задание: его итог станет итогом этого
+  handler: async (ctx, { day }) => ctx.job.call(ctx.apps(reportsApp).bot.sales.refresh, { day }),
 });

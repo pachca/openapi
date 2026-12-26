@@ -63,7 +63,8 @@ function generate(dir: string, contracts: Contracts, env: Record<string, unknown
   writeFileSync(join(out, 'window.d.ts'), `${HEADER}import type {} from "@pachca/app-sdk";\n`);
   const typeOf = `{ ${mods.map((m) => `${m}: typeof m_${m}`).join('; ')} }`;
   const imports = mods.map((m) => `import type * as m_${m} from "../server/${m}";\n`).join('');
-  const appEnv = appEnvTypes(contracts, env);
+  const appsFile = join(dir, 'apps.ts');
+  const appEnv = appEnvTypes(contracts, env, existsSync(appsFile) ? readFileSync(appsFile, 'utf8') : '');
   const ids = Object.entries(contracts).map(([name, { id }]) => [name, id] as const);
   writeFileSync(join(out, 'apps-env.d.ts'), HEADER + appEnv);
   writeFileSync(join(out, 'apps.ts'), `${HEADER}${appEnv ? '/// <reference path="./apps-env.d.ts" />\n' : ''}${contractTypes(contracts)}`);

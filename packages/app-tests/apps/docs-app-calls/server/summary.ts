@@ -5,7 +5,7 @@ import { action } from "../_generated/server";
 export const month = action({
   docs: "Продажи за месяц для планёрки, из приложения «Отчёты»",
   callers: { ui: true },
-  apps: { reports: { user: ["sales.month"] } },
+  apps: { user: [reportsApp.sales.month] },
   args: { month: v.string() },
   handler: async (ctx, { month }) => {
     try {

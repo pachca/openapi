@@ -7,14 +7,21 @@ export const post = job({
   docs: "Присылает в чат сводку: сколько напоминаний впереди",
   type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: [internal.reminders.unsent],
+  calls: [internal.digest.unsent],
   args: { chatId: v.number() },
   handler: async (ctx, args): Promise<void> => {
-    const count = await ctx.runQuery(internal.reminders.unsent, {});
+    const count = await ctx.runQuery(internal.digest.unsent, {});
     await ctx.pachca.bot.messages.createMessage({
       body: { message: { entityId: args.chatId, content: `Напоминаний впереди: ${count}\n${ctx.app.url}` } },
     });
   },
+});
+
+export const unsent = query({
+  docs: "Сколько напоминаний ещё не отправлено",
+  db: { read: ["reminders"] },
+  args: {},
+  handler: async (ctx) => (await ctx.db.query("reminders").withIndex("by_sent", (q) => q.eq("sent", false)).collect()).length,
 });
 
 export const enable = action({
@@ -45,7 +52,7 @@ export const start = mutation({
     const old = await ctx.db.query("digests").first();
     if (old?.schedule) await ctx.schedules.cancel(old.schedule);
     if (old) await ctx.db.delete("digests", old._id);
-    // Правило cron считается в UTC: час и минуты берём из ближайшего запуска по поясу администратора
+    // Расписание cron считается в UTC: час и минуты берём из ближайшего запуска по поясу администратора
     const first = new Date(nextRunAt(Date.now(), args.hour, args.timeZone));
     const schedule = await ctx.schedules.create({
       name: "Ежедневная сводка",
@@ -83,7 +90,7 @@ export const next = query({
   handler: async (ctx) => {
     const digest = await ctx.db.query("digests").first();
     if (!digest) return null;
-    const rule = (await ctx.schedules.list()).find((r) => r.id === digest.schedule);
-    return rule?.nextAt ?? null;
+    const schedule = (await ctx.schedules.list()).find(({ id }) => id === digest.schedule);
+    return schedule?.nextAt ?? null;
   },
 });

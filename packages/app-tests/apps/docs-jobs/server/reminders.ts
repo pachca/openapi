@@ -92,10 +92,3 @@ export const markSent = mutation({
     if (await ctx.db.get("reminders", args.id)) await ctx.db.patch("reminders", args.id, { sent: true });
   },
 });
-
-export const unsent = query({
-  docs: "Сколько напоминаний ещё не отправлено",
-  db: { read: ["reminders"] },
-  args: {},
-  handler: async (ctx) => (await ctx.db.query("reminders").withIndex("by_sent", (q) => q.eq("sent", false)).collect()).length,
-});

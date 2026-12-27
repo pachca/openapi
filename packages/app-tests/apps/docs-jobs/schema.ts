@@ -2,6 +2,7 @@ import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
 export default defineSchema({
   invoices: defineTable({ company: v.string(), sum: v.number(), paid: v.boolean() }),
+  reports: defineTable({ month: v.string(), total: v.number() }),
   reminders: defineTable({
     text: v.string(),
     at: v.number(),
@@ -18,5 +19,15 @@ export default defineSchema({
     timeZone: v.string(),
     schedule: v.optional(v.string()),
   }),
+  // #endregion
+  // #region posts
+  posts: defineTable({
+    message: v.number(), // id сообщения в Пачке
+    sentAt: v.number(),
+    checkedAt: v.number(), // когда проверяли последний раз, у нового 0
+    fresh: v.boolean(), // младше недели, ещё проверяем
+    readers: v.number(),
+    reactions: v.number(),
+  }).index("by_checked", ["fresh", "checkedAt"]),
   // #endregion
 });

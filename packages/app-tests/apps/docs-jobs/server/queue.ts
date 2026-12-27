@@ -23,6 +23,21 @@ export const list = query({
   },
 });
 
+export const load = query({
+  docs: "Сколько писем отправляется сейчас, сколько ждёт места в очереди и сколько ждёт своего времени. Без чужих данных",
+  callers: { ui: true },
+  db: { read: ["_scheduled"] },
+  args: {},
+  handler: async (ctx) => {
+    const inState = (state: string) => ctx.db.query("_scheduled").withIndex("by_state", (q) => q.eq("state", state)).collect();
+    const mail = [...(await inState("running")), ...(await inState("pending"))].filter((run) => run.fn === "mail.send");
+    const working = mail.filter((run) => run.phase === "running").length;
+    // Готов к старту: следующий шаг ждёт места или запуск, чьё время уже наступило
+    const queued = mail.filter((run) => run.phase === "ready" || (run.state === "pending" && run.runAt <= Date.now())).length;
+    return { working, queued, later: mail.length - working - queued };
+  },
+});
+
 export const cancel = mutation({
   docs: "Отменяет расписание: ожидающий запуск снимается, новых не будет. Отменяет администратор",
   callers: { ui: true },

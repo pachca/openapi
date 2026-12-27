@@ -95,6 +95,7 @@
 		"$.components.schemas.AppConsentRequired.properties.items.description": "28919564413c7b7e",
 		"$.components.schemas.AppConsentRequired.properties.migrations.description": "0c20c6b664952555",
 		"$.components.schemas.AppConsentRequired.properties.queue.description": "177805a4b911cbf5",
+		"$.components.schemas.AppConsentRequired.properties.warnings.description": "6bbdf2ba9351af83",
 		"$.components.schemas.AppConsumerImpact.description": "fa79f37d13816859",
 		"$.components.schemas.AppConsumerImpact.properties.app_id.description": "5a26a4a305d56b98",
 		"$.components.schemas.AppConsumerImpact.properties.app_name.description": "9a73b97dd7b0ac6b",

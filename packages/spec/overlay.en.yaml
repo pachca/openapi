@@ -6758,6 +6758,9 @@ actions:
   - target: $.components.schemas.AppConsentRequired.properties.affected
     update:
       description: "Functions of other apps the version will affect. Empty if there are none."
+  - target: $.components.schemas.AppConsentRequired.properties.warnings
+    update:
+      description: "Warnings for the author, for example about a build on a protocol version that is going out of date"
   - target: $.components.schemas.AppSource
     update:
       description: "Source of the current version"

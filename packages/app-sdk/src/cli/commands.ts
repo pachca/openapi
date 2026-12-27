@@ -304,7 +304,7 @@ function showImpact(io: Io, { migrations, queue, affected }: Pick<Release, 'migr
   const rows = (list: string[]) => list.map((text) => `${c.dim('·')} ${text}`);
   const show = (title: string, text: string, list: string[]) => section(io, list.length ? '!' : '✔', title, list.length ? text : c.dim('без изменений'), rows(list));
   show('База', 'после загрузки:', migrations);
-  show('Очередь', 'версия завершит запуски, которые к ней не подходят:', queue.map(queueText));
+  show('Очередь', 'версия не подходит запускам, которые ждут:', queue.map(queueText));
   show('Потребители', 'версия затронет другие приложения:', affected.map(affectedText));
 }
 

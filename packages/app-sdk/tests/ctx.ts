@@ -27,12 +27,12 @@ const run = (def: unknown) => (def as { handler: (ctx: never, args: {}) => unkno
 const q = run(query({ docs: 'q', callers: { ui: true }, db: { read: ['t'] }, files: 'read', schedules: { list: true }, args: {},
   handler: (ctx) => ({
     ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, schedules: true }),
-    schedules: keys<typeof ctx.schedules>({ list: true }),
+    schedules: keys<typeof ctx.schedules>({ get: true, list: true }),
   }) }));
 const m = run(mutation({ docs: 'm', callers: { ui: true }, db: { write: ['t'] }, files: 'write', schedules: { list: true, bot: [task] }, args: {},
   handler: (ctx) => ({
     ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, schedules: true }),
-    schedules: keys<typeof ctx.schedules>({ cancel: true, create: true, list: true, pause: true, resume: true, update: true }),
+    schedules: keys<typeof ctx.schedules>({ cancel: true, create: true, get: true, list: true, pause: true, resume: true, update: true }),
   }) }));
 const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, apps: { user: [crmApp.deals.count], bot: [crmApp.deals.count] }, fetch: [api], calls: ['t.f'], schedules: { list: true }, args: {},
   handler: (ctx) => ({
@@ -48,7 +48,7 @@ const b = run(job({ docs: 'b', type: 'action', files: 'write', pachca: { as: { q
     ctx: keys<typeof ctx>({ actor: true, app: true, apps: true, fetch: true, files: true, job: true, pachca: true, runMutation: true, runQuery: true, schedules: true }),
     pachca: keys<typeof ctx.pachca>({ as: true, bot: true, user: true }),
     job: keys<typeof ctx.job>(jobKeys),
-    schedules: keys<typeof ctx.schedules>({ cancel: true, list: true, pause: true }),
+    schedules: keys<typeof ctx.schedules>({ cancel: true, get: true, list: true, pause: true }),
   }) }));
 const t = run(job({ docs: 't', type: 'mutation', db: { write: ['t'] }, files: 'write', apps: { bot: [crmApp.deals.load] }, calls: [task], args: {},
   handler: (ctx) => ({

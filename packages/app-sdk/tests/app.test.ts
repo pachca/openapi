@@ -112,7 +112,7 @@ describe('declarations.json: typed: false не компилируется', () =
 test('db ставится таблицам, вебхукам, событиям, заданиям и расписаниям', () => {
   expect(builtDb({}, ['_scheduled'])).toBe(false);
   expect(builtDb({}, ['notes', '_scheduled'])).toBe(true);
-  expect(builtDb({ 'a.on': { kind: 'pachcaEvent', match: { event: 'message.new' } } }, [])).toBe(true);
+  expect(builtDb({ 'a.on': { kind: 'pachcaEvent', match: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] } } }, [])).toBe(true);
   expect(builtDb({ 'j.run': { kind: 'job', type: 'action' } }, [])).toBe(true);
   expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
 });

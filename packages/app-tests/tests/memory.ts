@@ -14,8 +14,8 @@ type PachcaReply = { status: number; data?: unknown };
 export type Person = { id: string; role?: string; audiences?: string[] };
 
 type Time = { delay?: number; at?: number; interval?: number; cron?: string };
-/** Правило расписания: `due` срок следующего запуска у повторяющегося. */
-type Rule = Time & { handler: string; args: unknown; actor: Person | null; state: 'active' | 'paused'; due?: number };
+/** Правило расписания: `actor` исполнитель, `null` у бота, `by` кто его создал, `due` срок следующего запуска у повторяющегося. */
+type Rule = Time & { handler: string; args: unknown; actor: Person | null; by?: string; state: 'active' | 'paused'; due?: number };
 /** Чем запуск займётся дальше. `parent`: вложенное задание, чей результат ждёт этот запуск. */
 type Work = { step: string | null; args: Record<string, unknown>; readyAt: number; hop: number; startedAt?: number; parent?: { run: number; field?: string } };
 
@@ -113,35 +113,47 @@ export async function memory(dir: string, outside: Outside = {}) {
   };
 
   /** Ставит запуск в очередь и возвращает его номер. */
-  const enqueue = (fn: string, args: unknown, { scheduleId, actor, runAt, parent }: { scheduleId?: string; actor: Person | null; runAt: number; parent?: Work['parent'] }) => {
-    const id = insert('_scheduled', { fn, scheduleId, args: JSON.stringify(args), actor: actor?.id ?? '', runAt, state: 'pending', phase: runAt > Date.now() ? 'waiting' : 'ready' });
+  const enqueue = (fn: string, args: unknown, { scheduleId, actor, by = actor?.id, runAt, parent }: { scheduleId?: string; actor: Person | null; by?: string; runAt: number; parent?: Work['parent'] }) => {
+    const id = insert('_scheduled', { fn, scheduleId, args: JSON.stringify(args), as: actor ? 'user' : 'bot', initiatorId: by, runAt, state: 'pending', phase: runAt > Date.now() ? 'waiting' : 'ready' });
     work.set(id, { step: null, args: args as Work['args'], readyAt: runAt, hop: 0, parent });
     return id;
   };
-  const addRule = ({ handler, args, delay, at, interval, cron }: Time & { handler: string; args: unknown }, actor: Person | null) => {
+  const addRule = ({ handler, args, delay, at, interval, cron }: Time & { handler: string; args: unknown }, actor: Person | null, by?: string) => {
     if (cron) throw new Error('расписание по календарю здесь не выполняется, проверяйте его обработчик');
     const id = `rule-${++last}`;
-    rules.set(id, { handler, args, interval, actor, state: 'active', ...(interval ? { due: Date.now() + interval } : {}) });
-    if (!interval) enqueue(handler, args, { scheduleId: id, actor, runAt: at ?? Date.now() + (delay ?? 0) });
+    rules.set(id, { handler, args, interval, actor, by, state: 'active', ...(interval ? { due: Date.now() + interval } : {}) });
+    if (!interval) enqueue(handler, args, { scheduleId: id, actor, by, runAt: at ?? Date.now() + (delay ?? 0) });
     return id;
   };
   /** Снимает ожидающий запуск правила, а с `running` и начатый. */
   const stop = (scheduleId: string, states: string[]) => {
     for (const run of tables._scheduled!) if (run.scheduleId === scheduleId && states.includes(run.state)) finish(run._id, { state: 'canceled' });
   };
+  /** Правило, доступное вызову: расписание бота или своё личное. */
+  const ruleFor = (id: string, actor: Person | null) => {
+    const rule = rules.get(id);
+    return rule && (!rule.actor || rule.actor.id === actor?.id) ? rule : undefined;
+  };
   const schedulesFor = (actor: Person | null, inJob: boolean) => ({
     create: async (input: Time & { handler: string; args: unknown; as: 'user' | 'bot' }) => {
       if (inJob) throw new Error('внутри job новые запуски не ставят');
-      return addRule(input, input.as === 'user' ? actor : null);
+      return addRule(input, input.as === 'user' ? actor : null, actor?.id);
+    },
+    get: async (id: string, handler?: string) => {
+      const rule = ruleFor(id, actor);
+      if (!rule) return null;
+      if (handler && handler !== rule.handler) throw Object.assign(new Error(`расписание запускает ${rule.handler}, а не ${handler}`), { code: 'incompatible' });
+      return { id, handler: rule.handler, as: rule.actor ? 'user' : 'bot', state: rule.state, nextAt: rule.due, args: rule.args };
     },
     pause: async (id: string) => {
-      const rule = rules.get(id);
+      const rule = ruleFor(id, actor);
       if (!rule) return false;
       rule.state = 'paused';
       stop(id, ['pending']);
       return true;
     },
     cancel: async (id: string) => {
+      if (!ruleFor(id, actor)) return false;
       stop(id, ['pending', 'running']);
       return rules.delete(id);
     },
@@ -188,7 +200,7 @@ export async function memory(dir: string, outside: Outside = {}) {
   /** Что вернул обработчик: итог, следующий шаг или вложенное задание. */
   function apply(id: number, current: Work, outcome: unknown): void {
     const nested = (call: Call, field?: string) =>
-      enqueue(call.fn, call.args, { actor: runOf(id).actor ? { id: runOf(id).actor } : null, runAt: Date.now() + call.delay, parent: { run: id, field } });
+      enqueue(call.fn, call.args, { actor: actorOf(runOf(id)), by: runOf(id).initiatorId, runAt: Date.now() + call.delay, parent: { run: id, field } });
     if (outcome instanceof Next) {
       const field = Object.keys(outcome.args).find((key) => outcome.args[key] instanceof Call);
       const later = { ...current, step: outcome.step, args: outcome.args, hop: current.hop + 1, readyAt: Date.now() + outcome.delay };
@@ -202,6 +214,8 @@ export async function memory(dir: string, outside: Outside = {}) {
   }
 
   const runOf = (id: number) => tables._scheduled!.find((row) => row._id === id)!;
+  /** От чьего имени идёт запуск: сотрудник с ролью и аудиториями или `null`, если это бот. */
+  const actorOf = (row: Row): Person | null => (row.as === 'user' ? { role: 'user', audiences: [], ...people.get(row.initiatorId), id: row.initiatorId } : null);
   const children = (id: number) => [...work.values()].some((w) => w.parent?.run === id);
   /** Обработчики, которые ждут очереди или срока, по порядку запуска. */
   const queue = () => [...work].filter(([id]) => !children(id)).sort(([a, x], [b, y]) => x.readyAt - y.readyAt || a - b);
@@ -216,7 +230,7 @@ export async function memory(dir: string, outside: Outside = {}) {
     for (const [id, rule] of rules) {
       while (rule.interval && rule.state === 'active' && rule.due! <= until) {
         const busy = tables._scheduled!.some((run) => run.scheduleId === id && ['pending', 'running'].includes(run.state));
-        if (!busy) enqueue(rule.handler, rule.args, { scheduleId: id, actor: rule.actor, runAt: rule.due! });
+        if (!busy) enqueue(rule.handler, rule.args, { scheduleId: id, actor: rule.actor, by: rule.by, runAt: rule.due! });
         rule.due! += rule.interval;
         if (!busy) break; // следующий срок после того, как выполнится этот
       }
@@ -243,7 +257,7 @@ export async function memory(dir: string, outside: Outside = {}) {
       next: (step: string, args: Record<string, unknown>, options?: Options) => new Next(step, args, options?.delay ?? 0),
       call: ({ fn: target }: { fn: string }, args: Record<string, unknown>, options?: Options) => new Call(target, args, options?.delay ?? 0),
     };
-    const actor: Person | null = row.actor ? { role: 'user', audiences: [], ...people.get(row.actor), id: row.actor } : null;
+    const actor = actorOf(row);
     try {
       const outcome = await execute(row.fn, handler, current.args, actor, true, job);
       if (work.has(id)) apply(id, work.get(id)!, outcome); // запуск могли отменить, пока он работал

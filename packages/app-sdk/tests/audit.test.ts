@@ -33,7 +33,7 @@ const functions: BuiltFunctions = {
   'reports.pack': { kind: 'job', type: 'mutation', docs: 'Сжимает', db: { write: ['reports'] } },
   'hooks.order': { kind: 'webhook', docs: 'Новый заказ', webhook: { signature: { header: 'x-sign', secret: 'ORDER_SIGN' } } as never, calls: ['summary.read'] },
   'bot.join': { kind: 'pachcaEvent', docs: 'Кнопка', audiences: ['planners'], match: { event: 'button.click', data: 'join' }, schedules: { user: ['reports.mine'] } },
-  'bot.watch': { kind: 'pachcaEvent', docs: 'Все сообщения', match: { event: 'message.new' }, pachca: { bot: ['messages:read'] } },
+  'bot.watch': { kind: 'pachcaEvent', docs: 'Все сообщения', match: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, pachca: { bot: ['messages:read'] } },
   'cards.day': { kind: 'widget', docs: 'Карточка', calls: ['summary.read', 'summary.show'] },
 };
 const built: BuiltApp = {
@@ -103,7 +103,7 @@ describe('точки входа', () => {
   test('событие: условие, аудитории, исполнитель, личные права и постановки отдельно', () => {
     expect(entry('bot.join')).toMatchObject({ event: { event: 'button.click', data: 'join' }, audiences: ['planners'], actors: ['user'] });
     expect(node('bot.join').total).toMatchObject({ user: ['messages:create'], schedules: { user: ['reports.mine'], bot: [] } });
-    expect(entry('bot.watch')).toMatchObject({ event: { event: 'message.new' }, actors: ['bot'] });
+    expect(entry('bot.watch')).toMatchObject({ event: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, actors: ['bot'] });
   });
 
   test('расписание из кода: правило без аргументов', () => {

@@ -230,12 +230,14 @@ function schedulesOf(name: string, def: Declared, s: Record<string, (...args: an
     }
     return { ...copy, handler };
   };
+  const read = <A extends unknown[]>(run: (...args: A) => unknown) => (...args: A) => {
+    if (!def.schedules?.list) throw undeclared(name, "чтения расписаний", "schedules: { list: true }");
+    return run(...args);
+  };
   const manage = SCHEDULE_KINDS.has(def.kind ?? "");
   return {
-    list: () => {
-      if (!def.schedules?.list) throw undeclared(name, "чтения расписаний", "schedules: { list: true }");
-      return s.list!();
-    },
+    list: read(() => s.list!()),
+    get: read((id: string, handler?: unknown) => s.get!(id, handler === undefined ? undefined : refName(handler))),
     ...(manage || def.kind === "job" ? { pause: (id: string) => s.pause!(id), cancel: (id: string) => s.cancel!(id) } : {}),
     ...(manage
       ? { create: (input: Input) => s.create!(checked(input)), update: (id: string, input: Input) => s.update!(id, checked(input)), resume: (id: string) => s.resume!(id) }
@@ -313,7 +315,7 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
   }
   if (raw.schedules) {
     const schedules = schedulesOf(name, def, raw.schedules);
-    if (def.schedules?.list || Object.keys(schedules).length > 1) ctx.schedules = schedules;
+    if (def.schedules?.list || schedules.cancel) ctx.schedules = schedules;
   }
   if (def.kind === "job" && raw.job) ctx.job = jobOf(name, def, raw.job);
   const calls = new Set(def.calls ?? []);

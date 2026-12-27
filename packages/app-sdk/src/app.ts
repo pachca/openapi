@@ -374,7 +374,7 @@ const REFINEMENTS: Readonly<Record<string, "data" | "callback_id" | "addressing"
 
 /** Условие события: известный тип и уточнение только этого типа. Ошибка и поле, в котором она. */
 function matchProblems(m: BuiltMatch | undefined): [problem: string, field: string][] {
-  if (!m) return [['pachcaEvent нужен match, какие события он получает: match: { event: "message.new" }', "match"]];
+  if (!m) return [['pachcaEvent нужен match, какие события он получает: match: { event: "message.new", addressing: ["direct", "mention", "reply"] }', "match"]];
   if (!EVENT_NAMES.includes(m.event)) return [[`match.event: события «${m.event}» нет (есть ${EVENTS.join(", ")})`, "match.event"]];
   const out: [string, string][] = [];
   for (const [field, value] of Object.entries(m)) {
@@ -384,10 +384,10 @@ function matchProblems(m: BuiltMatch | undefined): [problem: string, field: stri
     else if (event !== m.event) out.push([`match.${field} бывает только у ${event}`, `match.${field}`]);
     else if (field !== "addressing" && typeof value !== "string") out.push([`match.${field}: нужна строка`, `match.${field}`]);
   }
-  if (m.addressing === undefined || m.event !== "message.new") return out;
+  if (m.event !== "message.new") return out;
   const add = (problem: string) => void out.push([problem, "match.addressing"]);
   const list: readonly unknown[] = Array.isArray(m.addressing) ? m.addressing : [];
-  if (!list.length) add(`match.addressing пуст: уберите поле или перечислите варианты (${ADDRESSINGS.join(", ")})`);
+  if (!list.length) add(`match.addressing обязателен: перечислите, какие сообщения получает обработчик. Все сообщения это [${ADDRESSINGS.map((x) => `"${x}"`).join(", ")}]`);
   for (const a of list) if (!(ADDRESSINGS as readonly unknown[]).includes(a)) add(`match.addressing: варианта «${String(a)}» нет (есть ${ADDRESSINGS.join(", ")})`);
   if (list.some((a, i) => i > 0 && String(list[i - 1]) >= String(a))) add("match.addressing: варианты перечисляют по алфавиту и без повторов");
   return out;
@@ -397,11 +397,11 @@ function matchProblems(m: BuiltMatch | undefined): [problem: string, field: stri
 function overlap(a: BuiltMatch, b: BuiltMatch): string | null {
   if (a.event !== b.event) return null;
   const field = REFINEMENTS[a.event];
-  if (!field || (a[field] === undefined && b[field] === undefined)) return a.event;
   if (field === "addressing") {
-    const both = ADDRESSINGS.filter((x) => (a.addressing ?? ADDRESSINGS).includes(x) && (b.addressing ?? ADDRESSINGS).includes(x));
+    const both = ADDRESSINGS.filter((x) => a.addressing?.includes(x) && b.addressing?.includes(x));
     return both.length ? `${a.event} с addressing ${both.join(", ")}` : null;
   }
+  if (!field || (a[field] === undefined && b[field] === undefined)) return a.event;
   return a[field] !== undefined && b[field] !== undefined && a[field] !== b[field] ? null : `${a.event} с ${field} «${a[field] ?? b[field]}»`;
 }
 

@@ -220,7 +220,7 @@ job({ docs: "x", type: "mutation", apps: { bot: [metabaseApp.reports.refresh] },
 
 // Вебхук и фоновое событие работают без сотрудника, прямое обращение с ним
 export const hookApps = webhook({ docs: "x", allow: ["10.0.0.0/8"], apps: { bot: [crmApp.deals.count] }, handler: async (ctx): Promise<void> => void (await ctx.apps(crmApp).bot.deals.count({})) });
-export const eventApps = pachcaEvent({ docs: "x", match: { event: "message.new" }, apps: { bot: [crmApp.deals.count] }, handler: async (ctx): Promise<void> => void (await ctx.apps(crmApp).bot.deals.count({})) });
+export const eventApps = pachcaEvent({ docs: "x", match: { event: "message.new", addressing: "none" }, apps: { bot: [crmApp.deals.count] }, handler: async (ctx): Promise<void> => void (await ctx.apps(crmApp).bot.deals.count({})) });
 export const clickApps = pachcaEvent({
   docs: "x", match: { event: "button.click", data: "report" }, apps: { user: [metabaseApp.reports.sql] },
   handler: async (ctx): Promise<void> => void (await ctx.apps(metabaseApp).user.reports.sql({ question: "Продажи" })),
@@ -228,6 +228,6 @@ export const clickApps = pachcaEvent({
 // @ts-expect-error у вебхука нет сотрудника
 webhook({ docs: "x", allow: ["10.0.0.0/8"], apps: { user: [metabaseApp.reports.sql] }, handler: async () => {} });
 // @ts-expect-error у фонового события нет сотрудника
-pachcaEvent({ docs: "x", match: { event: "message.new" }, apps: { user: [metabaseApp.reports.sql] }, handler: async () => {} });
+pachcaEvent({ docs: "x", match: { event: "message.new", addressing: "none" }, apps: { user: [metabaseApp.reports.sql] }, handler: async () => {} });
 
 export const refusal = (e: unknown): string | null => (e instanceof AppCallError ? `${e.app} ${e.fn} ${e.code} ${e.status} ${e.appUrl ?? ""}` : null);

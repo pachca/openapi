@@ -179,7 +179,7 @@ export const crm = webhook({
 
 export const onMessage = pachcaEvent({
   docs: "Задача из сообщения в чате",
-  match: { event: "message.new" },
+  match: { event: "message.new", addressing: ["direct", "mention", "reply", "none"] },
   calls: [internal.tasks.addFromHook],
   handler: async (ctx, event): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromHook, { text: `msg:${event.chat_id}:${event.content}` });

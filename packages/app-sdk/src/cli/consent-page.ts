@@ -1,7 +1,7 @@
 // Отчёт `ship --html`: список, который ждёт согласия, одной страницей для человека.
-import type { AppEntry, AppEntryDiff, AppEntryRights, AppPermissionItem, AppQueueImpact } from '../generated/pachca.js';
+import type { AppEntry, AppEntryDiff, AppEntryRights, AppPermissionItem } from '../generated/pachca.js';
 import { facts, mark, page, when } from './page.js';
-import { affectedText, KIND_TEXT, queueText, rightsRows, type ConsumerImpact, type EntryMatch } from './report.js';
+import { affectedText, KIND_TEXT, queueText, rightsRows, type ConsumerImpact, type EntryMatch, type QueueImpact } from './report.js';
 import { esc } from './text.js';
 
 export interface ConsentPage {
@@ -16,7 +16,7 @@ export interface ConsentPage {
   diff?: AppEntryDiff[];
   migrations: string[];
   /** Ожидающие запуски, которые версия завершит, и функции других приложений, которые она затронет. */
-  queue: AppQueueImpact[];
+  queue: QueueImpact[];
   affected: ConsumerImpact[];
   /** `docs` функций из объявлений: в ответе Пачки описаний нет. */
   docs: Record<string, string | undefined>;
@@ -65,7 +65,7 @@ ${list(p.diff.map(change))}${all}
 <p class="hint">${hint}</p>
 ${list(rows.map((text) => `<li>${esc(text)}</li>`))}
 </section>` : '');
-  const queue = impact('Очередь', 'Эти запуски заданий ещё не закончены и к новой версии не подходят. После загрузки они завершатся с ошибкой.', p.queue.map(queueText));
+  const queue = impact('Очередь', 'Эти запуски ещё не закончены или ждут своего срока, а новая версия к ним не подходит. Если до их начала прежние функции и аргументы не вернуть, они закончатся с ошибкой, а их расписания отменятся.', p.queue.map(queueText));
   const affected = impact('Потребители', 'Эти функции других приложений вызывают это приложение, и версия на них повлияет.', p.affected.map(affectedText));
   return page(`Согласие на права · ${p.name}`, `<header>
 <p class="hint">Согласие на права приложения</p>

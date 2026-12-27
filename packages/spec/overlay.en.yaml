@@ -6339,9 +6339,9 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
 
-        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the entry points in `entries`, their changes since the current version in `diff`, the database changes the version will make in `migrations`, the job runs it will end in `queue` and the functions of other apps it will affect in `affected`. The fingerprint of the build scopes is in `hash`, and if they need consent, in `approve` too. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `incompatible` code after it.
+        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the entry points in `entries`, their changes since the current version in `diff`, the database changes the version will make in `migrations`, the job runs it does not fit in `queue` and the functions of other apps it will affect in `affected`. The fingerprint of the build scopes is in `hash`, and if they need consent, in `approve` too. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `incompatible` code if the previous functions and arguments are not back before they start.
 
-        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`, the runs the version will end in `queue`, the affected apps in `affected`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`, the runs the version does not fit in `queue`, the affected apps in `affected`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
         A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys and connectors, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
@@ -6526,7 +6526,7 @@ actions:
       description: "Upload even if the current version is not `base_version`. Changes made from another folder are lost, and repeating such an upload makes one more version."
   - target: $.components.schemas.AppVersionRequest.properties.preview
     update:
-      description: "Preview: the same checks, but the version is not uploaded. The response has `preview: true`, the scopes marked with what changed, the entry points, the database changes, the runs the version ends and the apps it affects."
+      description: "Preview: the same checks, but the version is not uploaded. The response has `preview: true`, the scopes marked with what changed, the entry points, the database changes, the runs the version does not fit and the apps it affects."
   - target: $.components.schemas.AppPermissionItem
     update:
       description: "A scope, host or event of the app shown to a person, marked relative to the previous version"
@@ -6553,7 +6553,10 @@ actions:
         bot: "As the app's bot"
   - target: $.components.schemas.AppQueueImpact
     update:
-      description: "Job runs the new version ends: it does not fit what they have already started. They do not block the upload."
+      description: "Job runs the new version does not fit. They do not block the upload: the platform checks a run before it starts and before every step. If the previous functions and arguments are not back by then, the run ends with the `incompatible` code and its schedule is canceled."
+  - target: $.components.schemas.AppQueueImpact.properties.entry_fn
+    update:
+      description: "The function that scheduled the job. `null` for a schedule from the code."
   - target: $.components.schemas.AppQueueImpact.properties.fn
     update:
       description: "Job"
@@ -6562,7 +6565,7 @@ actions:
       description: "The step the runs wait for. `null` for runs that have not started yet."
   - target: $.components.schemas.AppQueueImpact.properties.count
     update:
-      description: "How many runs end with the `incompatible` code"
+      description: "How many runs this affects. A schedule that waits for its next time counts as one run."
   - target: $.components.schemas.AppQueueImpact.properties.reason
     update:
       description: "Why the new version does not fit them"
@@ -6625,7 +6628,7 @@ actions:
       description: "Warnings for the author, for example about a build on a protocol version that is going out of date"
   - target: $.components.schemas.AppRelease.properties.queue
     update:
-      description: "Job runs the version ends because it does not fit them. Empty if there are none."
+      description: "Job runs the version does not fit. Empty if there are none."
   - target: $.components.schemas.AppRelease.properties.affected
     update:
       description: "Functions of other apps the version affects. Empty if there are none."
@@ -6681,7 +6684,7 @@ actions:
       description: "App functions the call chain reaches"
   - target: $.components.schemas.AppEntryMatch
     update:
-      description: "Which Pachca events the handler gets. Without a refinement it gets every event of this type."
+      description: "Which Pachca events the handler gets. Without `data` it gets every button click, without `callback_id` every form."
   - target: $.components.schemas.AppEntryMatch.properties.event
     update:
       description: "Event: `message.new` (a new message), `button.click` (a button click) or `view.submit` (a form submission)"
@@ -6693,7 +6696,7 @@ actions:
       description: "The `callback_id` of the submitted form"
   - target: $.components.schemas.AppEntryMatch.properties.addressing
     update:
-      description: "Who the message is addressed to: `direct` (a direct chat with the bot), `mention` (a mention of the bot), `reply` (a reply to its message) or `none` (other messages in the chat)"
+      description: "Who the message is addressed to: `direct` (a direct chat with the bot), `mention` (a mention of the bot), `reply` (a reply to its message) or `none` (other messages in the chat). Versions on earlier protocols have no such field, their handler gets every message."
   - target: $.components.schemas.AppEntry
     update:
       description: "An app entry point: an open function, a job, a webhook or an event handler, with scopes along the whole call chain"
@@ -6754,7 +6757,7 @@ actions:
       description: "What changes in the app database after approval, lines to show a person. Empty if the schema does not change."
   - target: $.components.schemas.AppConsentRequired.properties.queue
     update:
-      description: "Job runs the version will end because it does not fit them. Empty if there are none."
+      description: "Job runs the version will not fit. Empty if there are none."
   - target: $.components.schemas.AppConsentRequired.properties.affected
     update:
       description: "Functions of other apps the version will affect. Empty if there are none."

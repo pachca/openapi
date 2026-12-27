@@ -1,6 +1,6 @@
 import { stepPlace } from '../app.js';
-import { isDirect } from '../events.js';
-import type { AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppPermissionItem, AppQueueImpact } from '../generated/pachca.js';
+import { ADDRESSINGS, isDirect } from '../events.js';
+import type { AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppPermissionItem } from '../generated/pachca.js';
 import { plural } from './text.js';
 
 /**
@@ -19,7 +19,7 @@ export interface ShipReport {
   diff: AppEntryDiff[] | null;
   migrations: string[] | null;
   /** Ожидающие запуски заданий, которые версия завершает. */
-  queue: AppQueueImpact[] | null;
+  queue: QueueImpact[] | null;
   /** Функции других приложений, которые версия затрагивает. */
   affected: ConsumerImpact[] | null;
   /** Предупреждения проверки, самой команды и платформы. */
@@ -71,7 +71,8 @@ const ADDRESSING_TEXT: Record<string, string> = { direct: 'лично боту',
 export function matchText({ event, data, callback_id, addressing }: EntryMatch): string {
   if (event === 'button.click') return data === undefined ? 'любая кнопка' : `кнопка ${JSON.stringify(data)}`;
   if (event === 'view.submit') return callback_id === undefined ? 'любая форма' : `форма ${JSON.stringify(callback_id)}`;
-  if (event === 'message.new') return addressing ? `сообщения ${addressing.map((a) => ADDRESSING_TEXT[a] ?? a).join(', ')}` : 'все сообщения';
+  // Версии на прежних протоколах приходят без условия
+  if (event === 'message.new') return addressing && ADDRESSINGS.some((a) => !addressing.includes(a)) ? `сообщения ${addressing.map((a) => ADDRESSING_TEXT[a] ?? a).join(', ')}` : 'все сообщения';
   return event;
 }
 
@@ -88,6 +89,15 @@ export const rightsRows = (r: AppEntryRights | undefined, match?: EntryMatch): [
 const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
 export const ownChanges = (migrations: string[]) => migrations.filter((m) => !SERVICE_CHANGE.test(m));
 
+/** Запуски, к которым версия не подходит. Как в ответе API, в snake_case. `entry_fn` это функция, которая поставила задание. */
+export interface QueueImpact {
+  entry_fn?: string | null;
+  fn: string;
+  step: string | null;
+  count: number;
+  reason: string;
+}
+
 /** Функция другого приложения, которую затрагивает версия. Как в ответе API, в snake_case: сгенерированный `AppConsumerImpact` в camelCase. */
 export interface ConsumerImpact {
   app_id: string;
@@ -103,10 +113,10 @@ export interface ConsumerImpact {
 /** Причина от платформы: «Причина: функции больше нет». Место в её начале строка уже назвала. */
 const because = (reason: string, place = '') => `Причина: ${(reason.startsWith(`${place}: `) ? reason.slice(place.length + 2) : reason).replace(/\.$/, '')}`;
 
-/** Запуски, которые версия завершит, строкой: «sync.run, шаг send: 3 запуска. Причина: обработчик был action, стал mutation». */
-export function queueText(q: AppQueueImpact): string {
+/** Запуски, к которым версия не подходит, строкой: «tasks.plan → sync.run, шаг send: 3 запуска. Причина: обработчик был action, стал mutation». */
+export function queueText(q: QueueImpact): string {
   const place = q.step ? stepPlace(q.fn, q.step) : q.fn;
-  return `${place}: ${plural(q.count, 'запуск', 'запуска', 'запусков')}. ${because(q.reason, place)}`;
+  return `${q.entry_fn && q.entry_fn !== q.fn ? `${q.entry_fn} → ` : ''}${place}: ${plural(q.count, 'запуск', 'запуска', 'запусков')}. ${because(q.reason, place)}`;
 }
 
 /** Что версия меняет другому приложению, строкой: кто и что вызывает, почему это важно и на что сотрудники дадут новое согласие. */

@@ -2,7 +2,7 @@
 import type { PachcaApi } from "../../src/generated/pachca.ts";
 import {
   bot, createFunctions, cron, defineSchema, defineTable, v,
-  type ApiFromModules, type FunctionNames, type InternalFromModules, type ScheduleInfo,
+  type ApiFromModules, type FunctionNames, type InternalFromModules, type ScheduleDetails, type ScheduleInfo,
 } from "../../src/server.ts";
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
@@ -55,6 +55,17 @@ export const start = mutation({
     const stopped: boolean[] = [await ctx.schedules.pause(id), await ctx.schedules.resume(id), await ctx.schedules.cancel(id)];
     const rules: readonly ScheduleInfo[] = await ctx.schedules.list();
     void [created, changed, stopped, rules[0]?.run?.phase === "waiting"];
+    // @ts-expect-error аргументов в списке нет
+    void rules[0]?.args;
+    // Ссылка на задание задаёт тип аргументов, без неё он неизвестен
+    const typed = await ctx.schedules.get(id, internal.reports.daily);
+    const days: number | undefined = typed?.args.days;
+    const plain: ScheduleDetails | null = await ctx.schedules.get(id);
+    // @ts-expect-error тип аргументов без ссылки неизвестен
+    void plain?.args.days;
+    // @ts-expect-error расписание запускает только задания
+    await ctx.schedules.get(id, internal.reports.save);
+    void [days, (await ctx.schedules.get(id, api.reports.open))?.name];
     // @ts-expect-error задание сотрудника не объявлено боту
     await ctx.schedules.create({ ...rule, as: "bot", handler: internal.reports.daily, delay: 0 });
     // @ts-expect-error задание бота не объявлено сотруднику
@@ -81,6 +92,8 @@ export const noRights = mutation({
   handler: async (ctx, { id }) => {
     // @ts-expect-error чтение правил объявляют: schedules: { list: true }
     await ctx.schedules.list();
+    // @ts-expect-error и одно правило тоже
+    await ctx.schedules.get(id);
     return ctx.schedules.cancel(id);
   },
 });

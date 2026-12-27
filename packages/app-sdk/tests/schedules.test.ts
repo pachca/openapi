@@ -24,7 +24,7 @@ describe('исполнитель на всей цепочке', () => {
   test('нажатие кнопки тоже, а фоновое событие и вебхук нет, в любом порядке функций', () => {
     const click: BuiltFunction = { kind: 'pachcaEvent', docs: 'Кнопка', match: { event: 'button.click', data: 'plan' }, calls: ['m.plan'] };
     expect(problems({ ...direct, 'm.click': click })).toEqual([]);
-    const watch: BuiltFunction = { kind: 'pachcaEvent', docs: 'Сообщения', match: { event: 'message.new' }, calls: ['m.plan'] };
+    const watch: BuiltFunction = { kind: 'pachcaEvent', docs: 'Сообщения', match: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, calls: ['m.plan'] };
     const hook: BuiltFunction = { kind: 'webhook', docs: 'Заказы', webhook: { allow: ['10.0.0.1'] }, calls: ['m.plan'] };
     for (const [name, fn] of Object.entries({ 'm.watch': watch, 'm.hook': hook })) {
       const [refusal, ...rest] = problems({ ...direct, [name]: fn });
@@ -43,7 +43,7 @@ describe('исполнитель на всей цепочке', () => {
       { event: 'button.click' }, { event: 'view.submit' }, { event: 'message.new', addressing: ['direct'] }, { event: 'message.new', addressing: ['direct', 'mention', 'reply'] },
     ];
     for (const match of direct) expect(problems({ 'm.e': event(match), 'm.run': personal }, { connectors, apps }), JSON.stringify(match)).toEqual([]);
-    for (const match of [{ event: 'message.new' }, { event: 'message.new', addressing: ['mention', 'none'] }]) {
+    for (const match of [{ event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, { event: 'message.new', addressing: ['mention', 'none'] }]) {
       const refused = problems({ 'm.e': event(match), 'm.run': personal }, { connectors, apps });
       expect(refused.map((p) => p.split(': ').slice(0, 2).join(': ')), JSON.stringify(match)).toEqual(['m.e: pachca.user', 'm.e: fetch', 'm.e: apps.crm.user', 'm.e: schedules.user']);
     }
@@ -80,6 +80,14 @@ describe('исполнитель на всей цепочке', () => {
     expect(problems({ 'm.f': { kind: 'mutation', docs: 'x', schedules: { all: true } as BuiltFunction['schedules'] } })).toEqual(['m.f: schedules: поля all нет (есть list, user, bot)']);
     expect(problems({ 'm.f': { ...task, returns: { type: 'null' }, steps: {} } })).toEqual(['m.f: steps пуст: уберите поле или опишите шаги']);
   });
+});
+
+test('условие на сообщения: addressing обязателен и не пуст, все сообщения перечисляют явно', () => {
+  const event = (addressing?: string[]): BuiltFunction => ({ kind: 'pachcaEvent', docs: 'Сообщения', match: { event: 'message.new', ...(addressing && { addressing }) }, pachca: { bot: ['messages:create'] } });
+  const refusal = ['m.on: match.addressing обязателен: перечислите, какие сообщения получает обработчик. Все сообщения это ["direct", "mention", "none", "reply"]'];
+  expect(problems({ 'm.on': event() })).toEqual(refusal);
+  expect(problems({ 'm.on': event([]) })).toEqual(refusal);
+  expect(problems({ 'm.on': event(['direct', 'mention', 'none', 'reply']) })).toEqual([]);
 });
 
 test('cron из кода: имя задания, правило времени в UTC и исполнитель', () => {
@@ -135,7 +143,7 @@ test('права подключения, права функции и имя п�
 });
 
 describe('ctx.schedules в сборке', () => {
-  const raw = () => Object.fromEntries(['create', 'update', 'list', 'pause', 'resume', 'cancel'].map((m) => [m, vi.fn((..._: unknown[]) => m as unknown)]));
+  const raw = () => Object.fromEntries(['create', 'update', 'list', 'get', 'pause', 'resume', 'cancel'].map((m) => [m, vi.fn((..._: unknown[]) => m as unknown)]));
   type Schedules = Record<string, (...args: any[]) => unknown>;
   const schedules = (def: Record<string, unknown>, s = raw()) => declaredCtx('m.f', def as Parameters<typeof declaredCtx>[1], { schedules: s }).schedules as Schedules | undefined;
   const input = { name: 'Загрузка', as: 'bot', args: { page: 1 }, delay: 0 };
@@ -170,14 +178,23 @@ describe('ctx.schedules в сборке', () => {
       'undeclared', 'm.f: задания m.step от сотрудника нет в объявлении функции, добавьте schedules: { user: [internal.m.step] }',
     ]);
     expect(refused(() => ctx.list!())).toEqual(['undeclared', 'm.f: чтения расписаний нет в объявлении функции, добавьте schedules: { list: true }']);
-    for (const method of ['create', 'update', 'list']) expect(s[method], method).not.toHaveBeenCalled();
+    expect(refused(() => ctx.get!('s-1', { _name: 'm.step' }))).toEqual(['undeclared', 'm.f: чтения расписаний нет в объявлении функции, добавьте schedules: { list: true }']);
+    for (const method of ['create', 'update', 'list', 'get']) expect(s[method], method).not.toHaveBeenCalled();
   });
 
   test('чтение есть у запроса и виджета с list, без него ctx.schedules нет', () => {
     for (const kind of ['query', 'widget']) {
-      expect(Object.keys(schedules({ kind, schedules: { list: true } })!), kind).toEqual(['list']);
+      expect(Object.keys(schedules({ kind, schedules: { list: true } })!), kind).toEqual(['list', 'get']);
       expect(schedules({ kind }), kind).toBeUndefined();
     }
+  });
+
+  test('get: id и имя задания из ссылки, без ссылки только id', () => {
+    const s = raw();
+    const ctx = schedules({ kind: 'query', schedules: { list: true } }, s)!;
+    expect(ctx.get!('s-1', { _name: 'm.step' })).toBe('get');
+    ctx.get!('s-1');
+    expect(s.get!.mock.calls).toEqual([['s-1', 'm.step'], ['s-1', undefined]]);
   });
 });
 

@@ -4,7 +4,7 @@ import { pachcaEvent } from "../_generated/server";
 // «/дежурный 2026-12-01»: бот отвечает именем из списка сотрудников
 export const onMessage = pachcaEvent({
   docs: "Отвечает в чат, кто дежурит в указанный день, на сообщение «/дежурный ГГГГ-ММ-ДД»",
-  match: { event: "message.new" },
+  match: { event: "message.new", addressing: ["direct", "mention", "reply", "none"] },
   pachca: { bot: ["users:read", "messages:create"] },
   calls: [internal.duties.onDay],
   handler: async (ctx, event): Promise<void> => {

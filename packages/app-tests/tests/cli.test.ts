@@ -189,13 +189,13 @@ describe('ship', () => {
     const [app] = [...api.apps.values()];
     const { version } = app!;
     api.impact = {
-      queue: [{ fn: 'tasks.sync', step: 'save', count: 3, reason: 'нет обработчика tasks.sync, шаг save' }],
+      queue: [{ entry_fn: 'tasks.plan', fn: 'tasks.sync', step: 'save', count: 3, reason: 'нет обработчика tasks.sync, шаг save' }],
       affected: [{ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд', fn: 'index.open', target_fn: 'tasks.list', as: 'user', reason: 'нужны новые права сотрудника chats:read', new_scopes: ['chats:read'], new_connectors: [] }],
     };
     try {
       const r = await run(['ship', '--json']);
       expect(r.code).toBe(0);
-      const queue = '! Очередь       версия завершит запуски, которые к ней не подходят:\n    · tasks.sync, шаг save: 3 запуска. Причина: нет обработчика tasks.sync, шаг save\n';
+      const queue = '! Очередь       версия не подходит запускам, которые ждут:\n    · tasks.plan → tasks.sync, шаг save: 3 запуска. Причина: нет обработчика tasks.sync, шаг save\n';
       const consumers = '! Потребители   версия затронет другие приложения:\n    · Дашборд: index.open вызывает tasks.list от имени пользователя. Причина: нужны новые права сотрудника chats:read\n';
       expect(r.stderr).toContain(queue + '  ' + consumers);
       expect(r.stderr.indexOf(queue)).toBeLessThan(r.stderr.indexOf('Загрузка'));
@@ -209,7 +209,7 @@ describe('ship', () => {
       expect(asks.stderr).toContain(queue);
       expect(asks.stderr.split(queue)).toHaveLength(2);
       expect(JSON.parse(asks.stdout)).toMatchObject({ status: 'consent_required', ...api.impact });
-      expect(readFileSync(join(dir, 'impact.html'), 'utf8')).toContain('<li>tasks.sync, шаг save: 3 запуска. Причина: нет обработчика tasks.sync, шаг save</li>');
+      expect(readFileSync(join(dir, 'impact.html'), 'utf8')).toContain('<li>tasks.plan → tasks.sync, шаг save: 3 запуска. Причина: нет обработчика tasks.sync, шаг save</li>');
     } finally {
       api.impact = undefined;
       app!.version = version;

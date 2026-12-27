@@ -18,7 +18,7 @@ type Access =
   | { pachca: 'bot' | 'user'; method: string; file?: 'app' }
   | { apps: string; side: 'user' | 'bot'; fn: string }
   | { fetch: string }
-  | { run: 'runQuery' | 'runMutation' | 'create' | 'cancel'; target: string }
+  | { run: 'runQuery' | 'runMutation' | 'create' | 'cancel' | 'list' | 'get'; target: string; owner?: string }
   | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
 type FetchDecl = string | { connection: string } | { connector: string };
 type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' | CallerCode;
@@ -26,7 +26,7 @@ type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' |
 type CallerCode = 'caller_forbidden' | 'not_in_audience' | 'unknown_function';
 const SDK_CODES = new Set(['undeclared', 'bad_url', 'scope_missing', 'bot_only', 'absent']);
 const CALLER_CODES = new Set<string>(['caller_forbidden', 'not_in_audience', 'unknown_function']);
-type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: FetchDecl[] }; access: Access; allow: boolean; code?: Code; sdk?: false };
+type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: FetchDecl[] }; access: Access; allow: boolean; code?: Code; answer?: unknown; sdk?: false };
 
 const cases = rights.cases as unknown as Case[];
 const PUBLIC = new Set(['query', 'mutation', 'action', 'job']);
@@ -55,7 +55,7 @@ const accessKind = (a: Access): string =>
   'db' in a ? `db.${a.db}` : 'files' in a ? `files.${a.files}` : 'pachca' in a ? `pachca.${a.pachca}` : 'apps' in a ? `apps.${a.side}` : 'run' in a ? `run.${a.run}` : 'fetch' in a ? 'fetch' : 'caller';
 const ACCESS_KINDS = [
   'db.query', 'db.get', 'db.insert', 'db.patch', 'db.delete', 'files.url', 'files.metadata', 'files.generateUploadUrl', 'files.delete',
-  'pachca.bot', 'pachca.user', 'apps.user', 'apps.bot', 'fetch', 'run.runQuery', 'run.runMutation', 'run.create', 'run.cancel', 'caller',
+  'pachca.bot', 'pachca.user', 'apps.user', 'apps.bot', 'fetch', 'run.runQuery', 'run.runMutation', 'run.create', 'run.cancel', 'run.list', 'run.get', 'caller',
 ];
 
 test('каталог: у каждого вида обращения есть и разрешение, и отказ', () => {
@@ -64,9 +64,10 @@ test('каталог: у каждого вида обращения есть и 
   expect(kinds(false)).toEqual([...ACCESS_KINDS].sort());
 });
 
-test('каталог: у отказа есть code своего слоя, у разрешения нет', () => {
+test('каталог: у отказа есть code своего слоя или ответ платформы, у разрешения нет', () => {
   for (const c of cases) {
-    if (c.allow) expect(c.code, c.name).toBeUndefined();
+    if (c.allow) expect([c.code, 'answer' in c], c.name).toEqual([undefined, false]);
+    else if ('answer' in c) expect([c.code, c.sdk], c.name).toEqual([undefined, false]);
     else expect(('caller' in c.access ? CALLER_CODES : SDK_CODES).has(c.code ?? ''), `${c.name}: code ${c.code}`).toBe(true);
   }
 });
@@ -102,7 +103,7 @@ function rawCtx() {
   });
   const db = Object.fromEntries(['query', 'get', 'insert', 'patch', 'delete'].map((m) => [m, hit(`db.${m}`)]));
   const files = Object.fromEntries(['url', 'metadata', 'generateUploadUrl', 'delete'].map((m) => [m, hit(`files.${m}`)]));
-  const schedules = Object.fromEntries(['create', 'update', 'list', 'pause', 'resume', 'cancel'].map((m) => [m, hit(`schedules.${m}`)]));
+  const schedules = Object.fromEntries(['create', 'update', 'list', 'get', 'pause', 'resume', 'cancel'].map((m) => [m, hit(`schedules.${m}`)]));
   const raw = {
     actor: { id: '1', role: 'user', audiences: [], via: null }, app: { id: 'a', url: 'u' }, db, files, schedules,
     runQuery: hit('runQuery'), runMutation: hit('runMutation'), fetch: hit('fetch'),
@@ -159,7 +160,7 @@ async function access(ctx: any, a: Access): Promise<unknown> {
     return ctx.apps(bindings[`${a.apps}App`])[a.side][module][name]({});
   }
   if ('fetch' in a) return ctx.fetch(a.fetch);
-  if ('run' in a && a.run === 'cancel') return ctx.schedules.cancel('s-1');
+  if ('run' in a && (a.run === 'cancel' || a.run === 'get' || a.run === 'list')) return ctx.schedules[a.run]('s-1');
   if ('run' in a) return a.run === 'create' ? ctx.schedules.create({ as: 'bot', name: 'test', delay: 0, handler: ref(a.target), args: {} }) : ctx[a.run](ref(a.target), {});
   throw new Error('вид обращения не для SDK');
 }
@@ -249,8 +250,8 @@ describe('обёртка ctx: состав по видам (ctx.json)', () => {
     if (ctx.pachca) expect(Object.keys(ctx.pachca).sort()).toEqual(part(`${view}.pachca`));
     if (ctx.job) expect(Object.keys(ctx.job).sort()).toEqual(part('job.job'));
     const schedules = kind === 'query' || kind === 'widget' ? 'reader.schedules' : kind === 'job' ? `${view}.schedules` : 'schedules';
-    // Метод list есть всегда: без объявления он объясняет, что добавить
-    expect(Object.keys(ctx.schedules!).filter((k) => k !== 'list' || decl.schedules?.list).sort()).toEqual(part(schedules));
+    // Методы list и get есть всегда: без объявления они объясняют, что добавить
+    expect(Object.keys(ctx.schedules!).filter((k) => (k !== 'list' && k !== 'get') || decl.schedules?.list).sort()).toEqual(part(schedules));
   });
 });
 
@@ -279,7 +280,8 @@ function tsAccess(a: Access): string {
   // Аргументы проверяют типы контракта (tests/types/helper.types.ts), здесь только право на вызов
   if ('apps' in a) return `ctx.apps(${a.apps}App).${a.side}.${a.fn}({} as never)`;
   if ('fetch' in a) return `ctx.fetch(${JSON.stringify(a.fetch)})`;
-  if ('run' in a && a.run === 'cancel') return 'ctx.schedules.cancel("id")';
+  if ('run' in a && a.run === 'list') return 'ctx.schedules.list()';
+  if ('run' in a && (a.run === 'cancel' || a.run === 'get')) return `ctx.schedules.${a.run}("id")`;
   if ('run' in a) {
     const r = `ref_${a.target.replace('.', '_')}`;
     return a.run === 'create' ? `ctx.schedules.create({ as: "bot", name: "test", delay: 0, handler: ${r}, args: {} })` : `ctx.${a.run}(${r}, {})`;

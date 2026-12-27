@@ -92,14 +92,16 @@ export interface Schema<T extends Tables = Tables> {
  * `state`: pending до начала, running до конца всего задания (и пока оно ждёт отложенный шаг или вложенное задание), затем
  * success, failed или canceled. `phase` до конца задания: waiting ждёт своего срока, срока отложенного шага или вложенное
  * задание, ready ждёт места в очереди, running обработчик работает. `step` текущий шаг, у входа поля нет. `runAt`, `startedAt` и
- * `finishedAt` в миллисекундах.
+ * `finishedAt` в миллисекундах. `as` это исполнитель, `user` сотрудник или `bot` бот приложения. `initiatorId` это id сотрудника,
+ * который запустил задание, и у задания от бота тоже, у вебхука и расписания из кода поля нет.
  * `result` это JSON возвращённого значения (`JSON.parse`) после `success`, `error` и `errorCode` это текст и код отказа после
  * `failed`.
  */
 const scheduledTable = defineTable({
   fn: v.string(),
   args: v.string(),
-  actor: v.string(),
+  as: v.string(),
+  initiatorId: v.optional(v.string()),
   scheduleId: v.optional(v.string()),
   runAt: v.number(),
   startedAt: v.optional(v.number()),
@@ -350,7 +352,7 @@ export type ScheduleTime =
   | { interval: number; at?: never; delay?: never; cron?: never; expiresAt?: never }
   | { cron: string; at?: never; delay?: never; interval?: never; expiresAt?: never };
 
-/** Расписание из `ctx.schedules.list()` и его последний запуск. Времена в миллисекундах. */
+/** Расписание из `ctx.schedules.list()` и его последний запуск, без аргументов и результатов. Времена в миллисекундах. */
 export interface ScheduleInfo {
   readonly id: string;
   readonly name: string;
@@ -380,6 +382,10 @@ export interface ScheduleInfo {
     readonly startedAt?: number;
   };
   readonly error?: string;
+}
+/** Расписание из `ctx.schedules.get(id)`: ещё и аргументы, с которыми оно запускает задание. */
+export interface ScheduleDetails<A = unknown> extends ScheduleInfo {
+  readonly args: A;
 }
 
 /** Задание, которое запускает расписание: ссылка или имя из `schedules`. Задание с правами сотрудника боту не поручить. */
@@ -412,20 +418,35 @@ export function cron<A>(input: {
 declare const scheduleRights: unique symbol;
 type Granted<E> = { readonly [N in NameOf<E>]: true };
 interface SchedulesList {
-  /** Расписания сотрудника и бота приложения. Без сотрудника только расписания бота. */
+  /** Личные расписания сотрудника и расписания бота приложения. Без сотрудника только расписания бота. */
   list(): Promise<readonly ScheduleInfo[]>;
+  /**
+   * Расписание из тех же, что в `list`, с аргументами. `null`, если его нет или это личное расписание другого сотрудника.
+   * Ссылка на задание задаёт тип `args`. Если расписание запускает другое задание или сохранённые аргументы не подходят под
+   * его `args`, вызов бросает ошибку с `code` `incompatible`.
+   */
+  get<A>(id: string, handler: FunctionRef<"job", A, unknown>): Promise<ScheduleDetails<A> | null>;
+  /**
+   * Расписание из тех же, что в `list`, с аргументами. `null`, если его нет или это личное расписание другого сотрудника. Без
+   * ссылки на задание тип `args` неизвестен.
+   */
+  get(id: string): Promise<ScheduleDetails | null>;
 }
+/**
+ * Меняет личные расписания сотрудника и расписания бота. На личное расписание другого сотрудника ответ `false`, как на
+ * расписание, которого нет. Кому можно менять расписания бота, проверяет функция.
+ */
 interface SchedulesStop {
   /** Останавливает будущие запуски и снимает ожидающий. Начатый запуск завершится сам. `false`, если расписания нет. */
   pause(id: string): Promise<boolean>;
-  /** Отменяет расписание окончательно. `false`, если расписания нет. */
+  /** Отменяет расписание окончательно, вместе с текущим запуском. `false`, если расписания нет. */
   cancel(id: string): Promise<boolean>;
 }
 interface SchedulesManage<User, Bot> extends SchedulesStop {
   readonly [scheduleRights]: { readonly user: Granted<User>; readonly bot: Granted<Bot> };
   /** Создаёт расписание и возвращает его id. Запустить сразу: `delay: 0`. */
   create<A>(input: ScheduleInput<User, Bot, A>): Promise<string>;
-  /** Меняет расписание: id, исполнитель и ключ повтора остаются. */
+  /** Меняет расписание: id, исполнитель и ключ повтора остаются. `false`, если расписания нет. */
   update<A>(id: string, input: ScheduleInput<User, Bot, A>): Promise<boolean>;
   /** Возобновляет со следующего срока, пропущенное не повторяется. Разовое, чей срок прошёл на паузе, закончится без запуска. */
   resume(id: string): Promise<boolean>;

@@ -24,6 +24,11 @@ export interface MessageNewEvent {
   readonly created_at: string;
   readonly parent_message_id: number | null;
   readonly url: string;
+  /**
+   * Через что отправлено сообщение: `application` от имени сотрудника написала программа, которой он дал доступ, какая именно,
+   * сказано в `application`, `personal_token` личный токен сотрудника. `null`, если сотрудник написал сам. Обращение через
+   * программу это такое же обращение сотрудника. Отвечать ли на автоматические, решает обработчик.
+   */
   readonly source?: string | null;
   readonly application?: PachcaEventApplication | null;
 }
@@ -78,10 +83,11 @@ export const ADDRESSINGS = ["direct", "mention", "none", "reply"] as const satis
 
 /**
  * Какие события получает обработчик. Условия обработчиков одного приложения не пересекаются: сообщения делят по `addressing`,
- * кнопки по `data`, формы по `callback_id`. Без уточнения обработчик получает все события этого типа.
+ * кнопки по `data`, формы по `callback_id`. У сообщений `addressing` обязателен, все сообщения это
+ * `["direct", "mention", "reply", "none"]`. Без `data` и `callback_id` обработчик получает все нажатия и все формы.
  */
 export type EventMatch =
-  | { readonly event: "message.new"; readonly addressing?: Addressing | readonly [Addressing, ...Addressing[]]; readonly data?: never; readonly callback_id?: never }
+  | { readonly event: "message.new"; readonly addressing: Addressing | readonly [Addressing, ...Addressing[]]; readonly data?: never; readonly callback_id?: never }
   | { readonly event: "button.click"; readonly data?: string; readonly addressing?: never; readonly callback_id?: never }
   | { readonly event: "view.submit"; readonly callback_id?: string; readonly addressing?: never; readonly data?: never };
 

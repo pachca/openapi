@@ -108,10 +108,11 @@ describe('страница согласия', () => {
 test('условие события словами: кнопка, форма и кому адресовано сообщение', () => {
   expect([
     { event: 'button.click', data: 'join' }, { event: 'button.click' }, { event: 'view.submit', callback_id: 'vacation' }, { event: 'view.submit' },
-    { event: 'message.new', addressing: ['direct', 'mention', 'reply'] }, { event: 'message.new', addressing: ['none'] }, { event: 'message.new' },
+    { event: 'message.new', addressing: ['direct', 'mention', 'reply'] }, { event: 'message.new', addressing: ['none'] },
+    { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, { event: 'message.new' },
   ].map(matchText)).toEqual([
     'кнопка "join"', 'любая кнопка', 'форма "vacation"', 'любая форма',
-    'сообщения лично боту, с упоминанием бота, в ответ боту', 'сообщения остальные', 'все сообщения',
+    'сообщения лично боту, с упоминанием бота, в ответ боту', 'сообщения остальные', 'все сообщения', 'все сообщения',
   ]);
 });
 
@@ -127,6 +128,7 @@ test('исполнитель события: сотрудник только у 
 
 test('очередь и потребители строкой: запуск без шага, вызов от бота без нового согласия', () => {
   expect(queueText({ fn: 'orders.sync', step: null, count: 1, reason: 'orders.sync: сменился исполнитель.' })).toBe('orders.sync: 1 запуск. Причина: сменился исполнитель');
+  expect(queueText({ entry_fn: 'orders.plan', fn: 'orders.sync', step: 'save', count: 2, reason: 'функции orders.plan больше нет' })).toBe('orders.plan → orders.sync, шаг save: 2 запуска. Причина: функции orders.plan больше нет');
   expect(affectedText({ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд', fn: 'index.sync', target_fn: 'orders.list', as: 'bot', reason: 'функции больше нет', new_scopes: [], new_connectors: [] }))
     .toBe('Дашборд: index.sync вызывает orders.list от бота. Причина: функции больше нет');
 });

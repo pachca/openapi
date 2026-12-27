@@ -209,7 +209,7 @@ export const later = mutation({
   // Сборка отклоняет то же, что типы: `as never` в fetch их обходит
   test.each([
     ['webhook', 'webhook({ docs: "Фон", allow: ["10.0.0.0/8"], fetch: [tracker as never], handler: () => 1 })', 'у вебхука нет сотрудника, работайте от бота'],
-    ['pachcaEvent', 'pachcaEvent({ docs: "Фон", match: { event: "message.new" }, fetch: [tracker as never], handler: () => 1 })', 'событие может быть не обращено к приложению, и сотрудника у него нет'],
+    ['pachcaEvent', 'pachcaEvent({ docs: "Фон", match: { event: "message.new", addressing: "none" }, fetch: [tracker as never], handler: () => 1 })', 'событие может быть не обращено к приложению, и сотрудника у него нет'],
   ])('коннектор у %s', async (kind, def, reason) => {
     const p = await reference(`check-connector-${kind}`, (d) =>
       writeFileSync(

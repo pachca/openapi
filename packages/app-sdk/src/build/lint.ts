@@ -638,7 +638,7 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
     const side: unknown = field('as')?.value;
     if (!names || (side !== 'bot' && side !== 'user')) return problem(`в ctx.schedules.${a} пишите объект целиком: handler ссылкой internal.модуль.задание и as: "user" или "bot"`);
     for (const n of names) u.schedules[side].add(n);
-  } else if (head === 'schedules' && a === 'list') {
+  } else if (head === 'schedules' && (a === 'list' || a === 'get')) {
     u.schedules.list = true;
   } else if (head === 'job' && a === 'call' && call) {
     const names = jobNames(arg(0));

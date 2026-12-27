@@ -89,8 +89,20 @@ export const next = query({
   args: {},
   handler: async (ctx) => {
     const digest = await ctx.db.query("digests").first();
-    if (!digest) return null;
-    const schedule = (await ctx.schedules.list()).find(({ id }) => id === digest.schedule);
-    return schedule?.nextAt ?? null;
+    const schedule = digest?.schedule && (await ctx.schedules.get(digest.schedule));
+    return schedule ? (schedule.nextAt ?? null) : null;
+  },
+});
+
+export const chat = query({
+  docs: "В какой чат приходит сводка, или null, если она выключена",
+  callers: { ui: true },
+  db: { read: ["digests"] },
+  schedules: { list: true },
+  args: {},
+  handler: async (ctx) => {
+    const digest = await ctx.db.query("digests").first();
+    const schedule = digest?.schedule && (await ctx.schedules.get(digest.schedule, internal.digest.post));
+    return schedule ? schedule.args.chatId : null; // тип number из args задания post
   },
 });

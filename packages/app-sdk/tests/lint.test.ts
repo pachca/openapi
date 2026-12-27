@@ -234,6 +234,10 @@ describe('предупреждает о лишнем в объявлении', (
       'm.f: schedules.bot m.b объявлено, но не используется: уберите из объявления',
     ]);
   });
+  test('get читает расписания так же, как list', async () => {
+    const code = 'export const f = query({ docs: "x", schedules: { list: true }, args: { id: v.string() }, handler: async (ctx, { id }) => ctx.schedules.get(id, internal.m.a) });';
+    expect(await warn(code, { kind: 'query', schedules: { list: true } })).toEqual([]);
+  });
   test('задание с шагами: права считаются у каждого обработчика, вложенные задания использованы', async () => {
     const code = `export const f = job({ docs: "x", type: "action", returns: v.null(), calls: [internal.m.a, internal.m.b], apps: { user: [crm.deals.sync] }, args: {},
   handler: async (ctx) => ctx.job.next("save", { a: ctx.job.call(ctx.apps(crm).user.deals.sync, {}) }),

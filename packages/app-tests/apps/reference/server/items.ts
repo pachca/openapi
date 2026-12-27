@@ -165,6 +165,14 @@ export const plans = query({
   handler: async (ctx) => (await ctx.schedules.list()).map(({ id, name, state }) => ({ id, name, state })),
 });
 
+export const planArgs = query({
+  docs: "Число пунктов, с которым запускается отметка",
+  callers: { ui: true },
+  schedules: { list: true },
+  args: { id: v.string() },
+  handler: async (ctx, args) => (await ctx.schedules.get(args.id, internal.items.tick))?.args.n ?? null,
+});
+
 export const nightly = cron({ name: "Ночная отметка", as: "bot", handler: internal.items.tick, args: { n: 0 }, cron: "0 1 * * *" });
 
 export const send = job({

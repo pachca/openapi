@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
-import { connector, consentFile, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
+import { connector, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
+import { reportFile } from '../src/cli/files.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
@@ -266,9 +267,9 @@ describe('ship --json и --html', () => {
       expect(f.execs).toEqual([]);
     }
     const { dir } = fakeIo();
-    expect(consentFile(dir, 'consent.html')).toBe(join(dir, 'consent.html'));
-    expect(consentFile(dir, 'out/index.html')).toBe(join(dir, 'out', 'index.html'));
-    expect(consentFile(dir, '../public/consent.html')).toBe(join(dir, '..', 'public', 'consent.html'));
+    expect(reportFile(dir, 'consent.html', 'html', 'a.html')).toBe(join(dir, 'consent.html'));
+    expect(reportFile(dir, 'out/index.html', 'html', 'a.html')).toBe(join(dir, 'out', 'index.html'));
+    expect(reportFile(dir, '../public/consent.html', 'html', 'a.html')).toBe(join(dir, '..', 'public', 'consent.html'));
   });
 });
 

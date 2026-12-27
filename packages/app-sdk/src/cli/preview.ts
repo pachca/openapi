@@ -111,20 +111,20 @@ async function buildSite(io: Io, mode: string, profile?: string): Promise<Previe
     io,
     'проверка',
     async (log) => {
-      const r = await check(io.cwd, { mode, loadContract: contractLoader(io, () => resolveApi(io, { profile })).loadContract, log: (m) => void warnings.push(m), functions: true });
+      const r = await check(io.cwd, { mode, loadContract: contractLoader(io, () => resolveApi(io, { profile })).loadContract, log: (m) => void warnings.push(m), details: true });
       if (!r.ok) {
         for (const p of r.problems) log(p);
         throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check);
       }
       return r;
     },
-    (r) => `функций ${Object.keys(r.functions ?? {}).length}, режим ${mode}`,
+    (r) => `функций ${Object.keys(r.app?.functions ?? {}).length}, режим ${mode}`,
   );
   for (const w of warnings.splice(0)) warn(w);
   const site = await step(
     io,
     'сборка',
-    (log) => previewBuild(io.cwd, checked.functions ?? {}, { mode, log: (m) => (warnings.push(m), log(m)) }),
+    (log) => previewBuild(io.cwd, checked.app?.functions ?? {}, { mode, log: (m) => (warnings.push(m), log(m)) }),
     (s) => (s.hasPreview ? 'экраны и примеры preview.ts' : s.stub ? 'страница из public/' : 'экраны, preview.ts нет'),
   );
   for (const w of warnings) warn(w);

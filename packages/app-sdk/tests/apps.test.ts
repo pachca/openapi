@@ -181,7 +181,7 @@ describe('контракты apps.ts', () => {
     const prod = await envDefine(dir, 'production');
     const staging = await envDefine(dir, 'staging');
     const fn = { fn: 'reports.sql', kind: 'action' as const, args: SQL.args, returns: SQL.returns, docs: 'SQL', callers: { api: true, ui: false }, audiences: [] };
-    const load = async () => [fn, { ...fn, fn: 'reports.direct', requiresDirectUser: true }, { ...fn, fn: 'reports.direct2', requires_direct_user: true }, { ...fn, fn: 'reports.ui', callers: { ui: true, api: false } }];
+    const load = async () => [fn, { ...fn, fn: 'reports.direct', requires_direct_user: true }, { ...fn, fn: 'reports.ui', callers: { ui: true, api: false } }];
     const contracts = await resolveContracts(dir, 'production', prod, load);
     expect(contracts.metabase?.id).toBe(METABASE.id);
     expect(Object.keys(contracts.metabase!.functions)).toEqual(['reports.sql']);

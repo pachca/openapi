@@ -144,8 +144,8 @@ export const stepPlace = (fn: string, step: string) => `${fn}, шаг ${step}`;
 /** Транзакция базы: мутация и задание с `type: "mutation"`. */
 const isTransaction = (h: Handler) => h.kind === "mutation" || (h.kind === "job" && h.type === "mutation");
 /** Обработчик без сотрудника: вебхук и событие, которое не обращено к приложению. */
-const isBackground = (h: Handler) => h.kind === "webhook" || (h.kind === "pachcaEvent" && !isDirect(h.match));
-const isEntry = (f: BuiltFunction) => !!f.callers || ALWAYS_ENTRY.has(f.kind);
+export const isBackground = (h: Handler) => h.kind === "webhook" || (h.kind === "pachcaEvent" && !isDirect(h.match));
+export const isEntry = (f: BuiltFunction) => !!f.callers || ALWAYS_ENTRY.has(f.kind);
 
 /** Какие функции обработчик перечисляет в `calls`. */
 function callable(h: Handler): ReadonlySet<string> {
@@ -699,6 +699,9 @@ const isInterval = (ms: unknown) => Number.isSafeInteger(ms) && (ms as number) >
 const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value) ?? "null");
 export const argsTooLarge = (what: string, size: number, limits: Limits) => `${what}: ${size} байт JSON в UTF-8, а предел ${bytesText(limits.args_bytes)} (${limits.args_bytes} байт)`;
 
+/** Кнопка виджета, а не его собственный вызов: нажимает её человек, и права у нажатия свои. */
+export const isButton = (from: BuiltFunction, to: BuiltFunction | undefined) => from.kind === "widget" && !!to?.callers && to.kind !== "query";
+
 /** Кого обработчики функции вызывают от того же сотрудника: `calls` и личные расписания, с местом объявления. */
 function edgesOf(fn: string, f: BuiltFunction): { to: string; place: Place }[] {
   return handlersOf(fn, f).flatMap((h) =>
@@ -732,8 +735,7 @@ function pathTo<T extends { field: string }>(functions: BuiltFunctions, start: s
       if (right) return { chain: [...chain, { at: h.at, field: right.field }], right };
     }
     for (const { to, place } of edgesOf(fn, f)) {
-      const button = f.kind === "widget" && !!functions[to]?.callers && functions[to]?.kind !== "query";
-      if (button || seen.has(to)) continue;
+      if (isButton(f, functions[to]) || seen.has(to)) continue;
       seen.add(to);
       queue.push({ fn: to, chain: [...chain, place] });
     }

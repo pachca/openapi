@@ -17,7 +17,7 @@ import { problemText, type Problem } from '../problems.js';
 import { limitHints, resolveLimits, type KnownLimits, type LoadLimits } from './limits.js';
 import { lintSources, missingScopes, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
-import { transitionReport } from './transitions.js';
+import { transitionReport, type Flow } from './transitions.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
 
 export { TSCONFIGS } from './files.js';
@@ -145,18 +145,26 @@ export interface CheckOptions {
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
-  /** Вернуть, что проверено: функции приложения, боты, лимиты и вызовы с вычисляемыми значениями. */
-  functions?: boolean;
+  /** Вернуть и то, что проверено: приложение, контракты, лимиты и переходы заданий. */
+  details?: boolean;
 }
+
+/** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, другие приложения, база. */
+export type CheckedApp = BuiltApp & { functions: Record<string, FunctionInfo> };
 
 export interface CheckResult {
   ok: boolean;
   problems: string[];
-  /** Функции приложения и их объявления, если просили (`functions: true`) и сборка сервера прошла. */
-  functions?: Record<string, FunctionInfo>;
-  bots?: BuiltApp["bots"];
+  /** Приложение, если просили (`details: true`) и сборка сервера прошла. */
+  app?: CheckedApp;
+  /** Контракты других приложений, по которым проверены вызовы. */
+  contracts?: Contracts;
   /** Лимиты, по которым проверены известные значения. */
   limits?: KnownLimits;
+  /** Переходы заданий: по месту обработчика, `reports.build` или `reports.build, шаг save`. */
+  flows?: ReadonlyMap<string, Flow>;
+  /** Где обработчик отдал `ctx` функции без типа `Ctx<…>`: что она делает, из кода не видно. */
+  hidden?: ReadonlyMap<string, string>;
   /** Места, где время или аргументы вычисляет код (`server/a.ts:12`): их проверит платформа при исполнении. */
   dynamic?: string[];
 }
@@ -177,8 +185,7 @@ interface Analyzed {
   intro: Introspected;
   contracts: Contracts;
   tables: Record<string, unknown>;
-  /** `app.json` без версий: функции, аудитории, подключения, коннекторы, хосты фронта, другие приложения, база. */
-  app: BuiltApp & { functions: Record<string, FunctionInfo> };
+  app: CheckedApp;
 }
 
 async function analyze(dir: string, tmp: string, define: Record<string, string>, contracts: Contracts, inputs?: string[]): Promise<Analyzed> {
@@ -313,9 +320,10 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
 async function checkPrepared(dir: string, options: CheckOptions, { define, contracts, limits, problems }: Awaited<ReturnType<typeof prepare>>): Promise<CheckResult> {
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
   const tmp = join(dir, '_generated', '.check');
-  let functions: Record<string, FunctionInfo> | undefined;
-  let bots: BuiltApp["bots"];
+  let app: CheckedApp | undefined;
   let dynamic: string[] = [];
+  let flows: ReadonlyMap<string, Flow> = new Map();
+  const hidden = new Map<string, string>();
   try {
     problems.push(...pairProblems(dir), ...publicProblems(dir));
     const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
@@ -326,14 +334,15 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
       problems.push(...(await strayModules(dir, inputs)));
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
       const lint = await lintSources(dir, inputs, limits.values);
-      dynamic = lint.dynamic;
+      ({ dynamic, flows } = lint);
+      for (const [at, { escaped }] of lint.usage) if (escaped) hidden.set(at, escaped);
       problems.push(...lint.problems);
       await analyze(dir, tmp, define, contracts)
         .then((a) => {
-          functions = a.intro.functions;
-          bots = a.app.bots;
+          app = a.app;
+          const { functions, bots } = app;
           const located = (list: readonly Problem[]) => list.map((p) => problemText(p, lint.places.locate));
-          const transitions = transitionReport(lint.flows, functions, (at) => lint.usage.get(at)?.escaped);
+          const transitions = transitionReport(flows, functions, (at) => hidden.get(at));
           problems.push(...located([...analyzedProblems(a, limits), ...transitions.problems]), ...missingScopes(lint.usage, functions));
           warnings.push(...analyzedWarnings(a), ...located([...transitions.warnings, ...usageWarnings(lint.usage, functions, a.intro.connectors, bots)]));
         })
@@ -355,7 +364,7 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
   }
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
-  const details = options.functions ? { ...(functions ? { functions } : {}), ...(bots ? { bots } : {}), limits, dynamic } : {};
+  const details = options.details ? { ...(app ? { app } : {}), contracts, limits, dynamic, flows, hidden } : {};
   return { ok: problems.length === 0, problems, ...details };
 }
 

@@ -15,6 +15,8 @@ export interface ContractFunction {
   returns: Schema;
   /** Права сотрудника, которые функция требует от того, кто её вызывает. */
   scopes?: string[];
+  /** Коннекторы, в которые сотруднику нужно войти, и приложения, которым они принадлежат. */
+  connectors?: { app_id: string; name: string; scopes: string[] }[];
 }
 
 export interface AppContract {
@@ -23,11 +25,14 @@ export interface AppContract {
 }
 
 export type Contracts = Record<string, AppContract>;
+
+/** Открытая функция из `GET /apps/{id}/contract`. Поля с подчёркиванием как в ответе API: сгенерированный тип в camelCase. */
+export type LiveFunction = Omit<AppFunctionContract, 'connectors' | 'requiresUser' | 'requiresDirectUser'> & Pick<ContractFunction, 'connectors'> & { requires_direct_user?: boolean };
 /**
  * Открытые функции приложения по id. Не у кого спросить: `undefined`, если Пачка не ответила, или ошибка, если нет входа. Тогда
  * подойдёт сохранённый контракт. Отказ Пачки функция бросает.
  */
-export type LoadContract = (id: string, name: string) => Promise<AppFunctionContract[] | Error | undefined>;
+export type LoadContract = (id: string, name: string) => Promise<LiveFunction[] | Error | undefined>;
 
 /** Имя функции: `модуль.функция`. Только такие ключи чужого контракта попадают в код. */
 export const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/;
@@ -40,6 +45,8 @@ export const plainText = (text: unknown): string =>
     .replace(/[\s\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ')
     .trim();
 
+const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');
+
 function contractProblem(file: unknown): string | null {
   if (!isObject(file)) return 'не объект JSON';
   if (typeof file.id !== 'string') return 'нет id приложения';
@@ -48,21 +55,25 @@ function contractProblem(file: unknown): string | null {
     if (!FUNCTION_NAME.test(fn)) return 'имя функции это модуль.функция латиницей';
     if (!isObject(f) || typeof f.kind !== 'string' || !isObject(f.args)) return `у функции ${fn} нет kind или args`;
     if (!isObject(f.returns)) return `у функции ${fn} нет returns`;
-    if (f.scopes !== undefined && !(Array.isArray(f.scopes) && f.scopes.every((s) => typeof s === 'string'))) return `scopes функции ${fn} это список прав`;
+    if (f.scopes !== undefined && !isStrings(f.scopes)) return `scopes функции ${fn} это список прав`;
+    if (f.connectors !== undefined && !(Array.isArray(f.connectors) && f.connectors.every((c) => isObject(c) && typeof c.app_id === 'string' && typeof c.name === 'string' && isStrings(c.scopes)))) {
+      return `connectors функции ${fn} это список коннекторов с app_id, name и scopes`;
+    }
   }
   return null;
 }
 
 const OPEN_KINDS = new Set<string>(['query', 'mutation', 'action', 'job']);
-const openFunctions = (live: AppFunctionContract[]) =>
-  live.filter((f) => f.callers.api && !f.requiresDirectUser && !(f as { requires_direct_user?: boolean }).requires_direct_user && OPEN_KINDS.has(f.kind) && FUNCTION_NAME.test(f.fn)).sort((a, b) => (a.fn < b.fn ? -1 : 1));
+const openFunctions = (live: LiveFunction[]) =>
+  live.filter((f) => f.callers.api && !f.requires_direct_user && OPEN_KINDS.has(f.kind) && FUNCTION_NAME.test(f.fn)).sort((a, b) => (a.fn < b.fn ? -1 : 1));
 
-const contractOf = (f: AppFunctionContract): ContractFunction => ({
+const contractOf = (f: LiveFunction): ContractFunction => ({
   kind: f.kind,
   docs: plainText(f.docs),
   args: f.args ?? {},
   returns: f.returns ?? {},
   ...(f.scopes?.length ? { scopes: f.scopes } : {}),
+  ...(f.connectors?.length ? { connectors: f.connectors.map(({ app_id, name, scopes }) => ({ app_id, name, scopes: scopes ?? [] })) } : {}),
 });
 
 // Сначала собираем apps.ts с теми же import.meta.env, что и сервер. Типы нужны до первой проверки TypeScript.

@@ -417,7 +417,7 @@ describe('онлайн-проверка в check', () => {
     expect(r.status).toBe('full');
     expect(r.problems).toMatchObject([
       { kind: 'binding', text: expect.stringMatching(/^bot_not_connected: бот quiz не подключён\. Подключает его владелец или администратор/) },
-      { kind: 'access', text: expect.stringMatching(/не открыты reports\.saved, reports\.refresh \(metabase\)[\s\S]*Владелец или администратор выполняет:[\s\S]*update-access/) },
+      { kind: 'access', text: expect.stringMatching(/не открыты reports\.saved, reports\.refresh \(metabase\), вызовы получат not_in_audience$/), fix: expect.stringMatching(/^Владелец или администратор выполняет:[\s\S]*update-access/) },
     ]);
   });
 });

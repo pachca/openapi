@@ -3,7 +3,9 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { connector, consentFile, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
+import { audit } from './audit.js';
+import { connector, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
+import { reportFile } from './files.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { shipReport } from './report.js';
@@ -15,6 +17,9 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
 
   check                     типы, объявления функций, хосты, импорты, контракты других приложений
   build                     сборка в dist
+  audit                     отчёт о приложении: кто запускает функции, что они вызывают и к чему обращаются, JSON в stdout
+      --json <файл>         тот же JSON в файл
+      --html <файл>         страница по этому JSON для человека, открывается без сети
   preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, без запуска функций и публикации
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
       --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark,
@@ -146,9 +151,29 @@ function count(value: string | undefined, byDefault: number, what: string): numb
   return n;
 }
 
+function modeFlag(mode = 'production'): string {
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
+  return mode;
+}
+
+/** У `audit` свои флаги: `--json` здесь это файл, а не вид ответа. */
+async function runAudit(argv: string[], io: Io): Promise<number> {
+  const { mode, app, profile, html, help } = OPTIONS;
+  const { values: f, positionals } = parseArgs({ args: argv, options: { mode, app, profile, html, help, json: { type: 'string' } }, allowPositionals: true, strict: true });
+  if (f.help) {
+    io.err(HELP);
+    return 0;
+  }
+  if (positionals.length > 1) throw new CliError(`audit [--json <файл>] [--html <файл>], лишнее: ${positionals.slice(1).join(' ')}`, EXIT.usage);
+  const opts = { mode: modeFlag(f.mode), app: f.app, profile: f.profile, json: f.json, html: f.html };
+  await noticeNewer(io, SDK_VERSION);
+  return (await exclusive(io.cwd, () => audit(io, opts))) ? 0 : EXIT.check;
+}
+
 async function dispatch(argv: string[], io: Io): Promise<number> {
-  const { values: f, positionals } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
-  const [cmd, ...rest] = positionals;
+  const { positionals: [cmd] } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: false });
+  if (cmd === 'audit') return runAudit(argv, io);
+  const { values: f, positionals: [, ...rest] } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
   if (f.version) {
     io.out(`${SDK_VERSION}\n`);
     return 0;
@@ -158,11 +183,10 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     return f.help ? 0 : EXIT.usage;
   }
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
-  if (f.json && cmd !== 'ship' && cmd !== 'schedules') throw new CliError('--json только для ship и schedules', EXIT.usage);
-  if (f.html !== undefined && cmd !== 'ship') throw new CliError('--html только для ship', EXIT.usage);
-  if (f.html !== undefined) consentFile(io.cwd, f.html);
-  const mode = f.mode ?? 'production';
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
+  if (f.json && cmd !== 'ship' && cmd !== 'schedules') throw new CliError('--json только для ship, schedules и audit', EXIT.usage);
+  if (f.html !== undefined && cmd !== 'ship') throw new CliError('--html только для ship и audit', EXIT.usage);
+  if (f.html !== undefined) reportFile(io.cwd, f.html, 'html', 'consent.html');
+  const mode = modeFlag(f.mode);
   const auth = { profile: f.profile };
   const t = { mode, app: f.app };
 

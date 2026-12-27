@@ -6,6 +6,7 @@ import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact
 import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, resolveApi, settingsUrl, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
+import { reportFile, writeReport } from './files.js';
 import { CliError, colors, confirm, EXIT, step, warn, type Io } from './io.js';
 import { affectedText, KIND_TEXT, ownChanges, queueText, rightsRows, shipReport, type ConsumerImpact, type EntryMatch, type ShipReport } from './report.js';
 import { appOf, forget, modeOf, saveState, target } from './state.js';
@@ -32,14 +33,14 @@ const PROBLEM_TITLE = { access: 'Приложению не хватает дос
 export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
   const online = onlineCheck(io, () => resolveApi(io, auth), { mode });
-  const r = await check(io.cwd, { mode, loadContract: online.loadContract, loadLimits: online.loadLimits, functions: true, log: (m) => warn(io, m) });
-  if (r.ok && r.functions) await online.checkBots(r.functions, r.bots);
+  const r = await check(io.cwd, { mode, loadContract: online.loadContract, loadLimits: online.loadLimits, details: true, log: (m) => warn(io, m) });
+  if (r.ok && r.app) await online.checkBots(r.app.functions, r.app.bots);
   if (r.dynamic?.length) {
     const rest = r.dynamic.length - SHOWN;
     io.err(`  ${c.dim('·')} Часть времени и аргументов вычисляет код, их проверит платформа при исполнении: ${r.dynamic.slice(0, SHOWN).join(', ')}${rest > 0 ? ` и ещё ${rest}` : ''}\n`);
   }
   const result = online.result();
-  const bound = result.bots.filter((b) => b.connected);
+  const bound = result.bots?.filter((b) => b.connected) ?? [];
   if (bound.length) io.err(`  ${c.green('✔')} Подключены боты: ${bound.map(linkText).join('; ')}\n`);
   const partial = result.status !== 'full';
   const reasons = result.reasons.map((x) => `    ${reasonText(x, r.limits)}\n`).join('');
@@ -49,7 +50,7 @@ export async function runCheck(io: Io, mode: string, auth: { profile?: string } 
   }
   const missing = (['access', 'binding'] as const).flatMap((kind) => {
     const list = result.problems.filter((p) => p.kind === kind);
-    return list.length ? [`${PROBLEM_TITLE[kind]}:\n${list.map((p) => p.text).join('\n')}`] : [];
+    return list.length ? [`${PROBLEM_TITLE[kind]}:\n${list.map((p) => (p.fix ? `${p.text}. ${p.fix}` : p.text)).join('\n')}`] : [];
   });
   io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${[...(r.ok ? [] : [r.problems.join('\n')]), ...missing].join('\n\n')}\n${partial ? `\n  Проверка неполная:\n${reasons}` : ''}`);
   return false;
@@ -63,7 +64,8 @@ export async function runBuild(io: Io, mode: string, auth: { profile?: string } 
   );
 }
 
-function appName(dir: string, flag?: string): string {
+/** Название приложения: из `--name`, `pachca.name` в package.json или имя папки. */
+export function appName(dir: string, flag?: string): string {
   if (flag) return flag;
   try {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { pachca?: { name?: string } };
@@ -100,12 +102,12 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
       if (e instanceof Error) warnings.push(`Лимиты пространства не получены, действующие применит платформа: ${e.message}`);
       return undefined;
     });
-    const r = await check(dir, { loadContract, loadLimits, mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
+    const r = await check(dir, { loadContract, loadLimits, mode: opts.mode, details: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });
     }
-    return r.functions ?? {};
+    return r.app?.functions ?? {};
   });
   showWarnings();
   const release = await step(
@@ -270,26 +272,12 @@ function lostUpload(a: Api, e: ApiError, opts: ShipOptions): CliError {
   return new CliError(`${withoutAdvice(e.message)}\n\nОтвет на загрузку не пришёл, версия могла уже стать текущей. ${next}`, EXIT.network);
 }
 
-/**
- * Файл страницы из `--html`. Среди файлов приложения ей не место: корневой index.html следующая загрузка сделала бы
- * экраном, а public отдала бы статикой, и без вопроса, потому что права от этого не меняются.
- */
-export function consentFile(dir: string, to: string): string {
-  const file = resolve(dir, to);
-  const own = relative(dir, file).split(sep).join('/').toLowerCase();
-  if (!own.endsWith('.html') || own === 'index.html' || /^(public|src|server)\//.test(own)) {
-    throw new CliError('--html <файл>: укажите файл .html вне public, src и server и не корневой index.html, например consent.html', EXIT.usage);
-  }
-  return file;
-}
-
 /** Страница отчёта из `--html`. Не записалась: загрузке это не мешает, список прав есть и в терминале. */
 function saveConsent(io: Io, report: ShipReport, to: string, page: ConsentPage): string | null {
   const c = colors(io);
-  const file = consentFile(io.cwd, to);
+  const file = reportFile(io.cwd, to, 'html', 'consent.html');
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, consentPage(page));
+    writeReport(file, consentPage(page));
   } catch (e) {
     warnReport(io, report, `Отчёт не записан: ${(e as Error).message}`);
     return null;

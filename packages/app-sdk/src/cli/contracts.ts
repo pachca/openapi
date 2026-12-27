@@ -1,8 +1,7 @@
 import { handlersOf, type BuiltFunctions } from '../app.js';
-import { plainText, usedFunctions } from '../build/apps.js';
+import { plainText, usedFunctions, type LiveFunction } from '../build/apps.js';
 import { BuildError } from '../build/internal.js';
 import { limitsOf, usedLimitsText, type KnownLimits, type LoadLimits } from '../build/limits.js';
-import type { AppFunctionContract } from '../generated/pachca.js';
 import { ApiError, apiUrl, AuthError, call, settingsUrl, type Api } from './api.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { modeOf, target } from './state.js';
@@ -29,7 +28,7 @@ const needsLogin = (e: unknown) => e instanceof CliError || (e instanceof ApiErr
 
 const contractOf = (name: string) => `контракт ${name}App`;
 
-type Live = Map<string, { id: string; functions: AppFunctionContract[] }>;
+type Live = Map<string, { id: string; functions: LiveFunction[] }>;
 
 /** Чего не удалось сверить с Пачкой и почему. */
 type Skipped = (what: string, e: unknown) => undefined;
@@ -50,7 +49,7 @@ export function contractLoader(io: Io, api: () => Promise<Api>, required = false
     try {
       const a = await (resolved ??= api());
       if (modeOf(io.cwd, a.url, id) !== undefined) throw new BuildError(`apps.ts: ${id} — само приложение, его функции вызывают через calls`);
-      const functions = await call<AppFunctionContract[]>(io, a, 'GET', appPath(id, '/contract'), undefined, { timeout: VERIFY_TIMEOUT, retry: false });
+      const functions = await call<LiveFunction[]>(io, a, 'GET', appPath(id, '/contract'), undefined, { timeout: VERIFY_TIMEOUT, retry: false });
       if (!Array.isArray(functions)) throw new BuildError(`${name}App: API не вернул контракт функций`);
       live.set(name, { id, functions });
       return functions;
@@ -93,7 +92,7 @@ export interface BotAccess {
  * Каких функций приложения бот не вызовет и чем это исправить. Бота в аудиторию добавляют поимённо, `rules: null` (все сотрудники)
  * его не включает. Доступ команда только показывает: меняет его человек.
  */
-export async function botAccess(io: Io, a: Api, id: string, bot: number, functions: AppFunctionContract[]): Promise<BotAccess> {
+export async function botAccess(io: Io, a: Api, id: string, bot: number, functions: LiveFunction[]): Promise<BotAccess> {
   if (!functions.length) return { closed: [], commands: [] };
   const [access, audiences] = await Promise.all([
     call<{ rules: Rule[] | null }>(io, a, 'GET', appPath(id, '/access')),
@@ -121,13 +120,26 @@ export async function botAccess(io: Io, a: Api, id: string, bot: number, functio
 const calledByBot = (functions: BuiltFunctions, live: Live) =>
   [...usedFunctions(functions, 'bot')].filter(([name, fns]) => fns.size && live.has(name)).sort(([x], [y]) => (x < y ? -1 : 1));
 
+/** Функции другого приложения, закрытые боту. Команды с правилами доступа видит только тот, кто запустил проверку. */
+interface Closed {
+  app: string;
+  fns: string[];
+  text: string;
+  fix: string;
+}
+
 /** Какие функции стороны `bot` закрыты боту `bot` и какие команды их откроют, по строке на привязку. */
-async function closedToBot(io: Io, a: Api, bot: number, functions: BuiltFunctions, live: Live): Promise<string[]> {
-  const out: string[] = [];
+async function closedToBot(io: Io, a: Api, bot: number, functions: BuiltFunctions, live: Live): Promise<Closed[]> {
+  const out: Closed[] = [];
   for (const [name, fns] of calledByBot(functions, live)) {
     const { id, functions: available } = live.get(name)!;
     const { closed, commands } = await botAccess(io, a, id, bot, available.filter((f) => fns.has(f.fn)));
-    if (closed.length) out.push(`боту ${bot} не ${closed.length > 1 ? 'открыты' : 'открыта'} ${closed.join(', ')} (${name}), вызовы получат not_in_audience. Владелец или администратор выполняет:\n${commands.map((x) => `      ${x}`).join('\n')}`);
+    if (!closed.length) continue;
+    out.push({
+      app: name, fns: closed,
+      text: `боту ${bot} не ${closed.length > 1 ? 'открыты' : 'открыта'} ${closed.join(', ')} (${name}), вызовы получат not_in_audience`,
+      fix: `Владелец или администратор выполняет:\n${commands.map((x) => `      ${x}`).join('\n')}`,
+    });
   }
   return out;
 }
@@ -135,7 +147,7 @@ async function closedToBot(io: Io, a: Api, bot: number, functions: BuiltFunction
 /** Проверить обе аудитории бота до загрузки, включая первую публикацию. */
 export async function requireBotAccess(io: Io, a: Api, opts: { mode: string; app?: string }, functions: BuiltFunctions, live: Live, log: (m: string) => void, same: string): Promise<boolean> {
   if (!calledByBot(functions, live).length) return true;
-  let closed: string[];
+  let closed: Closed[];
   try {
     const app = await ownApp(io, a, opts);
     if (!app?.bot_id) throw new CliError('Не найден бот приложения. Создайте приложение перед публикацией.', EXIT.check);
@@ -145,8 +157,9 @@ export async function requireBotAccess(io: Io, a: Api, opts: { mode: string; app
     throw new CliError(`${e.message}\n\nДоступ бота к функциям других приложений не проверен. Повторите ту же команду: ${same}`, EXIT.network);
   }
   if (!closed.length) return true;
-  for (const p of closed) log(p);
-  throw new CliError('Функции других приложений закрыты боту: откройте доступ командами выше и повторите', EXIT.refused, { problems: closed });
+  const problems = closed.map(({ text, fix }) => `${text}. ${fix}`);
+  for (const p of problems) log(p);
+  throw new CliError('Функции других приложений закрыты боту: откройте доступ командами выше и повторите', EXIT.refused, { problems });
 }
 
 /** Подключённый бот: что просит код и что выдали в Пачке. */
@@ -231,6 +244,8 @@ export interface OnlineReason {
 export interface OnlineProblem {
   kind: 'access' | 'binding';
   text: string;
+  /** Команды, которые это исправят. В отчёт для других они не входят: в них состав аудиторий чужого приложения. */
+  fix?: string;
 }
 
 export interface OnlineCheck {
@@ -238,8 +253,14 @@ export interface OnlineCheck {
   status: 'full' | 'partial' | 'skipped';
   reasons: OnlineReason[];
   problems: OnlineProblem[];
-  /** Подключения ботов, если их удалось сверить. */
-  bots: BotLink[];
+  /** Подключения ботов. `null`, если сверить их не вышло. */
+  bots: BotLink[] | null;
+  /** Привязки, контракт которых отдала Пачка: остальные взяты из сохранённых. */
+  live: string[];
+  /** Функции других приложений, закрытые боту этого, по привязке. `null`, если доступ не сверен. */
+  closed: Readonly<Record<string, string[]>> | null;
+  /** Лимиты получены этой проверкой. */
+  freshLimits: boolean;
 }
 
 function reasonOf(e: unknown): Omit<OnlineReason, 'unchecked'> {
@@ -262,8 +283,10 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
   const connect = () => (resolved ??= api());
   const reasons: OnlineReason[] = [];
   const problems: OnlineProblem[] = [];
-  let links: BotLink[] = [];
+  let links: BotLink[] | null = null;
+  let closed: Record<string, string[]> | null = null;
   let checked = 0;
+  let freshLimits = false;
   const skipped: Skipped = (what, e) => {
     const reason = reasonOf(e);
     const same = reasons.find((r) => r.kind === reason.kind);
@@ -293,7 +316,9 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
       if (verified) {
         const own = await ownApp(io, a, opts);
         if (!own?.bot_id) return skipped('доступ бота к другим приложениям', NO_APP);
-        problems.push(...(await closedToBot(io, a, own.bot_id, functions, contracts.live)).map((text) => ({ kind: 'access' as const, text })));
+        const barred = await closedToBot(io, a, own.bot_id, functions, contracts.live);
+        closed = Object.fromEntries(barred.map(({ app, fns }) => [app, fns]));
+        problems.push(...barred.map(({ text, fix }) => ({ kind: 'access' as const, text, fix })));
       }
       checked++;
     } catch (e) {
@@ -306,7 +331,8 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
     loadContract: contracts.loadContract,
     loadLimits: async () => {
       const limits = await loadLimits();
-      if (limits !== undefined) checked++;
+      freshLimits = limits !== undefined;
+      if (freshLimits) checked++;
       return limits;
     },
     checkBots,
@@ -315,6 +341,9 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
       reasons,
       problems,
       bots: links,
+      live: [...contracts.live.keys()],
+      closed,
+      freshLimits,
     }),
   };
 }

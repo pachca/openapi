@@ -63,7 +63,7 @@
     "bot_scope_missing": 403
   },
   "apps": {
-    "_comment": "Отказ вызова функции другого приложения (ctx.apps), в коде функции это AppCallError с code, status и appUrl. Функция не запускалась: undeclared (вызова нет в объявлении), no_user (сторона user там, где сотрудника нет), unknown_function (приложение или функция удалены), caller_forbidden, not_in_audience, consent_required, scope_required, contract_changed (аргументы или результат больше не подходят под контракт), outdated (вызываемое приложение собрано на протоколе, который платформа уже не выполняет), call_cycle (приложение уже ждёт ответа в этой цепочке), call_too_deep (больше 3 вложенных вызовов между приложениями или 10 переходов через задания), invalid_args (413, если аргументы больше 256 КБ), rate_limited, idempotency_in_progress, idempotency_conflict, unavailable. conflict: мутация проиграла все попытки и откатилась. app_unavailable и timeout: исход неизвестен, функция могла выполниться. function_error и invalid_result: сбой функции. AppError вызванной функции приходит своим кодом и статусом 4xx.",
+    "_comment": "Отказ вызова функции другого приложения (ctx.apps), в коде функции это AppCallError с code, status и appUrl. Функция не запускалась: undeclared (вызова нет в объявлении), no_user (сторона user там, где сотрудника нет), unknown_function (приложение или функция удалены), caller_forbidden, not_in_audience, consent_required, scope_required, contract_changed (аргументы или результат больше не подходят под контракт), outdated (вызываемое приложение собрано на протоколе, который платформа уже не выполняет), call_cycle (функция уже ждёт ответа в этой цепочке), call_too_deep (больше 3 вложенных вызовов между приложениями или 10 переходов через задания), invalid_args, args_too_large (аргументы больше предела args_bytes из limits.json), rate_limited, idempotency_in_progress, idempotency_conflict, unavailable. conflict: мутация проиграла все попытки и откатилась. app_unavailable и timeout: исход неизвестен, функция могла выполниться. function_error и invalid_result: сбой функции. AppError вызванной функции приходит своим кодом и статусом 4xx.",
     "undeclared": 403,
     "no_user": 403,
     "unknown_function": 404,
@@ -76,6 +76,7 @@
     "call_cycle": 409,
     "call_too_deep": 409,
     "invalid_args": 400,
+    "args_too_large": 413,
     "rate_limited": 429,
     "idempotency_in_progress": 409,
     "idempotency_conflict": 422,

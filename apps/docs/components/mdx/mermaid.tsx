@@ -15,6 +15,9 @@ declare global {
   }
 }
 
+// Схема вписывается в колонку, но не мельче: иначе кегль 14 становится меньше 9
+const MIN_SCALE = 0.64;
+
 // Инициализируем mermaid один раз
 let mermaidInitialized = false;
 
@@ -131,8 +134,8 @@ export function Mermaid({ chart, title }: MermaidProps) {
             sequence: {
               diagramMarginX: 20,
               diagramMarginY: 20,
-              actorMargin: 80,
-              width: 180,
+              actorMargin: 50,
+              width: 150,
               height: 60,
               boxMargin: 10,
               boxTextMargin: 4,
@@ -161,6 +164,10 @@ export function Mermaid({ chart, title }: MermaidProps) {
           // Применяем скругления и цвета к элементам диаграммы
           const svgElement = containerRef.current.querySelector('svg');
           if (svgElement) {
+            // Схему шире колонки двигают вбок
+            const minWidth = Math.round(svgElement.viewBox.baseVal.width * MIN_SCALE);
+            containerRef.current.style.minWidth = `${minWidth}px`;
+
             // Скругляем все rect элементы (блоки в диаграмме)
             const rects = svgElement.querySelectorAll('rect');
             rects.forEach((rect) => {
@@ -489,13 +496,6 @@ export function Mermaid({ chart, title }: MermaidProps) {
     });
   };
 
-  const handleZoomIn = () => zoomToCenter(1.5);
-  const handleZoomOut = () => zoomToCenter(1 / 1.5);
-
-  const handleReset = () => {
-    setTransform({ scale: 1, x: 0, y: 0 });
-  };
-
   // Обработчики для перетаскивания
   const handleMouseDown = (e: React.MouseEvent) => {
     if (e.button !== 0) return; // Только левая кнопка мыши
@@ -526,14 +526,39 @@ export function Mermaid({ chart, title }: MermaidProps) {
     );
   }
 
+  const controls = [
+    { label: 'Увеличить', icon: ZoomIn, onClick: () => zoomToCenter(1.5) },
+    { label: 'Уменьшить', icon: ZoomOut, onClick: () => zoomToCenter(1 / 1.5) },
+    {
+      label: 'Сбросить',
+      icon: RotateCcw,
+      onClick: () => setTransform({ scale: 1, x: 0, y: 0 }),
+    },
+  ];
+
   return (
     <div className="not-prose my-6">
-      {title && (
-        <div className="mb-3 text-sm font-medium text-text-primary">
-          <span className="inline-flex items-center gap-1.5">{title}</span>
-        </div>
-      )}
-      <div className="relative flex items-center justify-center overflow-hidden rounded-xl border border-glass-border bg-glass backdrop-blur-md p-6 min-h-[200px]">
+      <div className="mb-3 flex min-h-[34px] items-center justify-between gap-4">
+        <div className="text-sm font-medium text-text-primary">{title}</div>
+        {/* Кнопки над рамкой: внутри они закрывают узлы схемы */}
+        {!isLoading && (
+          <div className="flex shrink-0 gap-1">
+            {controls.map(({ label, icon: Icon, onClick }) => (
+              <button
+                key={label}
+                onClick={onClick}
+                className="p-2 rounded-md bg-glass backdrop-blur-md border border-glass-border hover:bg-glass-hover transition-colors"
+                title={label}
+                aria-label={label}
+                type="button"
+              >
+                <Icon className="w-4 h-4 text-text-secondary" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="relative flex items-center justify-center overflow-hidden rounded-xl border border-glass-border bg-glass backdrop-blur-md p-3 sm:p-6 min-h-[200px]">
         {isLoading && (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="flex items-center gap-2 text-text-secondary text-sm">
@@ -559,36 +584,6 @@ export function Mermaid({ chart, title }: MermaidProps) {
               </svg>
               Загрузка диаграммы...
             </div>
-          </div>
-        )}
-
-        {/* Кнопки управления */}
-        {!isLoading && (
-          <div className="absolute top-2 right-2 flex flex-col gap-1 z-10">
-            <button
-              onClick={handleZoomIn}
-              className="p-2 rounded-md bg-glass backdrop-blur-md border border-glass-border hover:bg-glass-hover transition-colors"
-              title="Увеличить"
-              type="button"
-            >
-              <ZoomIn className="w-4 h-4 text-text-secondary" />
-            </button>
-            <button
-              onClick={handleZoomOut}
-              className="p-2 rounded-md bg-glass backdrop-blur-md border border-glass-border hover:bg-glass-hover transition-colors"
-              title="Уменьшить"
-              type="button"
-            >
-              <ZoomOut className="w-4 h-4 text-text-secondary" />
-            </button>
-            <button
-              onClick={handleReset}
-              className="p-2 rounded-md bg-glass backdrop-blur-md border border-glass-border hover:bg-glass-hover transition-colors"
-              title="Сбросить"
-              type="button"
-            >
-              <RotateCcw className="w-4 h-4 text-text-secondary" />
-            </button>
           </div>
         )}
 

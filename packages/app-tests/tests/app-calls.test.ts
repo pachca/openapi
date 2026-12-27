@@ -216,7 +216,7 @@ describe('ship и pull', () => {
 
   test('check загруженного приложения: числа пространства в подсказках, без сети и входа видно, что осталось несверенным', async () => {
     reports().access = { rules: [{ users: [BOT] }] };
-    api.limits = { ...limits.defaults, args_bytes: 65_536, source: 'company' };
+    api.limits = { args_bytes: 65_536 };
     const own = [...api.apps.values()].find((a) => a.id !== REPORTS)!;
     const full = await run(['check']);
     expect(full.stderr).toMatch(/✔ Проверка прошла\n$/);

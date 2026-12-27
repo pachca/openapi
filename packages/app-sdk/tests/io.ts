@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_API } from '../src/cli/api.ts';
 import type { ExecResult, Io } from '../src/cli/io.ts';
+import { LIMIT_FIELDS, type Limits } from '../src/limits.ts';
 
 export type Call = { command: string; args: string[]; env?: Record<string, string>; input?: string };
 
@@ -48,4 +49,7 @@ export function fakeIo(
 }
 
 export const api = { url: DEFAULT_API };
+/** Источники лимитов: названные заданы пространству, остальные общие у платформы. */
+export const limitSources = (...company: (keyof Limits)[]) =>
+  Object.fromEntries(LIMIT_FIELDS.map((f) => [f, company.includes(f) ? 'company' : 'default'])) as Record<keyof Limits, 'default' | 'company'>;
 export const cliError = (body: object) => ({ status: 1, stderr: `${JSON.stringify(body)}\n` });

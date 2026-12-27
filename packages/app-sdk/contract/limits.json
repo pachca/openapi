@@ -1,5 +1,5 @@
 {
-  "_comment": "Лимиты платформы, которые видит автор приложения. fields: состав полей limits в GET /_info и в GET /apps/{id}/limits, у второго ещё source: default (значения платформы) или company (пространству заданы свои). defaults: значения по умолчанию, их же знает SDK, пока не получил действующие. *_bytes это байты: JSON аргументов и результата в UTF-8, у ctx.fetch тело без заголовков. *_ms это миллисекунды. jobs_per_app: одновременных заданий приложения, job_calls: вложенных вызовов за один запуск, job_depth: глубина вложенных заданий.",
+  "_comment": "Лимиты платформы, которые видит автор приложения. fields: состав полей limits в GET /_info и в GET /apps/{id}/limits, у второго ещё source, объект по каждому полю из fields: default (общее значение платформы) или company (пространству задано своё). defaults: значения по умолчанию, их же знает SDK, пока не получил действующие. *_bytes это байты: JSON аргументов и результата в UTF-8, у ctx.fetch тело без заголовков. *_ms это миллисекунды. jobs_per_app: одновременных заданий приложения, job_calls: вложенных вызовов за один запуск, job_depth: глубина вложенных заданий.",
   "fields": ["args_bytes", "result_bytes", "fetch_request_bytes", "fetch_response_bytes", "call_timeout_ms", "job_timeout_ms", "jobs_per_app", "job_calls", "job_depth"],
   "sources": ["default", "company"],
   "defaults": {

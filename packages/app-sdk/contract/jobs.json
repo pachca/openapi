@@ -1,5 +1,5 @@
 {
-  "_comment": "Ответ встроенных _jobs.get и _jobs.cancel. row это строка _scheduled, status это то, что получает клиент. state это running с первого старта до конца задания, в том числе пока следующий шаг ждёт своего времени или очереди (phase: ready) и пока задание ждёт вложенное (phase: waiting), step это имя текущего шага, null у входа. Изменение требует подъёма версии протокола, см. contract/README.md.",
+  "_comment": "Ответ встроенных _jobs.get и _jobs.cancel. row это строка _scheduled, status это то, что получает клиент. state это running с первого старта до конца задания, в том числе пока следующий шаг ждёт места в очереди (phase: ready) и пока задание ждёт даты, отложенного шага или вложенного задания (phase: waiting), step это имя текущего шага, null у входа. Изменение требует подъёма версии протокола, см. contract/README.md.",
   "states": ["pending", "running", "success", "failed", "canceled"],
   "get": [
     {

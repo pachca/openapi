@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSyn
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { BuiltApp } from '../app.js';
 import { artifact, build, check, sources, TEMPLATE_DIR, TSCONFIGS, type Artifact } from '../build/index.js';
-import type { PachcaApp, AppConsentRequired, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
+import type { PachcaApp, AppEntry, AppEntryDiff, AppEntryRights, AppLogEntry, AppPermissionItem, AppRelease, AppSecret, AppSource } from '../generated/pachca.js';
 import { ApiError, call, DEFAULT_API, resolveApi, settingsUrl, type Api } from './api.js';
 import { consentPage, type ConsentPage } from './consent-page.js';
 import { reportFile, writeReport } from './files.js';
@@ -288,7 +288,8 @@ function saveConsent(io: Io, report: ShipReport, to: string, page: ConsentPage):
 
 /** Ответ загрузки и предпросмотра. `affected` в snake_case, как в ответе API. */
 type Release = Omit<AppRelease, 'affected'> & { affected: ConsumerImpact[] };
-type Consent = Omit<AppConsentRequired, 'affected'> & { affected: ConsumerImpact[] };
+/** Что человек смотрит перед согласием. Приходит и в предпросмотре, и в отказе загрузки. */
+type Consent = Pick<Release, 'hash' | 'items' | 'entries' | 'diff' | 'migrations' | 'queue' | 'affected'>;
 
 /** Раздел отчёта о версии: `✔` ничего не меняет, `!` на это стоит посмотреть. */
 function section(io: Io, mark: '✔' | '!', title: string, text: string, rows: string[] = []): void {
@@ -297,11 +298,12 @@ function section(io: Io, mark: '✔' | '!', title: string, text: string, rows: s
   for (const row of rows) io.err(`    ${row}\n`);
 }
 
-/** Что версия меняет, кроме самого приложения: ожидающие запуски заданий и вызовы из других приложений. Загрузке это не мешает. */
-function showImpact(io: Io, { queue, affected }: Pick<Release, 'queue' | 'affected'>): void {
+/** Что версия изменит, кроме кода и прав: база, ожидающие запуски заданий и вызовы из других приложений. Загрузке это не мешает. */
+function showImpact(io: Io, { migrations, queue, affected }: Pick<Release, 'migrations' | 'queue' | 'affected'>): void {
   const c = colors(io);
   const rows = (list: string[]) => list.map((text) => `${c.dim('·')} ${text}`);
   const show = (title: string, text: string, list: string[]) => section(io, list.length ? '!' : '✔', title, list.length ? text : c.dim('без изменений'), rows(list));
+  show('База', 'после загрузки:', migrations);
   show('Очередь', 'версия завершит запуски, которые к ней не подходят:', queue.map(queueText));
   show('Потребители', 'версия затронет другие приложения:', affected.map(affectedText));
 }
@@ -348,6 +350,63 @@ async function upload(
     for (const w of list.filter((x) => !report.warnings.includes(x))) warnReport(io, report, w);
   };
 
+  /** Показывает, что изменит сборка, и загружает её, если человек согласен. */
+  const ask = async (consent: Consent): Promise<Release | undefined> => {
+    const { items, entries, diff } = consent;
+    const impact = { migrations: ownChanges(consent.migrations), queue: consent.queue, affected: consent.affected };
+    const approve = approval(app, consent.hash);
+    // --html в команду не переносим: повтор записал бы новый список поверх того, который видел человек
+    const flags = { ...flagsOf(a, opts), approve, html: undefined };
+    const approved = command('ship', flags);
+    Object.assign(report, {
+      status: 'consent_required', items, entries: entries ?? null, diff: diff ?? null, ...impact, approve, command: approved,
+    } satisfies Partial<ShipReport>);
+    const changed = items.some((i) => i.new || i.removed);
+    // С --force папка может не знать о версии, которая у приложения уже есть. У первой версии всё добавлено и без пометок
+    const first = !base && !changed && diff?.length === entries?.length && !diff?.some((d) => d.status !== 'added');
+    const title = first ? '' : changed ? 'изменились, ' : 'прежние, изменилось другое, ';
+    section(io, '!', 'Права', `${title}приложение сможет:`, items.map((i) => `${c.dim('·')} ${itemLine(io, i)}`));
+    if (diff && entries) {
+      const lines = entryLines(io, entries, diff);
+      section(io, '!', 'Точки входа', lines.length ? (first ? 'кто и что запускает:' : 'изменились:') : c.dim('без изменений'), lines);
+    }
+    showImpact(io, impact);
+    if (opts.html !== undefined) {
+      const docs = Object.fromEntries(Object.entries(release.app.functions).map(([fn, f]) => [fn, f.docs]));
+      // Страницу читает тот, кто знает приложение по названию в Пачке, а в папке оно может быть другим
+      const live = await call<PachcaApp>(io, a, 'GET', `/apps/${encodeURIComponent(app)}`).catch(() => undefined);
+      report.html = saveConsent(io, report, opts.html, {
+        name: live?.name ?? name, app, mode: opts.mode, first, at: new Date(), items, entries, diff, ...impact, docs,
+        command: command('ship', { ...flags, json: false }),
+      });
+    }
+    if (await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `)) return send(consent.hash);
+    io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
+      `${c.bold(approved)}\n` +
+      `  ${c.dim(`Подтверждение относится только к приложению ${app} и к этим правам: у другого режима согласие своё, а если права в папке поменяются, Пачка снова попросит согласия`)}\n`);
+    return undefined;
+  };
+
+  /**
+   * Загружает с тем согласием, которое уже есть. Отказ `consent_required` приходит, когда предпросмотр не дал точек входа
+   * или права текущей версии успели измениться после него. Подробный список тогда берём из отказа.
+   */
+  const sendGiven = async (plan: Release): Promise<Release | undefined> => {
+    try {
+      const released = await send(given);
+      if (opts.html !== undefined) section(io, '✔', 'Отчёт', c.dim('не нужен, права подтверждены'));
+      return released;
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.code !== 'consent_required') throw e;
+      const refused = e.payload as Partial<Consent> | undefined;
+      if (!refused?.hash) {
+        throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
+          `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error, { code: e.code });
+      }
+      return ask({ ...plan, entries: undefined, diff: undefined, ...refused });
+    }
+  };
+
   const plan = await post('Предпросмотр', { preview: true }, (r) => `станет версией ${r.version}`, (e) => new CliError(
     `${withoutAdvice(e.message)}\n\nПредпросмотр версии не пришёл, ничего не загружено. Повторите ту же команду: ${same}`, EXIT.network,
   ));
@@ -355,73 +414,31 @@ async function upload(
     throw new CliError(`Пачка не ответила предпросмотром и могла сразу загрузить версию. Проверьте журнал приложения, запись «загружена версия»: ` +
       `${command('logs', { app, mode: opts.mode, profile: a.profile })}`);
   }
-  Object.assign(report, { items: plan.items, queue: plan.queue, affected: plan.affected } satisfies Partial<ShipReport>);
+  const { items, entries, diff, queue, affected } = plan;
+  const impact = { migrations: ownChanges(plan.migrations), queue, affected };
+  Object.assign(report, { items, entries: entries ?? null, diff: diff ?? null, ...impact } satisfies Partial<ShipReport>);
   showWarnings(plan.warnings);
-  // Если согласие ещё нужно, подробный список вместе с точками входа и базой приходит в отказе загрузки
-  if (!plan.approve || plan.approve === given) {
-    const changed = plan.items.filter((i) => i.new || i.removed);
+  const asks = plan.approve !== undefined && plan.approve !== given;
+  if (!asks) {
+    const changed = items.filter((i) => i.new || i.removed);
     // У первой версии все права новые, и пометок в списке нет
-    const shown = changed.length || base ? changed : plan.items;
+    const shown = changed.length || base ? changed : items;
     section(io, '✔', 'Права', plan.approve ? c.dim('подтверждены') : shown.length ? '' : c.dim('без изменений'), shown.map((i) => `${c.dim('·')} ${itemLine(io, i)}`));
-    showImpact(io, plan);
+    showImpact(io, impact);
   }
 
-  let released: Release;
-  try {
-    released = await send(given);
-    if (opts.html !== undefined) section(io, '✔', 'Отчёт', c.dim('не нужен, права подтверждены'));
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.code !== 'consent_required') throw e;
-    const consent = e.payload as Partial<Consent> | undefined;
-    if (!consent?.hash) {
-      throw new CliError('Пачка просит согласия на права, но CLI Пачки не передал подробности отказа. Обновите CLI Пачки: ' +
-        `npm i -g @pachca/cli@latest, затем повторите ${same}`, EXIT.error, { code: e.code });
-    }
-    const items = consent.items ?? [];
-    const migrations = consent.migrations && ownChanges(consent.migrations);
-    const impact = { queue: consent.queue ?? plan.queue, affected: consent.affected ?? plan.affected };
-    const approve = approval(app, consent.hash);
-    // --html в команду не переносим: повтор записал бы новый список поверх того, который видел человек
-    const flags = { ...flagsOf(a, opts), approve, html: undefined };
-    const approved = command('ship', flags);
-    Object.assign(report, {
-      status: 'consent_required', items, entries: consent.entries ?? null, diff: consent.diff ?? null, migrations: migrations ?? null, ...impact, approve, command: approved,
-    } satisfies Partial<ShipReport>);
-    const changed = items.some((i) => i.new || i.removed);
-    // С --force папка может не знать о версии, которая у приложения уже есть. У первой версии в отказе всё добавлено и без пометок
-    const first = !base && !changed && consent.diff?.length === consent.entries?.length && !consent.diff?.some((d) => d.status !== 'added');
-    const title = first ? '' : changed ? 'изменились, ' : 'прежние, изменилось другое, ';
-    section(io, '!', 'Права', `${title}приложение сможет:`, items.map((i) => `${c.dim('·')} ${itemLine(io, i)}`));
-    if (consent.diff && consent.entries) {
-      const lines = entryLines(io, consent.entries, consent.diff);
-      section(io, '!', 'Точки входа', lines.length ? (first ? 'кто и что запускает:' : 'изменились:') : c.dim('без изменений'), lines);
-    }
-    if (migrations) section(io, '!', 'База', migrations.length ? 'после загрузки:' : c.dim('без изменений'), migrations.map((m) => `${c.dim('·')} ${m}`));
-    showImpact(io, impact);
-    if (opts.html !== undefined) {
-      const docs = Object.fromEntries(Object.entries(release.app.functions).map(([fn, f]) => [fn, f.docs]));
-      // Страницу читает тот, кто знает приложение по названию в Пачке, а в папке оно может быть другим
-      const live = await call<PachcaApp>(io, a, 'GET', `/apps/${encodeURIComponent(app)}`).catch(() => undefined);
-      report.html = saveConsent(io, report, opts.html, {
-        name: live?.name ?? name, app, mode: opts.mode, first, at: new Date(), items, entries: consent.entries, diff: consent.diff, migrations, ...impact, docs,
-        command: command('ship', { ...flags, json: false }),
-      });
-    }
-    if (!(await confirm(io, `\n  Подтвердить эти права и загрузить? [y/N] `))) {
-      io.err(`\n  ${c.cyan('!')} Ничего не загружено. Покажите список человеку и после его согласия загрузите эту же сборку: ` +
-        `${c.bold(approved)}\n` +
-        `  ${c.dim(`Подтверждение относится только к приложению ${app} и к этим правам: у другого режима согласие своё, а если права в папке поменяются, Пачка снова попросит согласия`)}\n`);
-      return undefined;
-    }
-    released = await send(consent.hash);
-  }
+  const released = asks && entries && diff ? await ask(plan) : await sendGiven(plan);
+  if (!released) return undefined;
   saveState(dir, a.url, opts.mode, app, released.version);
-  const migrations = ownChanges(released.migrations ?? []);
+  const migrations = ownChanges(released.migrations);
+  // Изменения базы показаны до загрузки. Второй раз их печатаем, только если применились другие
+  if (migrations.join('\n') !== report.migrations?.join('\n')) {
+    section(io, '✔', 'База', migrations.length ? '' : c.dim('без изменений'), migrations.map((m) => `${c.dim('·')} ${m}`));
+  }
   Object.assign(report, {
     status: 'released', version: released.version, items: released.items, migrations, queue: released.queue, affected: released.affected,
   } satisfies Partial<ShipReport>);
   showWarnings(released.warnings);
-  section(io, '✔', 'База', migrations.length ? '' : c.dim('без изменений'), migrations.map((m) => `${c.dim('·')} ${m}`));
   return released;
 }
 

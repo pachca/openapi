@@ -97,11 +97,11 @@ describe('страница согласия', () => {
     expect(html).toContain('<li>Дашборд &#60;b&#62;: index.open вызывает requests.add от имени пользователя. Причина: нужны новые права сотрудника chats:read. Новое согласие: вход в sentry</li>');
   });
 
-  test('права прежние; Пачка не прислала точки входа и базу: разделов нет', () => {
-    const html = consentPage({ ...first, first: false, entries: undefined, diff: undefined, migrations: undefined });
+  test('права прежние; Пачка не прислала точки входа: раздела нет, база на месте', () => {
+    const html = consentPage({ ...first, first: false, entries: undefined, diff: undefined });
     expect(html).toContain('Права прежние, изменилось другое.');
     expect(html).not.toContain('Точки входа');
-    expect(html).not.toContain('<h2>База</h2>');
+    expect(html).toContain('<h2>База</h2>\n<ul>\n<li>Таблица requests создана</li>');
   });
 });
 

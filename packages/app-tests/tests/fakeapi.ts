@@ -11,7 +11,7 @@ type FakeApp = {
   listed: boolean;
   version: number;
   consented?: string;
-  /** Точки входа подтверждённой версии: от них считается дифф отказа consent_required. */
+  /** Точки входа подтверждённой версии: от них считается дифф предпросмотра и отказа consent_required. */
   entries?: Entry[];
   files: Record<string, string>;
   /** Секреты, которые объявляет текущая версия. */
@@ -86,8 +86,8 @@ export interface FakeApi {
   logs: { time: string; kind: string; text: string; allowed: boolean; reason?: string; actor?: string; actor_name?: string; via?: string; via_name?: string; initiator?: string; initiator_name?: string }[];
   sdk?: string;
   lose?: boolean;
-  /** Чем плох ответ на предпросмотр: `lost` не пришёл, `ignored` это ответ без признака предпросмотра. */
-  preview?: 'lost' | 'ignored';
+  /** Чем плох ответ на предпросмотр: `lost` не пришёл, `ignored` это ответ без признака предпросмотра, `brief` без точек входа. */
+  preview?: 'lost' | 'ignored' | 'brief';
   migrations?: string[];
   /** Что версия меняет в очереди и у других приложений. */
   impact?: { queue: object[]; affected: object[] };
@@ -194,11 +194,16 @@ export async function fakeApi(): Promise<FakeApi> {
       const migrations = app.version === 0 ? ['Таблица _scheduled создана', 'Индекс _scheduled.by_state создан', 'Таблица tasks создана'] : api.migrations ?? [];
       const impact = api.impact ?? { queue: [], affected: [] };
       const asks = app.consented !== perms;
-      if (b.preview && api.preview === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
-      if (b.preview) return send(res, 200, { data: { ...(api.preview !== 'ignored' && { preview: true }), version: app.version + 1, items, ...(asks && { approve: hashOf(perms) }), warnings: [], ...impact } });
-      if (asks && b.approve !== hashOf(perms)) {
-        return refuse(res, 409, 'consent_required', 'Права изменились', { hash: hashOf(perms), items, entries, diff: diffOf(app.entries ?? [], entries), migrations, ...impact });
+      const hash = hashOf(perms);
+      const diff = diffOf(app.entries ?? [], entries);
+      if (b.preview) {
+        if (api.preview === 'lost') return refuse(res, 502, 'service_unavailable', 'Платформа приложений недоступна');
+        return send(res, 200, { data: {
+          ...(api.preview !== 'ignored' && { preview: true }), version: app.version + 1, hash, items, ...(api.preview !== 'brief' && { entries, diff }), migrations,
+          ...(asks && { approve: hash }), warnings: [], ...impact,
+        } });
       }
+      if (asks && b.approve !== hash) return refuse(res, 409, 'consent_required', 'Права изменились', { hash, items, entries, diff, migrations, ...impact });
       app.consented = perms;
       app.entries = entries;
       app.version++;
@@ -209,7 +214,7 @@ export async function fakeApi(): Promise<FakeApi> {
         return refuse(res, 502, 'service_unavailable', 'Платформа приложений не ответила. Повторите загрузку той же сборкой (npx pachca-app ship): ' +
           'если версия уже загружена, платформа вернёт её и права приложения обновятся');
       }
-      return send(res, 200, { data: { version: app.version, hash: `h${app.version}`, items, migrations, warnings: [], ...impact } });
+      return send(res, 200, { data: { version: app.version, hash, items, migrations, warnings: [], ...impact } });
     }
     if (sub === 'source' && api.denied) return refuse(res, 403, api.denied.code, api.denied.message);
     if (sub === 'source') return app.version ? send(res, 200, { data: { version: app.version, files: app.files } }) : refuse(res, 404, 'not_found', 'Версий нет');

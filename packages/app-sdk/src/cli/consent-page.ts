@@ -14,7 +14,7 @@ export interface ConsentPage {
   items: AppPermissionItem[];
   entries?: AppEntry[];
   diff?: AppEntryDiff[];
-  migrations?: string[];
+  migrations: string[];
   /** Ожидающие запуски, которые версия завершит, и функции других приложений, которые она затронет. */
   queue: AppQueueImpact[];
   affected: ConsumerImpact[];
@@ -59,11 +59,6 @@ ${list(p.entries.map((e) => card(e.fn, rights(e.rights, { match: e.match }))))}
 <p class="hint">Открытые функции, задания, вебхуки и обработчики событий: кто их запускает и к чему они обращаются вместе с функциями, которые вызывают.</p>
 ${list(p.diff.map(change))}${all}
 </section>` : '';
-  const base = p.migrations ? `
-<section>
-<h2>База</h2>
-${list(p.migrations.map((m) => `<li>${esc(m)}</li>`))}
-</section>` : '';
   const impact = (title: string, hint: string, rows: string[]) => (rows.length ? `
 <section>
 <h2>${title}</h2>
@@ -81,7 +76,11 @@ ${facts([['приложение', `<code>${esc(p.app)}</code>`], ['режим', 
 <section>
 <h2>Что приложение сможет</h2>
 ${same ? '<p class="hint">Права прежние, изменилось другое.</p>\n' : ''}${list(p.items.map(item))}
-</section>${entries}${base}${queue}${affected}
+</section>${entries}
+<section>
+<h2>База</h2>
+${list(p.migrations.map((m) => `<li>${esc(m)}</li>`))}
+</section>${queue}${affected}
 <section>
 <h2>Как согласиться</h2>
 <p>Ответьте согласием тому, кто прислал отчёт, или выполните команду в папке приложения:</p>

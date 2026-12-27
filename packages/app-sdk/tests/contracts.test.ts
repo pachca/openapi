@@ -10,7 +10,7 @@ import { saveState } from '../src/cli/state.ts';
 import { botAccess, botLinks, botProblems, contractLoader, linkText, onlineCheck, reasonText, requireBotAccess } from '../src/cli/contracts.ts';
 import { DEFAULT_LIMITS } from '../src/limits.ts';
 import { resolveContracts } from '../src/build/apps.ts';
-import { api, cliError, fakeIo, limitSources, type Call } from './io.ts';
+import { api, fakeIo, limitSources, pachcaCli, type Reply } from './io.ts';
 
 const ID = 'lzvwvexo2ccq';
 const COPY = 'qwertyuiop12';
@@ -29,8 +29,7 @@ const FUNCTIONS = [
   live('reports.screen', 'query', { callers: { ui: true, api: false } }),
 ];
 
-type Reply = object | null | { refuse: number; code?: string } | 'offline' | 'no login';
-/** Папка приложения и Пачка: ответ `data` по адресу, `refuse` это отказ API, `offline` обрыв. */
+/** Папка приложения и Пачка с ответами по адресам. */
 function setup(over: Record<string, Reply> = {}, opts: { own?: boolean; login?: boolean } = {}) {
   const replies: Record<string, Reply> = {
     '/apps': [],
@@ -40,16 +39,7 @@ function setup(over: Record<string, Reply> = {}, opts: { own?: boolean; login?: 
     [`/apps/${OWN}`]: { id: OWN, name: 'Заявки', version: 2, bot_id: BOT },
     ...over,
   };
-  const exec = (c: Call) => {
-    if (c.args[0] === '--version') return opts.login === false ? { missing: true, status: null } : { stdout: '@pachca/cli/0.0.0 darwin-arm64\n' };
-    const r = replies[c.args[2]!];
-    if (r === 'no login') return cliError({ error: 'Token not found', type: 'PACHCA_AUTH_ERROR', code: null });
-    if (r === 'offline') return cliError({ error: 'timeout', type: 'PACHCA_TIMEOUT_ERROR', code: null });
-    if (r === undefined) return cliError({ error: 'system: Не найдено', field: 'system', code: 404, type: 'PACHCA_API_ERROR', validation_code: 'not_found' });
-    if (r && 'refuse' in r) return cliError({ error: 'system: Отказ', field: 'system', code: r.refuse, type: 'PACHCA_API_ERROR', validation_code: r.code });
-    return { stdout: `${JSON.stringify({ data: r })}\n` };
-  };
-  const f = fakeIo({ exec });
+  const f = fakeIo({ exec: pachcaCli(replies, opts.login) });
   writeFileSync(join(f.dir, 'schema.ts'), '');
   if (opts.own !== false) saveState(f.dir, DEFAULT_API, 'production', OWN, 2);
   const bind = (id = ID) => {

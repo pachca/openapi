@@ -3,10 +3,11 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { connector, consentFile, edit, logs, schedules, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
+import { connector, consentFile, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { shipReport } from './report.js';
+import { schedules } from './schedules.js';
 import { exclusive } from './state.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
@@ -23,14 +24,16 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
       --space-color <о,н,с> экраны в цвете пространства (оттенок, насыщенность, светлота),
                             например 155,0.15,0.56
-  ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии
+  ship                      проверка, сборка, создание приложения (первый раз), предпросмотр и загрузка версии: до загрузки
+                            видны права, запуски заданий, которые она завершит, и другие приложения, которые она затронет
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <согласие>   человек подтвердил изменения прав, хостов и событий: значение печатает ship
       --force               загрузить поверх версии из другой папки (только по решению человека)
       --html <файл>         список, который ждёт согласия, одной страницей для человека
       --json                отчёт в JSON в stdout, без вопросов в терминале
   pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
-  schedules                 расписания и запуски приложения в JSON
+  schedules [-n 5]          расписания: правило, исполнитель, что сейчас, последние запуски с шагами, задержки и причины пропусков
+      --json                то же в JSON, все запуски, которые помнит платформа
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
   secret set NAME --basic   сохранить логин:пароль в Base64 для заголовка с prefix "Basic "
@@ -136,6 +139,13 @@ async function shipJson(io: Io, auth: { profile?: string }, opts: ShipOptions, a
   }
 }
 
+/** Значение `-n`. */
+function count(value: string | undefined, byDefault: number, what: string): number {
+  const n = Number(value ?? byDefault);
+  if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError(`-n: число ${what} от 1 до 200`, EXIT.usage);
+  return n;
+}
+
 async function dispatch(argv: string[], io: Io): Promise<number> {
   const { values: f, positionals } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
   const [cmd, ...rest] = positionals;
@@ -148,7 +158,8 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     return f.help ? 0 : EXIT.usage;
   }
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
-  if ((f.json || f.html !== undefined) && cmd !== 'ship') throw new CliError(`--${f.json ? 'json' : 'html'} только для ship`, EXIT.usage);
+  if (f.json && cmd !== 'ship' && cmd !== 'schedules') throw new CliError('--json только для ship и schedules', EXIT.usage);
+  if (f.html !== undefined && cmd !== 'ship') throw new CliError('--html только для ship', EXIT.usage);
   if (f.html !== undefined) consentFile(io.cwd, f.html);
   const mode = f.mode ?? 'production';
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
@@ -180,11 +191,11 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       return 0;
     }
     case 'schedules':
-      await schedules(io, await resolveApi(io, auth), t);
+      if (f.json && f.n !== undefined) throw new CliError('-n не нужен с --json: в JSON все запуски', EXIT.usage);
+      await schedules(io, await resolveApi(io, auth), t, { n: count(f.n, 5, 'запусков'), json: Boolean(f.json) });
       return 0;
     case 'logs': {
-      const n = Number(f.n ?? 50);
-      if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError('-n: число записей от 1 до 200', EXIT.usage);
+      const n = count(f.n, 50, 'записей');
       await logs(io, await resolveApi(io, auth), t, { n, follow: Boolean(f.follow) });
       return 0;
     }

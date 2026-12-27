@@ -53,3 +53,16 @@ export const api = { url: DEFAULT_API };
 export const limitSources = (...company: (keyof Limits)[]) =>
   Object.fromEntries(LIMIT_FIELDS.map((f) => [f, company.includes(f) ? 'company' : 'default'])) as Record<keyof Limits, 'default' | 'company'>;
 export const cliError = (body: object) => ({ status: 1, stderr: `${JSON.stringify(body)}\n` });
+
+/** Ответ Пачки на запрос: значение `data`, `refuse` отказ API, `offline` обрыв. */
+export type Reply = object | null | { refuse: number; code?: string } | 'offline' | 'no login';
+/** CLI Пачки, который отвечает на `pachca api` по адресу запроса. `login: false`: он не установлен. */
+export const pachcaCli = (replies: Readonly<Record<string, Reply>>, login = true) => (c: Call): Partial<ExecResult> => {
+  if (c.args[0] === '--version') return login ? { stdout: '@pachca/cli/0.0.0 darwin-arm64\n' } : { missing: true, status: null };
+  const r = replies[c.args[2]!];
+  if (r === 'no login') return cliError({ error: 'Token not found', type: 'PACHCA_AUTH_ERROR', code: null });
+  if (r === 'offline') return cliError({ error: 'timeout', type: 'PACHCA_TIMEOUT_ERROR', code: null });
+  if (r === undefined) return cliError({ error: 'system: Не найдено', field: 'system', code: 404, type: 'PACHCA_API_ERROR', validation_code: 'not_found' });
+  if (r && 'refuse' in r) return cliError({ error: 'system: Отказ', field: 'system', code: r.refuse, type: 'PACHCA_API_ERROR', validation_code: r.code });
+  return { stdout: `${JSON.stringify({ data: r })}\n` };
+};

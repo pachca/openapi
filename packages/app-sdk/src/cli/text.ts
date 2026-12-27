@@ -36,4 +36,14 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return `${n} ${form === 'one' ? one : form === 'few' ? few : many}`;
 }
 
+const UNITS = [['дн', 86_400_000], ['ч', 3_600_000], ['мин', 60_000], ['с', 1_000]] as const;
+/** Длительность двумя старшими единицами: «2 ч 5 мин», «12 с», «300 мс». */
+export function durationText(ms: number): string {
+  const i = UNITS.findIndex(([, size]) => ms >= size);
+  if (i < 0) return `${Math.round(ms)} мс`;
+  const [[unit, size], next] = [UNITS[i]!, UNITS[i + 1]];
+  const rest = next ? Math.floor((ms % size) / next[1]) : 0;
+  return `${Math.floor(ms / size)} ${unit}${next && rest ? ` ${rest} ${next[0]}` : ''}`;
+}
+
 export const esc = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

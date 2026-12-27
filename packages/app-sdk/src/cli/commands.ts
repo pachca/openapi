@@ -638,15 +638,3 @@ export async function remove(io: Io, a: Api, t: Target): Promise<void> {
   forget(io.cwd, a.url, app);
   io.err(`  Приложение ${app} удалено\n`);
 }
-
-export async function schedules(io: Io, a: Api, t: Target): Promise<void> {
-  const app = appOf(io.cwd, a, t);
-  type Run = { scheduled_at: number | null; started_at: number | null };
-  const schedules = await call<(Run & { history: Run[] })[]>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/schedules`);
-  const timing = (run: Run) => ({
-    ...run,
-    delay_ms: run.started_at === null || run.scheduled_at === null ? null : Math.max(0, run.started_at - run.scheduled_at),
-  });
-  const rows = schedules.map((s) => ({ ...timing(s), history: s.history.map(timing) }));
-  io.out(`${JSON.stringify(rows, null, 2)}\n`);
-}

@@ -3795,10 +3795,10 @@ actions:
       description: "App widget under the text. `null` if there is no widget. Sent in the `widget` field when the message is created."
   - target: $.components.schemas.MessageCreateRequest.properties.message.properties.widget
     update:
-      description: "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. If the app platform did not respond, the message is not sent, and the response is `502` with the `service_unavailable` code. See the [Widgets in messages](/guides/apps/widgets) page for details."
+      description: "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. If the apps platform did not respond, the message is not sent, and the method responds `502`. See the [Widgets in messages](/guides/apps/widgets) page for details."
   - target: $.components.schemas.MessageUpdateRequest.properties.message.properties.widget
     update:
-      description: "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays. If the app platform did not respond, the message does not change, and the response is `502` with the `service_unavailable` code."
+      description: "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays. If the apps platform did not respond, the message does not change, and the method responds `502`."
   - target: $.components.schemas.Message.properties.buttons
     update:
       description: "Array of rows, each represented as an array of buttons. `null` if the `buttons` field was not passed when sending, and for a deleted message. Empty `buttons` sent with a message or an edit come back as `[]`: a message without buttons is recognized by both `null` and an empty array."
@@ -5913,7 +5913,7 @@ actions:
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
 
-        An app bot's token and scopes are changed only by uploading an app version: the method responds `400` with the `invalid` code.
+        The main token of an app's bot cannot be deleted: the method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens/{token_id}'].delete.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"

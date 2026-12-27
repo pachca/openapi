@@ -437,7 +437,7 @@
           },
           "widget": {
             "type": "object",
-            "description": "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. If the app platform did not respond, the message is not sent, and the response is `502` with the `service_unavailable` code. See the \"Widgets in messages\" (https://dev.pachca.com/guides/apps/widgets) page for details.",
+            "description": "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. If the apps platform did not respond, the message is not sent, and the method responds `502`. See the \"Widgets in messages\" (https://dev.pachca.com/guides/apps/widgets) page for details.",
             "properties": {
               "app_id": {
                 "type": "string",
@@ -707,7 +707,7 @@
               "object",
               "null"
             ],
-            "description": "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays. If the app platform did not respond, the message does not change, and the response is `502` with the `service_unavailable` code.",
+            "description": "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays. If the apps platform did not respond, the message does not change, and the method responds `502`.",
             "properties": {
               "app_id": {
                 "type": "string",

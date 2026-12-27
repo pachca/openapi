@@ -36,7 +36,7 @@ related:
 | `created_at` | string | Дата и время события (ISO-8601, UTC+0) |
 | `event_key` | string | Тип события. Полный список — ниже. |
 | `actor_id` | string | Идентификатор актора. Для `Company` это идентификатор пространства. |
-| `actor_type` | string | `User` для сотрудника или бота, `Doorkeeper::Application` для приложения OAuth, `Company` для служебных событий переноса ключей |
+| `actor_type` | string | `User` для сотрудника или бота, `Doorkeeper::Application` для приложения OAuth, `Company` для служебных событий переноса ключей и автоматического отзыва токенов |
 | `entity_id` | string | Идентификатор объекта, которого касается событие |
 | `entity_type` | string | Тип этого объекта, например `User`, `Chat`, `Message`, `Reaction`, `GroupTag`, `TopicThread`, `VideoRoom`, `AccessToken`, `Doorkeeper::Application` или `EncryptionKeyMigration` |
 | `details` | object | Подробности события, состав зависит от `event_key`. Для событий без подробностей — пустой объект. |
@@ -87,7 +87,7 @@ related:
 | `tag_created`, `tag_deleted` | `name` |
 | `tag_added_to_chat` | `chat_id`, `tag_name` |
 | `tag_removed_from_chat` | `chat_id` |
-| `access_token_created`, `access_token_updated`, `access_token_destroy`, `bot_token_created`, `bot_token_reissued`, `bot_token_recreated`, `bot_token_deleted`, `oauth_token_revoked` | `token_kind`, `token_name`, `resource_owner_id`, `scopes`, а также `access_token_id` и `access_token_preview` — идентификатор и маска токена. `application_id`, `application_name` и `client_id` — клиент OAuth, через который выдан токен: у программы с MCP это её название и адрес её документа с описанием. `bot_id` и `bot_name` — у токенов бота и токенов, которые сотрудник выдал боту. `device_name` — у входа в CLI. `actor_id` и `webhook_id` — у событий токенов бота. `user_id` — когда токен отозвал администратор или токен отозван при переводе сотрудника в гости. `reason` со значением `guest_downgrade` — у `access_token_destroy` при переводе в гости. `source` со значением `oauth_client` — у `oauth_token_revoked`. |
+| `access_token_created`, `access_token_updated`, `access_token_destroy`, `bot_token_created`, `bot_token_reissued`, `bot_token_recreated`, `bot_token_deleted`, `oauth_token_revoked` | `token_kind`, `token_name`, `resource_owner_id`, `scopes`, а также `access_token_id` и `access_token_preview` — идентификатор и маска токена. `application_id`, `application_name` и `client_id` — клиент OAuth, через который выдан токен: у программы с MCP это её название и адрес её документа с описанием. `bot_id` и `bot_name` — у токенов бота и токенов, которые сотрудник выдал боту. `device_name` — у входа в CLI. `actor_id` и `webhook_id` — у событий токенов бота. `user_id` — когда токен отозвал администратор, токен отозван при переводе сотрудника в гости или автоматически. `reason` со значением `guest_downgrade` — у `access_token_destroy` при переводе в гости. `automatic` со значением `true` — у `access_token_destroy`, когда токен отозван автоматически. `source` со значением `oauth_client` — у `oauth_token_revoked`. |
 | `bot_token_updated` | Те же поля, что у событий токенов бота, но права после изменения приходят в `current_scopes`. Название и права, переданные в запросе на изменение, приходят в `name` и `scopes` объектами с полями `previous` и `new`. |
 | `bot_deleted` | `bot_id`, `actor_id` |
 | `bot_scopes_updated` | `bot_id`, `bot_name`, `actor_id`, `webhook_id`, `previous_scopes`, `new_scopes`, `added_scopes`, `removed_scopes` |
@@ -141,12 +141,15 @@ related:
 | Бот или программа с MCP сами отозвали выданный им токен | `oauth_token_revoked` |
 | Боту выпущен или обновлён секрет клиента | `bot_oauth_client_secret_issued`, `bot_oauth_client_secret_rotated` |
 | Сотрудника перевели в гости, и все его токены отозваны: персональные, входы в CLI и доступы, выданные ботам и программам с MCP | `access_token_destroy` на каждый токен, в деталях `reason: guest_downgrade` |
+| Сотрудник потерял доступ к API, и все его токены отозваны автоматически: его приостановили или удалили, персональные токены оставили только администраторам или пространство перешло на тариф без API | `access_token_destroy` на каждый токен, в деталях `automatic: true` |
 
 Подключение программы с MCP отличают от согласия боту по деталям `oauth_authorization_granted`: у программы в `client_id` приходит адрес её документа с описанием (ссылка `https://`), в `application_name` — её название, а полей `bot_id` и `bot_name` нет. Объект события — сама программа, `entity_type` у него `Doorkeeper::Application`. У токенов программы `token_kind` равен `client`. Программа, которую подключили персональным токеном, отдельной записи не оставляет: в журнале есть только создание этого токена.
 
 Отзыв в интерфейсе записывается от имени того, кто его выполнил. Когда чужой доступ закрывает администратор на вкладке [Все токены](/api/authorization#vse-tokeny-prostranstva), в `actor_id` приходит он, а владелец доступа остаётся в деталях: в `resource_owner_id` у событий токенов и в `user_id` у `oauth_authorization_revoked`.
 
 При [переводе в гости](/guides/permissions#perevod-v-gosti) в `actor_id` приходит тот, кто сменил роль, а владелец токенов — в `resource_owner_id`. Доступы, выданные ботам и программам с MCP, в этом случае тоже записываются событием `access_token_destroy`, по записи на каждый токен. Неиспользованные коды авторизации и подтверждённые, но ещё не завершённые входы в CLI отменяются без записи в журнале.
+
+При автоматическом отзыве актор — само пространство: в `actor_type` приходит `Company`, а в `actor_id` — его идентификатор. Владелец токена указан в `resource_owner_id` и `user_id`. Кто понизил роль, видно по событию `user_role_changed`. Когда доступ возвращается, отозванные токены не восстанавливаются.
 
 У события `oauth_token_revoked` актор — приложение, которое отозвало токен: CLI, бот или программа с MCP. В `actor_id` приходит идентификатор приложения, тот же, что `application_id` в деталях, а сотрудник, чей токен отозван, указан в `resource_owner_id`.
 

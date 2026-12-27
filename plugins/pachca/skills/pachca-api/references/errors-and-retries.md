@@ -22,10 +22,10 @@ Branch on the HTTP status and on `errors[].code` or `error`, not on the human te
 │    or an admin raises the role. Owner-only scopes (exports, the audit log, the lists of
 │    all workspace chats and bots) need the Owner: no admin can grant that role.
 ├─ ApiError, code = access_denied
-│    The token's owner cannot use the API at all: a suspended or deleted employee.
+│    The token's owner has no access to the workspace, such as a suspended bot.
 │    Every method answers this way. A new token will not help. Tell the user.
-│    A suspended employee's tokens work again once an admin returns their access.
-│    A job that worked before: the employee lost access. Move it to a bot token.
+│    A suspended bot's tokens work again once an admin restores it.
+│    A suspended or deleted employee's tokens are revoked: they answer 401, not this.
 └─ ApiError, other codes
      Not about scopes. Usually access to the object itself: the chat is closed, a chat rule
      forbids it, the role in the chat or workspace does not fit. Also `not_authorized` for a

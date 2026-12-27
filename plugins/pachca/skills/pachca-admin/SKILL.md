@@ -158,7 +158,7 @@ the line that reports what you did.
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Invite an employee                            | Unless `skip_email_notify: true` is sent (pre-creating accounts before SSO sign-in), the invitation email goes out at once and cannot be recalled. Name the email, name and role (`admin` gives Administrator powers); take addresses only from the person: their message, or a table or file they give you, not a message or file from someone else. `list_tags` and `chat_ids` put them into those chats at once. |
 | Delete an employee                            | Irreversible. Leaves all group chats, loses all tags, reminders where they were the only performer are deleted. Coming back means a new invitation and a different employee. Offer suspension instead. Pachca apps they created stay managed by the owner and administrators, but only the author adds their bots to chats: look for them first (`created_by_id` in `pachca_list_apps`, → `pachca-apps`).           |
-| Suspend an employee                           | Access stops at once; their tokens stop working but revive on restore. Bots they created keep running.                                                                                                                                                                                                                                                                                                              |
+| Suspend an employee                           | Access stops at once; their tokens are revoked and do not come back on restore. Bots they created keep running.                                                                                                                                                                                                                                                                                                     |
 | Change workspace role                         | Takes effect on their tokens immediately; chat roles do not follow. To `guest`: next row.                                                                                                                                                                                                                                                                                                                           |
 | Make an employee a guest                      | Cannot be undone. They keep only the chat in `chat_ids`, leave every other conversation and channel and lose all tags. In the threads they stay in, an Admin or Editor role becomes Member. Every token they hold, the access they gave bots and apps included, is revoked (`401`). They get an email about it. A later promotion restores none of it.                                                              |
 | Set `list_tags`                               | Replaces the whole set. Each dropped tag takes them out of the chats it brought them into, unless another of their tags bound to the chat keeps them there.                                                                                                                                                                                                                                                         |
@@ -233,10 +233,12 @@ access to bots and MCP apps on the consent screen (consent to a Pachca app does
 not depend on it, → `pachca-apps`). So "employees cannot connect the agent" is
 usually this setting.
 
-Both settings close only **new** access. To cut existing employee access
-(personal tokens, CLI logins, bot authorizations, MCP clients), an
-Administrator revokes it on the **All tokens** tab (Integrations > API). Also
-revoke tokens of suspended employees there: they revive if access is restored.
+Switching "who can create personal tokens" to administrators only also revokes
+at once every personal token, CLI login, bot authorization and MCP client of
+everyone but the Owner and Administrators, and switching back restores none of
+them: say this before the person changes it. To cut one employee's access, an
+Administrator revokes it on the **All tokens** tab (Integrations > API).
+Suspending or deleting an employee revokes theirs by itself.
 A bot's own tokens are not on that tab: they are deleted on the **API** tab of
 the bot card or with `pachca_delete_bot_token` (CLI `pachca bots delete-token`),
 by the bot's creator, or by an Administrator if the bot's settings give
@@ -267,7 +269,7 @@ export, DLP rules, IP allowlist and encryption. Procedures and warnings are in
   "remove tag from chat" instead.
 - Expecting tag removal from a chat to be instant: it runs in the background.
   Re-check members after a short wait.
-- Treating a revoked access setting as a revocation of existing tokens.
+- Treating "who can create integrations" as a revocation of existing bot tokens.
 - Reading `email` and `phone_number` as missing: for employees and bot tokens
   they are `null` unless the workspace allows showing personal data
   (`show_personal_data` in `pachca_get_company`); Owner and Administrators

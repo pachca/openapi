@@ -429,7 +429,7 @@ export const userFields: INodeProperties[] = [
 				name: 'suspended',
 				type: 'boolean',
 				default: false,
-				description: 'Whether the user is deactivated. Nobody can suspend the workspace owner, the owner themselves included: the response is `403`.',
+				description: 'Whether the user is deactivated. Nobody can suspend the workspace owner, the owner themselves included: the response is `403`. The employee\'s tokens are revoked, and `false` does not bring them back. A bot keeps its tokens, and while it is suspended, requests with them respond `403` with the `access_denied` code.',
 			},
 			{
 				displayName: 'Title',

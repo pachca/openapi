@@ -31,7 +31,7 @@
     {
       "name": "pachca_delete_user",
       "title": "Delete employee",
-      "description": "Delete employee. Removes an employee from the workspace. This cannot be undone: they can be brought back only with a new invitation, and that will already be a different employee. What happens: they leave all conversations and channels except direct messages, all tags are taken off them, the reminders where they were the only assignee are deleted, and they are removed from the remaining ones. The messages and files they wrote stay in place. The workspace owner cannot be deleted — the method responds `403`. A repeated call responds `404`: the method no longer finds a deleted employee. If the employee is going on vacation or the dismissal is not final yet, use `pachca_update_user` with `suspended: true`. Suspension is reversible and keeps chats, tags, and reminders.\n\nNot for:\n- «Заблокируй», «отключи на время», «пока не удаляй» — pachca_update_user with suspended.",
+      "description": "Delete employee. Removes an employee from the workspace. This cannot be undone: they can be brought back only with a new invitation, and that will already be a different employee. What happens: they leave all conversations and channels except direct messages, all tags are taken off them, the reminders where they were the only assignee are deleted, and they are removed from the remaining ones. All of their tokens are revoked. The messages and files they wrote stay in place. The workspace owner cannot be deleted — the method responds `403`. A repeated call responds `404`: the method no longer finds a deleted employee. If the employee is going on vacation or the dismissal is not final yet, use `pachca_update_user` with `suspended: true`. Suspension is reversible and keeps chats, tags, and reminders, but not tokens.\n\nNot for:\n- «Заблокируй», «отключи на время», «пока не удаляй» — pachca_update_user with suspended.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -437,7 +437,7 @@
           },
           "widget": {
             "type": "object",
-            "description": "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. See the \"Widgets in messages\" (https://dev.pachca.com/guides/apps/widgets) page for details.",
+            "description": "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. If the app platform did not respond, the message is not sent, and the response is `502` with the `service_unavailable` code. See the \"Widgets in messages\" (https://dev.pachca.com/guides/apps/widgets) page for details.",
             "properties": {
               "app_id": {
                 "type": "string",
@@ -707,7 +707,7 @@
               "object",
               "null"
             ],
-            "description": "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays.",
+            "description": "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays. If the app platform did not respond, the message does not change, and the response is `502` with the `service_unavailable` code.",
             "properties": {
               "app_id": {
                 "type": "string",

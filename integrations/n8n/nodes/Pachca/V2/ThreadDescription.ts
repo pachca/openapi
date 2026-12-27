@@ -87,6 +87,23 @@ export const threadFields: INodeProperties[] = [
 		displayOptions: { show: { resource: ['thread'], operation: ['getAll'] } },
 	},
 	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: { show: { resource: ['thread'], operation: ['getAll'] } },
+		options: [
+			{
+				displayName: 'Unread',
+				name: 'unread',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to return only the unread threads the token owner belongs to. The filter is not available to a bot, the response is `403` with the `permission_denied` code.',
+			},
+		],
+	},
+	{
 		displayName: 'ID',
 		name: 'threadThreadId',
 		type: 'number',

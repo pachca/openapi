@@ -282,6 +282,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   событиях, где он сам обратился к боту. У запросов и мутаций `pachca` нет. Другой бот пространства это
   `export const quizBot = bot({ name: "quiz", scopes: ["chats:read"] })` и вызов `ctx.pachca.as(quizBot)`. Подключает его владелец или
   администратор: `pachca apps set-bot <id> quiz --bot-id <id бота> --scopes '["chats:read"]'`, иначе `check` и `ship` отказывают `bot_not_connected`.
+  Токену для этой команды кроме `apps:write` нужно право `bots:write`: профилем только с `apps:read` и `apps:write` бота не подключить.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет,
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
   (`pachca.com` и поддомены) закрыты для `fetch`, `connection` и `browser.ts`. Обращайтесь к API через `ctx.pachca`.

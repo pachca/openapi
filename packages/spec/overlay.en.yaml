@@ -7472,7 +7472,7 @@ actions:
 
         Lets the app call the Pachca API on behalf of the bot with the listed scopes. A repeated call with the same name replaces the bot and the scopes. A separate bot token is issued for the connection, the app does not see it, the bot's other tokens keep working.
 
-        Two rights are needed at once: to manage the app and to issue tokens of this bot. Without the second one the method responds `403`. A `404` response: the workspace has no such app or bot. A `422` response with the `invalid` code: an empty list of scopes or a scope the bot cannot have.
+        The token needs both scopes, `apps:write` and `bots:write`, and the employee needs the rights to manage the app and to issue tokens of this bot. Without any of them the method responds `403`. A `404` response: the workspace has no such app or bot. A `422` response with the `invalid` code: an empty list of scopes or a scope the bot cannot have.
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='id')]

@@ -1642,7 +1642,7 @@
 		"$.paths['/apps/{id}/bots/{name}'].delete.description": "3d7af2616b32065e",
 		"$.paths['/apps/{id}/bots/{name}'].delete.parameters[?(@.name=='id')].description": "09521707008afe07",
 		"$.paths['/apps/{id}/bots/{name}'].delete.parameters[?(@.name=='name')].description": "024b3a8953487c5b",
-		"$.paths['/apps/{id}/bots/{name}'].put.description": "f9c333678d23f2c8",
+		"$.paths['/apps/{id}/bots/{name}'].put.description": "c3a9acae8b3d5ae5",
 		"$.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='id')].description": "09521707008afe07",
 		"$.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='name')].description": "024b3a8953487c5b",
 		"$.paths['/apps/{id}/connectors'].get.description": "f0631cf5d99d0bc4",

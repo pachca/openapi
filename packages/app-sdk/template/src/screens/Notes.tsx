@@ -18,7 +18,7 @@ export function NotesScreen() {
         ))}
       </List>
       <Text tone="muted" size="sm">
-        Из чата с ботом приложения заметку добавляет сообщение «/note» с текстом. <a href="https://dev.pachca.com/guides/apps/bot">Как добавить бота</a>
+        Заметку можно добавить и из чата: напишите боту приложения «/note» с текстом. <a href="https://dev.pachca.com/guides/apps/bot">Как добавить бота</a>
       </Text>
       {open && <NoteSheet note={open} onClose={() => setOpenId(undefined)} />}
     </>

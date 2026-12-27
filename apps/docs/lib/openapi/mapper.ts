@@ -64,6 +64,7 @@ const OPERATION_OVERRIDES: Record<string, string> = {
   'POST /apps/{id}/schedules/{schedule_id}/stop': '/api/apps/stop-schedule',
   'GET /apps/{id}/dependencies': '/api/apps/get-dependencies',
   'GET /apps/{id}/contract': '/api/apps/list-functions',
+  'GET /apps/{id}/limits': '/api/apps/get-limits',
   'GET /apps/{id}/logs': '/api/apps/list-logs',
   'GET /apps/{id}/secrets': '/api/apps/list-secrets',
   'PUT /apps/{id}/secrets/{name}': '/api/apps/set-secret',

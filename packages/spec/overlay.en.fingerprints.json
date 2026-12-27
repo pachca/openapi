@@ -342,7 +342,7 @@
 		"$.components.schemas.AppVersionRequest.properties.base_version.description": "17dd45b88d279c1e",
 		"$.components.schemas.AppVersionRequest.properties.code.description": "0a1be59b49b42cad",
 		"$.components.schemas.AppVersionRequest.properties.force.description": "039ff7308fc6d6bc",
-		"$.components.schemas.AppVersionRequest.properties.preview.description": "973b8a0321d1f18c",
+		"$.components.schemas.AppVersionRequest.properties.preview.description": "8042846c9de63edd",
 		"$.components.schemas.AppVersionRequest.properties.schema.description": "c6e307444393f1e1",
 		"$.components.schemas.AppVersionRequest.properties.source.description": "8b21e5af69b82ef3",
 		"$.components.schemas.AppVersionRequest.properties.static.description": "a4a0035cc7eb139f",

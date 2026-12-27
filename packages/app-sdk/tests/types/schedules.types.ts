@@ -109,7 +109,10 @@ export const onOrder = webhook({ docs: "Заказ", allow: ["10.0.0.1"], schedu
 export const mine = query({ docs: "Мои расписания", callers: { ui: true }, args: {}, schedules: { list: true }, handler: async (ctx) => {
   // @ts-expect-error запрос не отменяет правила
   void ctx.schedules.cancel;
-  return (await ctx.schedules.list()).map((s) => ({ name: s.name, state: s.state, next: s.nextAt }));
+  const own = (await ctx.schedules.list()).filter((s) => s.initiatorId === ctx.actor?.id);
+  // @ts-expect-error создателя может не быть
+  own[0]?.initiatorId.length;
+  return own.map((s) => ({ name: s.name, state: s.state, next: s.nextAt }));
 } });
 // @ts-expect-error запрос не создаёт правила
 query({ docs: "x", args: {}, schedules: { bot: [internal.reports.refresh] }, handler: async () => 1 });

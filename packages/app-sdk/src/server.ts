@@ -360,6 +360,11 @@ export interface ScheduleInfo {
   readonly handler: string;
   readonly as: "user" | "bot";
   /**
+   * Сотрудник, чьё действие создало расписание, как `ctx.actor.id`. `null` у расписания из кода, вебхука и цепочки без сотрудника.
+   * Когда расписание меняет другой сотрудник, поле остаётся прежним.
+   */
+  readonly initiatorId: string | null;
+  /**
    * `active` ждёт срока, `paused` приостановлено, `consent_required` ждёт согласия сотрудника на права задания, `done` разовое
    * расписание отработало, `canceled` отменено.
    */

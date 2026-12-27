@@ -46,6 +46,17 @@ export const add = mutation({
   },
 });
 
+export const planned = query({
+  docs: "Расписания, которые создал сам сотрудник, вместе с теми, что идут от бота",
+  callers: { ui: true },
+  schedules: { list: true },
+  args: {},
+  handler: async (ctx) => {
+    const all = await ctx.schedules.list();
+    return all.filter((s) => s.initiatorId === ctx.actor?.id).map((s) => ({ id: s.id, name: s.name, state: s.state, nextAt: s.nextAt }));
+  },
+});
+
 export const remove = mutation({
   docs: "Удаляет своё напоминание и снимает его отправку",
   callers: { ui: true },

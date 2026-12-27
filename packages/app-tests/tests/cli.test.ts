@@ -786,11 +786,25 @@ describe('команды приложения папки', () => {
     expect(r.code).toBe(0);
     expect(r.stdout.indexOf('tasks.add')).toBeLessThan(r.stdout.indexOf('api.example.com/b'));
     expect(r.stdout).toContain('хоста нет в fetch функции');
-    expect(r.stdout).toContain('! платформа загружена версия 2\n');
+    expect(r.stdout).toContain('! платформа  загружена версия 2\n');
     expect(r.stdout.split('\n').filter(Boolean)).toHaveLength(3);
     expect(r.stderr).toContain('pachca-app logs');
     expect(r.stderr).not.toContain('tasks.add');
     expect(api.requests.at(-1)!.path).toMatch(/\/logs\?n=10$/);
+  });
+
+  test('logs: видно, чьи права проверены, через какое приложение и кто всё начал', async () => {
+    const who = { initiator: '12', initiator_name: 'Мария Белова' };
+    api.logs.unshift(
+      { time: '2026-11-27T10:00:07Z', kind: 'pachca', text: 'user GET /chats', allowed: true, reason: '200', actor: '12', actor_name: 'Мария Белова', ...who },
+      { time: '2026-11-27T10:00:06Z', kind: 'schedule', text: 'pause 5f1c', allowed: true, actor: '12' },
+      { time: '2026-11-27T10:00:05Z', kind: 'api', text: 'sales.byRegion', allowed: true, actor: '77', via: 'crm1', via_name: 'Сделки', ...who },
+    );
+    const rows = (await run(['logs', '-n', '3'])).stdout.split('\n');
+    api.logs.splice(0, 3);
+    expect(rows[0]).toContain('sales.byRegion  [исполнитель 77, через Сделки, начал Мария Белова]');
+    expect(rows[1]).toContain('расписание pause 5f1c  [исполнитель 12]');
+    expect(rows[2]).toContain('200  [исполнитель Мария Белова]'); // начал он же, второй раз не назван
   });
 
   test('secret: значение из stdin, имена списком, удаление', async () => {

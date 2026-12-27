@@ -83,7 +83,7 @@ export interface FakeApi {
   url: string;
   apps: Map<string, FakeApp>;
   requests: Request[];
-  logs: { time: string; kind: string; text: string; allowed: boolean; reason?: string }[];
+  logs: { time: string; kind: string; text: string; allowed: boolean; reason?: string; actor?: string; actor_name?: string; via?: string; via_name?: string; initiator?: string; initiator_name?: string }[];
   sdk?: string;
   lose?: boolean;
   /** Чем плох ответ на предпросмотр: `lost` не пришёл, `ignored` это ответ без признака предпросмотра. */

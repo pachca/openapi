@@ -451,23 +451,42 @@ export async function pull(io: Io, a: Api, into: string, app: string, asked?: st
   );
 }
 
-const KIND_LABEL: Record<string, string> = { function: 'функция', fetch: 'сеть', pachca: 'Пачка', webhook: 'вебхук', csp: 'фронт', event: 'событие', platform: 'платформа', api: 'API', access: 'доступ' };
+const KIND_LABEL: Record<string, string> = { function: 'функция', fetch: 'сеть', pachca: 'Пачка', webhook: 'вебхук', csp: 'фронт', event: 'событие', platform: 'платформа', api: 'API', access: 'доступ', widget: 'виджет', schedule: 'расписание' };
+
+/** Запись журнала как в ответе API, в snake_case: сгенерированный `AppLogEntry` в camelCase. */
+interface LogRow extends Pick<AppLogEntry, 'time' | 'kind' | 'text' | 'allowed' | 'reason' | 'actor' | 'via' | 'initiator'> {
+  actor_name?: string;
+  via_name?: string;
+  initiator_name?: string;
+}
+
+/** Чьи права проверены, через какое приложение пришёл вызов и с чьего действия всё началось. */
+function whoOf(e: LogRow): string {
+  const actor = e.actor_name ?? e.actor;
+  const initiator = e.initiator_name ?? e.initiator;
+  return [
+    actor && `исполнитель ${actor}`,
+    e.via && `через ${e.via_name ?? e.via}`,
+    initiator && initiator !== actor && `начал ${initiator}`,
+  ].filter(Boolean).join(', ');
+}
 
 export async function logs(io: Io, a: Api, t: Target, opts: { n: number; follow: boolean }): Promise<void> {
   const c = colors(io);
   const o = colors(io, io.outTty);
   const app = appOf(io.cwd, a, t);
   const seen = new Set<string>();
-  const key = (e: AppLogEntry) => `${e.time}|${e.kind}|${e.text}`;
+  const key = (e: LogRow) => `${e.time}|${e.kind}|${e.text}`;
   const show = async (n: number) => {
-    const rows = await call<AppLogEntry[]>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/logs?n=${n}`);
+    const rows = await call<LogRow[]>(io, a, 'GET', `/apps/${encodeURIComponent(app)}/logs?n=${n}`);
     for (const e of rows.reverse()) {
       if (seen.has(key(e))) continue;
       seen.add(key(e));
       const time = new Date(e.time).toLocaleTimeString('ru-RU', { hour12: false });
       const mark = e.kind === 'platform' ? o.cyan('!') : e.allowed ? o.green('✔') : o.red('✖');
       const reason = e.reason ? o.dim(`  ${e.reason.replace(/\s+/g, ' ')}`) : '';
-      io.out(`  ${o.dim(time)} ${mark} ${o.cyan((KIND_LABEL[e.kind] ?? e.kind).padEnd(9))} ${e.text}${reason}\n`);
+      const who = whoOf(e);
+      io.out(`  ${o.dim(time)} ${mark} ${o.cyan((KIND_LABEL[e.kind] ?? e.kind).padEnd(10))} ${e.text}${reason}${who && o.dim(`  [${who}]`)}\n`);
     }
     return rows.length;
   };

@@ -4,6 +4,7 @@ import type { AppFunctionContract } from '../generated/pachca.js';
 import { BuildError, nodeBundle } from './internal.js';
 import { handleOf } from '../apps.js';
 import { APP_ID, APP_NAME, APP_NAME_HINT, handlersOf, type BuiltApp, type BuiltFunctions, type BuiltOtherApp } from '../app.js';
+import type { Problem } from '../problems.js';
 
 type Schema = Readonly<Record<string, unknown>>;
 
@@ -17,6 +18,8 @@ export interface ContractFunction {
   scopes?: string[];
   /** Коннекторы, в которые сотруднику нужно войти, и приложения, которым они принадлежат. */
   connectors?: { app_id: string; name: string; scopes: string[] }[];
+  /** Работает от имени сотрудника, бот её не вызовет. Бывает и без `scopes`, когда нужен только вход в коннектор. */
+  requires_user?: boolean;
 }
 
 export interface AppContract {
@@ -27,7 +30,7 @@ export interface AppContract {
 export type Contracts = Record<string, AppContract>;
 
 /** Открытая функция из `GET /apps/{id}/contract`. Поля с подчёркиванием как в ответе API: сгенерированный тип в camelCase. */
-export type LiveFunction = Omit<AppFunctionContract, 'connectors' | 'requiresUser' | 'requiresDirectUser'> & Pick<ContractFunction, 'connectors'> & { requires_direct_user?: boolean };
+export type LiveFunction = Omit<AppFunctionContract, 'connectors' | 'requiresUser' | 'requiresDirectUser'> & Pick<ContractFunction, 'connectors' | 'requires_user'> & { requires_direct_user?: boolean };
 /**
  * Открытые функции приложения по id. Не у кого спросить: `undefined`, если Пачка не ответила, или ошибка, если нет входа. Тогда
  * подойдёт сохранённый контракт. Отказ Пачки функция бросает.
@@ -59,6 +62,7 @@ function contractProblem(file: unknown): string | null {
     if (f.connectors !== undefined && !(Array.isArray(f.connectors) && f.connectors.every((c) => isObject(c) && typeof c.app_id === 'string' && typeof c.name === 'string' && isStrings(c.scopes)))) {
       return `connectors функции ${fn} это список коннекторов с app_id, name и scopes`;
     }
+    if (f.requires_user !== undefined && typeof f.requires_user !== 'boolean') return `requires_user функции ${fn} это true или false`;
   }
   return null;
 }
@@ -74,7 +78,11 @@ const contractOf = (f: LiveFunction): ContractFunction => ({
   returns: f.returns ?? {},
   ...(f.scopes?.length ? { scopes: f.scopes } : {}),
   ...(f.connectors?.length ? { connectors: f.connectors.map(({ app_id, name, scopes }) => ({ app_id, name, scopes: scopes ?? [] })) } : {}),
+  ...(f.requires_user ? { requires_user: true } : {}),
 });
+
+/** Функция работает от имени сотрудника: боту она закрыта. */
+const needsUser = (f: ContractFunction): boolean => Boolean(f.requires_user || f.scopes?.length || f.connectors?.length);
 
 // Сначала собираем apps.ts с теми же import.meta.env, что и сервер. Типы нужны до первой проверки TypeScript.
 export async function resolveContracts(dir: string, mode: string, define: Record<string, string>, load?: LoadContract, log?: (message: string) => void): Promise<Contracts> {
@@ -156,6 +164,21 @@ export function builtApps(contracts: Contracts, functions: BuiltFunctions): Buil
   return Object.keys(out).length ? out : undefined;
 }
 
+/** Функции стороны `bot`, которым нужен сотрудник без прав Пачки, например его вход в коннектор: из `app.json` этого не видно. */
+export function botCallProblems(contracts: Contracts, functions: BuiltFunctions): Problem[] {
+  return Object.entries(functions)
+    .flatMap(([name, f]) => handlersOf(name, f))
+    .flatMap(({ at, apps }) =>
+      Object.entries(apps ?? {}).flatMap(([app, sides]) =>
+        [...new Set(sides.bot)].flatMap((fn): Problem[] => {
+          const target = own(own(contracts, app)?.functions ?? {}, fn);
+          if (!target || target.scopes?.length || !needsUser(target)) return [];
+          return [{ place: { at, field: `apps.${app}.bot`, item: fn }, text: [`${at}: ${fn} работает от имени сотрудника, боту её не вызвать`] }];
+        }),
+      ),
+    );
+}
+
 export function contractWarnings(contracts: Contracts, functions: BuiltFunctions): string[] {
   const used = usedFunctions(functions);
   return Object.keys(contracts).filter((name) => !used.has(name)).map((name) => `apps.ts: ${name}App не используется ни одной функцией`);
@@ -210,7 +233,7 @@ export function contractTypes(contracts: Contracts): string {
     for (const [name, f] of Object.entries(functions)) {
       const [module = '', fn] = name.split('.');
       const docs = comment(f.docs);
-      const type = `{ kind: ${JSON.stringify(f.kind)}; args: ${fieldTypes(f.args)}; returns: Validator<${tsType(f.returns)}, false>${f.scopes?.length ? '; needsUser: true' : ''} }`;
+      const type = `{ kind: ${JSON.stringify(f.kind)}; args: ${fieldTypes(f.args)}; returns: Validator<${tsType(f.returns)}, false>${needsUser(f) ? '; needsUser: true' : ''} }`;
       modules.set(module, [...(modules.get(module) ?? []), `${docs ? `        /** ${docs} */\n` : ''}        ${JSON.stringify(fn)}: ${type};\n`]);
     }
     return `    ${JSON.stringify(id)}: {\n${[...modules].map(([module, fns]) => `      ${JSON.stringify(module)}: {\n${fns.join('')}      };\n`).join('')}    };\n`;

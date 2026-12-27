@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
-import { appEnvTypes, builtApps, contractTypes, contractWarnings, resolveContracts, type Contracts, type LoadContract } from './apps.js';
+import { appEnvTypes, botCallProblems, builtApps, contractTypes, contractWarnings, resolveContracts, type Contracts, type LoadContract } from './apps.js';
 import { compilerOptions, isFile, tscBin, walk } from './files.js';
 import {
   BuildError, bundleError, bundleInputs, buildFront, envDefine, fixViewport, INLINE, introspect, nodeBundle, refuseStatic, type FunctionInfo, type Introspected,
@@ -237,7 +237,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
 }
 
 function analyzedProblems(a: Analyzed, limits: KnownLimits): Problem[] {
-  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables), limits.values)];
+  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables), limits.values), ...botCallProblems(a.contracts, a.intro.functions)];
 }
 
 function analyzedWarnings(a: Analyzed): string[] {

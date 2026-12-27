@@ -9,11 +9,12 @@ import errors from '../contract/errors.json' with { type: 'json' };
 import { app, appsByName, bindApps, registerContracts, type AppsTransport, type RegisteredFunction } from '../src/apps.ts';
 import type { BuiltFunction } from '../src/app.ts';
 import {
-  appEnvTypes, builtApps, compatible, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, resolveContracts, usedFunctions,
+  appEnvTypes, botCallProblems, builtApps, compatible, contractTypes, contractWarnings, IGNORED_KEYWORDS, plainText, resolveContracts, usedFunctions,
   type AppContract, type ContractFunction, type ContractShape,
 } from '../src/build/apps.ts';
 import { envDefine } from '../src/build/internal.ts';
 import { declaredCtx } from '../src/client.ts';
+import { problemText } from '../src/problems.ts';
 import { AppCallError, AppError, v } from '../src/server.ts';
 import { same } from './contract.ts';
 
@@ -234,6 +235,27 @@ declare module "@pachca/app-sdk/server" {
 
 registerContracts(${JSON.stringify({ lzvwvexo2ccq: shapes }, null, 2)});
 `);
+  });
+
+  test('функция только с коннектором закрыта боту в типах и в проверке', async () => {
+    const dir = folder('export const metabaseApp = app({ id: "lzvwvexo2ccq" })');
+    const live = { fn: 'reports.issues', kind: 'action' as const, args: O({}), returns: N, docs: 'Ошибки', callers: { api: true, ui: false }, audiences: [] };
+    const sentry = [{ app_id: 'lzvwvexo2ccq', name: 'sentry', scopes: ['org:read'] }];
+    const contracts = await resolveContracts(dir, 'production', {}, async () => [{ ...live, requires_user: true, connectors: sentry }, { ...live, fn: 'reports.open' }]);
+    expect(contracts.metabase!.functions['reports.issues']).toEqual({ kind: 'action', docs: 'Ошибки', args: O({}), returns: N, connectors: sentry, requires_user: true });
+    expect(await resolveContracts(dir, 'production', {})).toEqual(contracts);
+    const text = contractTypes(contracts);
+    expect(text).toContain('"issues": { kind: "action"; args: {}; returns: Validator<null, false>; needsUser: true };');
+    expect(text).toContain('"open": { kind: "action"; args: {}; returns: Validator<null, false> };');
+
+    const job: BuiltFunction = { kind: 'job', docs: 'x', type: 'action', steps: { save: { docs: 'x', type: 'action', apps: { metabase: { bot: ['reports.issues'] } } } } };
+    const problems = botCallProblems(contracts, {
+      'a.b': action({ metabase: { bot: ['reports.issues', 'reports.open'] } }), 'a.c': action({ metabase: { user: ['reports.issues'] } }), 'a.d': job,
+    });
+    expect(problems.map((p) => problemText(p))).toEqual(['a.b', 'a.d, шаг save'].map((at) => `${at}: reports.issues работает от имени сотрудника, боту её не вызвать`));
+    expect(problems[1]!.place).toEqual({ at: 'a.d, шаг save', field: 'apps.metabase.bot', item: 'reports.issues' });
+    // Права Пачки видны в app.json, об этой функции скажет его проверка
+    expect(botCallProblems({ metabase: METABASE }, { 'a.b': action({ metabase: { bot: ['reports.sql'] } }) })).toEqual([]);
   });
 
   test('описание и имена чужого приложения не выходят из комментария и строк', () => {

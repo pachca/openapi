@@ -6339,7 +6339,7 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
 
-        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the job runs the version will end in `queue` and the functions of other apps it will affect in `affected`. If the version needs consent to its scopes, `approve` holds their fingerprint. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `incompatible` code after it.
+        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the entry points in `entries`, their changes since the current version in `diff`, the database changes the version will make in `migrations`, the job runs it will end in `queue` and the functions of other apps it will affect in `affected`. The fingerprint of the build scopes is in `hash`, and if they need consent, in `approve` too. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `incompatible` code after it.
 
         A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`, the runs the version will end in `queue`, the affected apps in `affected`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
@@ -6526,7 +6526,7 @@ actions:
       description: "Upload even if the current version is not `base_version`. Changes made from another folder are lost, and repeating such an upload makes one more version."
   - target: $.components.schemas.AppVersionRequest.properties.preview
     update:
-      description: "Preview: the same checks, but the version is not uploaded. The response has `preview: true`, the scopes marked with what changed, the runs the version ends and the apps it affects."
+      description: "Preview: the same checks, but the version is not uploaded. The response has `preview: true`, the scopes marked with what changed, the entry points, the database changes, the runs the version ends and the apps it affects."
   - target: $.components.schemas.AppPermissionItem
     update:
       description: "A scope, host or event of the app shown to a person, marked relative to the previous version"
@@ -6604,16 +6604,22 @@ actions:
       description: "Number of the new current version. For a preview, the number it will get."
   - target: $.components.schemas.AppRelease.properties.hash
     update:
-      description: "Scopes fingerprint of the uploaded version"
+      description: "Scopes fingerprint of the uploaded version. For a preview, the scopes fingerprint of this build."
   - target: $.components.schemas.AppRelease.properties.approve
     update:
       description: "Preview only: the scopes fingerprint to pass in `approve` when a person has confirmed the changes. No field: no consent is needed."
   - target: $.components.schemas.AppRelease.properties.items
     update:
       description: "Scopes, hosts and events of the version, marked with what changed since the previous one"
+  - target: $.components.schemas.AppRelease.properties.entries
+    update:
+      description: "Preview only: entry points of the build with scopes along the whole call chain. Internal functions are not listed, their scopes are in the chains of their callers."
+  - target: $.components.schemas.AppRelease.properties.diff
+    update:
+      description: "Preview only: changes of entry points since the current version. In the first version every entry point is `added`."
   - target: $.components.schemas.AppRelease.properties.migrations
     update:
-      description: "What changed in the app database, lines to show to a person. Empty if the schema did not change. A preview has no such field."
+      description: "What changed in the app database, lines to show to a person. For a preview, what will change after the upload. Empty if the schema does not change."
   - target: $.components.schemas.AppRelease.properties.warnings
     update:
       description: "Warnings for the author, for example about a build on a protocol version that is going out of date"

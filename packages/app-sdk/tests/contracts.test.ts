@@ -3,11 +3,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import type { BuiltFunction } from '../src/app.ts';
-import { DEFAULT_API } from '../src/cli/api.ts';
+import { AuthError, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { CliError } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { saveState } from '../src/cli/state.ts';
-import { botAccess, connectedBotProblems, contractLoader, requireBotAccess } from '../src/cli/contracts.ts';
+import { botAccess, connectedBotProblems, contractLoader, onlineCheck, reasonText, requireBotAccess } from '../src/cli/contracts.ts';
+import { DEFAULT_LIMITS } from '../src/limits.ts';
 import { resolveContracts } from '../src/build/apps.ts';
 import { api, cliError, fakeIo, type Call } from './io.ts';
 
@@ -28,7 +29,7 @@ const FUNCTIONS = [
   live('reports.screen', 'query', { callers: { ui: true, api: false } }),
 ];
 
-type Reply = object | null | { refuse: number; code?: string } | 'offline';
+type Reply = object | null | { refuse: number; code?: string } | 'offline' | 'no login';
 /** Папка приложения и Пачка: ответ `data` по адресу, `refuse` это отказ API, `offline` обрыв. */
 function setup(over: Record<string, Reply> = {}, opts: { own?: boolean; login?: boolean } = {}) {
   const replies: Record<string, Reply> = {
@@ -42,6 +43,7 @@ function setup(over: Record<string, Reply> = {}, opts: { own?: boolean; login?: 
   const exec = (c: Call) => {
     if (c.args[0] === '--version') return opts.login === false ? { missing: true, status: null } : { stdout: '@pachca/cli/0.0.0 darwin-arm64\n' };
     const r = replies[c.args[2]!];
+    if (r === 'no login') return cliError({ error: 'Token not found', type: 'PACHCA_AUTH_ERROR', code: null });
     if (r === 'offline') return cliError({ error: 'timeout', type: 'PACHCA_TIMEOUT_ERROR', code: null });
     if (r === undefined) return cliError({ error: 'system: Не найдено', field: 'system', code: 404, type: 'PACHCA_API_ERROR', validation_code: 'not_found' });
     if (r && 'refuse' in r) return cliError({ error: 'system: Отказ', field: 'system', code: r.refuse, type: 'PACHCA_API_ERROR', validation_code: r.code });
@@ -307,4 +309,113 @@ test('проверяются все объявленные права подкл
   const unused = setup();
   expect(await connectedBotProblems(unused.io, api, OWN, {})).toEqual([]);
   expect(unused.routes()).toEqual([]);
+});
+
+describe('онлайн-проверка в check', () => {
+  const LIMITS = `/apps/${OWN}/limits`;
+  const CONTRACT = 'контракт metabaseApp';
+  const openRules = [{ users: [BOT] }];
+  const OPEN: Record<string, Reply> = {
+    [LIMITS]: { ...DEFAULT_LIMITS, source: 'default' },
+    [`/apps/${ID}/access`]: { rules: openRules },
+    [`/apps/${ID}/audiences`]: [{ key: 'analysts', name: 'А', docs: 'Б', rules: openRules }],
+    [`/apps/${OWN}/bots`]: [{ name: 'quiz', active: true, scopes: ['messages:create'] }],
+  };
+  const QUIZ = { quiz: { scopes: ['messages:create'] } };
+
+  /** Как `check`: контракты, лимиты, потом боты. */
+  async function verify(t: Fixture, functions: Record<string, BuiltFunction> = BY_BOT, bots: typeof QUIZ | undefined = QUIZ) {
+    const online = onlineCheck(t.io, () => resolveApi(t.io, {}), { mode: 'production' });
+    const contracts = await resolveContracts(t.dir, 'production', {}, online.loadContract);
+    const limits = await online.loadLimits();
+    await online.checkBots(functions, bots);
+    return { contracts, limits, ...online.result() };
+  }
+
+  test('всё сверено: причин и нехватки нет, каждый адрес спрошен один раз', async () => {
+    const t = setup(OPEN);
+    t.bind();
+    const r = await verify(t);
+    expect(r).toMatchObject({ status: 'full', reasons: [], problems: [], limits: { source: 'default', values: DEFAULT_LIMITS } });
+    expect(t.routes().sort()).toEqual([
+      `GET /apps/${ID}/access`, `GET /apps/${ID}/audiences`, `GET /apps/${ID}/contract`, `GET /apps/${OWN}`, `GET /apps/${OWN}/bots`, `GET ${LIMITS}`,
+    ].sort());
+  });
+
+  test('нет сети: сохранённый контракт подходит, но всё несверенное названо с причиной', async () => {
+    const t = setup(OPEN);
+    t.bind();
+    const online = await verify(t);
+    for (const path of Object.keys(t.replies)) t.replies[path] = 'offline';
+    const r = await verify(t);
+    expect(r.contracts).toEqual(online.contracts);
+    expect(r).toMatchObject({ status: 'skipped', problems: [], limits: undefined });
+    expect(r.reasons).toEqual([
+      { kind: 'network', text: expect.stringContaining('Пачка не ответила'), who: 'Повторите npx pachca-app check позже', unchecked: [CONTRACT, 'лимиты пространства', 'доступ бота к metabaseApp', 'подключения ботов'] },
+    ]);
+  });
+
+  test('не ответил один адрес: проверка частичная, остальное сверено', async () => {
+    const t = setup({ ...OPEN, [LIMITS]: { refuse: 503, code: 'service_unavailable' } });
+    t.bind();
+    const r = await verify(t);
+    expect(r.status).toBe('partial');
+    expect(r.reasons).toMatchObject([{ kind: 'network', text: expect.stringContaining('Пачка ответила ошибкой'), unchecked: ['лимиты пространства'] }]);
+    const known = { values: DEFAULT_LIMITS, source: 'company' as const };
+    expect(reasonText(r.reasons[0]!, known)).toContain('Не сверено: лимиты пространства (взяты значения по умолчанию). Повторите');
+    expect(reasonText(r.reasons[0]!, { ...known, receivedAt: '2026-12-27T10:00:00.000Z' })).toContain('лимиты пространства (взяты сохранённые 27.12.2026)');
+  });
+
+  test.each([
+    ['CLI Пачки не установлен', false, 'CLI Пачки не установлен'],
+    ['в CLI Пачки нет входа', true, 'нет входа в CLI Пачки или он истёк'],
+  ])('%s: check не падает, причина и кто может войти названы отдельно', async (_, login, text) => {
+    const first = setup(OPEN);
+    first.bind();
+    await verify(first);
+    const t = setup(Object.fromEntries(Object.keys(OPEN).concat(ENDPOINT).map((path) => [path, 'no login' as const])), { login });
+    t.bind();
+    cpSync(join(first.dir, '_generated'), join(t.dir, '_generated'), { recursive: true });
+    const r = await verify(t);
+    expect(r.contracts.metabase!.functions).toHaveProperty(['reports.sql']);
+    expect(r).toMatchObject({ status: 'skipped', problems: [] });
+    expect(r.reasons).toEqual([{ kind: 'login', text, who: expect.stringContaining('владелец или администратор'), unchecked: [CONTRACT, 'лимиты пространства', 'доступ бота к metabaseApp', 'подключения ботов'] }]);
+  });
+
+  test('нет входа и нет сохранённого контракта: отказ объясняет, как войти', async () => {
+    const t = setup({ ...OPEN, [ENDPOINT]: 'no login' });
+    t.bind();
+    await expect(verify(t)).rejects.toThrow(AuthError);
+    await expect(verify(t)).rejects.toThrow('pachca auth login');
+  });
+
+  test('Пачка отказала в доступе: контракт из кеша не берётся, у лимитов причина и кто даёт права', async () => {
+    const t = setup(OPEN);
+    t.bind();
+    await verify(t);
+    t.replies[LIMITS] = { refuse: 403, code: 'not_authorized' };
+    const r = await verify(t);
+    expect(r.status).toBe('partial');
+    expect(r.reasons).toMatchObject([{ kind: 'access', who: expect.stringContaining('у владельца и администраторов'), unchecked: ['лимиты пространства'] }]);
+    t.replies[ENDPOINT] = { refuse: 403, code: 'not_authorized' };
+    await expect(verify(t)).rejects.toThrow('владелец и администраторы');
+  });
+
+  test('приложение ещё не создано: Пачку не спрашивают, это отдельная причина', async () => {
+    const t = setup(OPEN, { own: false });
+    const r = await verify(t, {}, QUIZ);
+    expect(r).toMatchObject({ status: 'skipped', reasons: [{ kind: 'app', who: expect.stringContaining('npx pachca-app ship'), unchecked: ['лимиты пространства', 'подключения ботов'] }] });
+    expect(t.execs).toEqual([]);
+  });
+
+  test('закрытая функция и неподключённый бот это разные отказы, в каждом сказано, кто исправит', async () => {
+    const t = setup({ ...OPEN, [`/apps/${ID}/access`]: { rules: [{ roles: ['admin'] }] }, [`/apps/${OWN}/bots`]: [] });
+    t.bind();
+    const r = await verify(t);
+    expect(r.status).toBe('full');
+    expect(r.problems).toMatchObject([
+      { kind: 'binding', text: expect.stringMatching(/Бот quiz не подключён\. Попросите администратора/) },
+      { kind: 'access', text: expect.stringMatching(/не открыты reports\.saved, reports\.refresh \(metabase\)[\s\S]*Владелец или администратор выполняет:[\s\S]*update-access/) },
+    ]);
+  });
 });

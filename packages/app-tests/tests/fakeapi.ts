@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import limits from '@pachca/app-sdk/contract/limits.json' with { type: 'json' };
 
 export const TOKEN = 'good-token';
 
@@ -87,6 +88,8 @@ export interface FakeApi {
   create?: 'lost' | 'unreachable' | 'invalid' | 'denied' | 'broken' | 'unset';
   /** Чем отвечает GET /apps/{id}, если приложение создал другой вход. */
   hidden?: { status: number; code: string; message: string };
+  /** Лимиты пространства, без поля как у платформы. `unreachable`: ответа нет. */
+  limits?: Record<string, number | string> | 'unreachable';
   /** Отказ 403 методу исходников. */
   denied?: { code: string; message: string };
   close(): Promise<void>;
@@ -199,6 +202,10 @@ export async function fakeApi(): Promise<FakeApi> {
       if (app.functions === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Нет связи с Пачкой');
       if (app.functions === 'down') return refuse(res, 503, 'service_unavailable', 'Платформа приложений недоступна');
       return app.version ? send(res, 200, { data: app.functions ?? [] }) : refuse(res, 404, 'not_found', 'Версий нет');
+    }
+    if (sub === 'limits') {
+      if (api.limits === 'unreachable') return refuse(res, 502, 'service_unavailable', 'Нет связи с Пачкой');
+      return send(res, 200, { data: api.limits ?? { ...limits.defaults, source: 'default' } });
     }
     if (sub === 'access') return send(res, 200, { data: app.access ?? { rules: [] } });
     if (sub === 'audiences') return send(res, 200, { data: app.audiences ?? [] });

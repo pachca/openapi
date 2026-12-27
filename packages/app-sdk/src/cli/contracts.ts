@@ -1,10 +1,12 @@
 import type { BuiltFunctions } from '../app.js';
 import { plainText, usedFunctions } from '../build/apps.js';
 import { BuildError } from '../build/internal.js';
+import { limitsOf, usedLimitsText, type KnownLimits, type LoadLimits } from '../build/limits.js';
 import type { AppFunctionContract } from '../generated/pachca.js';
-import { ApiError, call, type Api } from './api.js';
+import { ApiError, apiUrl, AuthError, call, type Api } from './api.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { modeOf, target } from './state.js';
+import { INSTALL, LOGIN } from './setup.js';
 import { quote } from './text.js';
 
 /** Приложение из `GET /apps/{id}`. Поля как в ответе API, в snake_case. */
@@ -25,10 +27,18 @@ const missing = (e: unknown) => e instanceof ApiError && e.status === 404;
 /** Сверить не вышло из-за входа: нет CLI Пачки, входа или прав. Остальное значит, что Пачка не ответила. */
 const needsLogin = (e: unknown) => e instanceof CliError || (e instanceof ApiError && (e.status === 401 || e.status === 403));
 
+const contractOf = (name: string) => `контракт ${name}App`;
+
 type Live = Map<string, { id: string; functions: AppFunctionContract[] }>;
 
-/** Один снимок на команду, в том числе для двух фаз ship. Только сетевой сбой разрешает локальный кеш. */
-export function contractLoader(io: Io, api: () => Promise<Api>, required = false) {
+/** Чего не удалось сверить с Пачкой и почему. */
+type Skipped = (what: string, e: unknown) => undefined;
+
+/**
+ * Один снимок на команду, в том числе для двух фаз ship. Сохранённый контракт подходит, только когда Пачку не спросить: нет сети
+ * или входа. Её отказ останавливает проверку.
+ */
+export function contractLoader(io: Io, api: () => Promise<Api>, required = false, skipped?: Skipped) {
   const live: Live = new Map();
   let resolved: Promise<Api> | undefined;
   async function loadContract(id: string, name: string) {
@@ -46,10 +56,12 @@ export function contractLoader(io: Io, api: () => Promise<Api>, required = false
       return functions;
     } catch (e) {
       if (missing(e)) throw new BuildError(`${name}App (${id}): приложения нет в этом пространстве или у него нет версии`);
-      if (e instanceof ApiError && e.lost) {
-        if (!required) return undefined;
-        throw new CliError(`${e.message}\n${name}App: для публикации нужно проверить контракт онлайн`, EXIT.network);
+      const lost = e instanceof ApiError && e.lost;
+      if (!required && (lost || (e instanceof AuthError && !e.refused))) {
+        skipped?.(contractOf(name), e);
+        return lost ? undefined : (e as AuthError);
       }
+      if (lost) throw new CliError(`${(e as ApiError).message}\n${name}App: для публикации нужно проверить контракт онлайн`, EXIT.network);
       throw e;
     }
   }
@@ -148,4 +160,117 @@ export async function connectedBotProblems(io: Io, api: Api, id: string | undefi
     if (!bot?.active) return [`Бот ${name} не подключён. Попросите администратора с правом выпуска токена подключить бота в настройках приложения.`];
     return scopes.filter((s) => !bot.scopes.includes(s)).map((s) => `Подключению бота ${name} не выдано право ${s}. Уберите его из объявления или попросите администратора расширить доступ.`);
   });
+}
+
+/** Лимиты, которые действуют у приложения папки. Без ответа `check` берёт сохранённые или значения по умолчанию. */
+export function limitsLoader(io: Io, api: () => Promise<Api>, opts: { mode: string; app?: string }, skipped: Skipped): LoadLimits {
+  return async () => {
+    const { id, pending } = target(io.cwd, apiUrl(io), opts);
+    if (!id || pending) return skipped(LIMITS, NO_APP);
+    try {
+      const limits = limitsOf(await call(io, await api(), 'GET', appPath(id, '/limits'), undefined, { timeout: VERIFY_TIMEOUT, retry: false }));
+      return limits ?? skipped(LIMITS, new Error('в ответе нет лимитов'));
+    } catch (e) {
+      return skipped(LIMITS, e);
+    }
+  };
+}
+
+const LIMITS = 'лимиты пространства';
+const NO_APP = Symbol('приложение ещё не создано');
+
+/** Почему часть проверки не выполнена. */
+export interface OnlineReason {
+  /** `login` нет входа, `access` вход есть, а прав нет, `app` приложение ещё не создано, `network` Пачка не ответила. */
+  kind: 'login' | 'access' | 'app' | 'network';
+  text: string;
+  /** Кто это исправит и чем. */
+  who: string;
+  /** Что из-за этого не сверено. */
+  unchecked: string[];
+}
+
+/** Чего приложению не хватает по ответам Пачки: `access` функция закрыта боту, `binding` бот не подключён. С этим версию не загрузить. */
+export interface OnlineProblem {
+  kind: 'access' | 'binding';
+  text: string;
+}
+
+export interface OnlineCheck {
+  /** `full` сверено всё, `partial` часть, `skipped` ничего. */
+  status: 'full' | 'partial' | 'skipped';
+  reasons: OnlineReason[];
+  problems: OnlineProblem[];
+}
+
+function reasonOf(e: unknown): Omit<OnlineReason, 'unchecked'> {
+  if (e === NO_APP) return { kind: 'app', text: 'приложение ещё не создано', who: 'Создаст его первая загрузка: npx pachca-app ship' };
+  if (e instanceof AuthError && e.kind === 'login')
+    return { kind: 'login', text: e.reason, who: `Войти может владелец или администратор пространства: ${INSTALL}, затем ${LOGIN}` };
+  if (needsLogin(e) || missing(e))
+    return { kind: 'access', text: e instanceof AuthError ? e.reason : (e as Error).message, who: 'Доступ есть у владельца и администраторов пространства: войдите под ними или попросите их' };
+  const failed = e instanceof ApiError && !e.lost && e.status > 0;
+  return { kind: 'network', text: `${failed ? 'Пачка ответила ошибкой' : 'Пачка не ответила'}: ${(e as Error).message}`, who: 'Повторите npx pachca-app check позже' };
+}
+
+/** Причина одной строкой: что случилось, что не сверено и кто это исправит. */
+export const reasonText = (r: OnlineReason, limits?: KnownLimits): string =>
+  `${r.text}. Не сверено: ${r.unchecked.map((what) => (what === LIMITS && limits ? `${what} (${usedLimitsText(limits)})` : what)).join(', ')}. ${r.who}`;
+
+/** Онлайн-часть `check`: свежие контракты, лимиты, доступ и подключения ботов. Чего сверить не вышло, остаётся в итоге с причиной. */
+export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: string; app?: string }) {
+  let resolved: Promise<Api> | undefined;
+  const connect = () => (resolved ??= api());
+  const reasons: OnlineReason[] = [];
+  const problems: OnlineProblem[] = [];
+  let checked = 0;
+  const skipped: Skipped = (what, e) => {
+    const reason = reasonOf(e);
+    const same = reasons.find((r) => r.kind === reason.kind);
+    if (same) same.unchecked.push(what);
+    else reasons.push({ ...reason, unchecked: [what] });
+    return undefined;
+  };
+  const contracts = contractLoader(io, connect, false, skipped);
+  const loadLimits = limitsLoader(io, connect, opts, skipped);
+
+  /** Подключения ботов и доступ бота приложения к функциям других приложений. */
+  async function checkBots(functions: BuiltFunctions, bots: Readonly<Record<string, { scopes: readonly string[] }>> | undefined): Promise<void> {
+    const byBot = [...usedFunctions(functions, 'bot')].filter(([, fns]) => fns.size).map(([name]) => name);
+    for (const name of byBot.filter((n) => !contracts.live.has(n))) reasons.find((r) => r.unchecked.includes(contractOf(name)))?.unchecked.push(`доступ бота к ${name}App`);
+    const connected = Object.keys(bots ?? {}).length > 0;
+    const verified = byBot.some((n) => contracts.live.has(n));
+    if (!connected && !verified) return;
+    const what = [...(connected ? ['подключения ботов'] : []), ...(verified ? ['доступ бота к другим приложениям'] : [])].join(', ');
+    try {
+      const { id, pending } = target(io.cwd, apiUrl(io), opts);
+      if (!id || pending) return skipped(what, NO_APP);
+      const a = await connect();
+      if (connected) problems.push(...(await connectedBotProblems(io, a, id, bots)).map((text) => ({ kind: 'binding' as const, text })));
+      if (verified) {
+        const own = await ownApp(io, a, opts);
+        if (!own?.bot_id) return skipped('доступ бота к другим приложениям', NO_APP);
+        problems.push(...(await closedToBot(io, a, own.bot_id, functions, contracts.live)).map((text) => ({ kind: 'access' as const, text })));
+      }
+      checked++;
+    } catch (e) {
+      if (!(e instanceof ApiError || e instanceof CliError)) throw e;
+      skipped(what, e);
+    }
+  }
+
+  return {
+    loadContract: contracts.loadContract,
+    loadLimits: async () => {
+      const limits = await loadLimits();
+      if (limits !== undefined) checked++;
+      return limits;
+    },
+    checkBots,
+    result: (): OnlineCheck => ({
+      status: !reasons.length ? 'full' : checked || contracts.live.size ? 'partial' : 'skipped',
+      reasons,
+      problems,
+    }),
+  };
 }

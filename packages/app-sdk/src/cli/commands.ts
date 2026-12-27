@@ -11,7 +11,7 @@ import { KIND_TEXT, ownChanges, rightsRows, shipReport, type EntryMatch, type Sh
 import { appOf, forget, modeOf, saveState, target } from './state.js';
 import { command, plural, quote, type Flags } from './text.js';
 import { SdkOutdated } from './update.js';
-import { connectedBotProblems, contractLoader, requireBotAccess } from './contracts.js';
+import { connectedBotProblems, contractLoader, limitsLoader, onlineCheck, reasonText, requireBotAccess } from './contracts.js';
 
 interface Target {
   mode: string;
@@ -24,32 +24,32 @@ const warnReport = (io: Io, report: ShipReport, text: string) => {
   warn(io, text);
 };
 
+/** Сколько мест с вычисляемыми значениями назвать, остальные числом. */
+const SHOWN = 5;
+
+const PROBLEM_TITLE = { access: 'Приложению не хватает доступа', binding: 'Не подключены боты' } as const;
+
 export async function runCheck(io: Io, mode: string, auth: { profile?: string } = {}): Promise<boolean> {
   const c = colors(io);
-  const contracts = contractLoader(io, () => resolveApi(io, auth));
-  const r = await check(io.cwd, { mode, loadContract: contracts.loadContract, functions: true, log: (m) => warn(io, m) });
-  const problems = [...r.problems];
-  if (r.ok && r.functions) {
-    if (r.bots || Object.values(r.functions).some((f) => Object.values(f.apps ?? {}).some((s) => s.bot?.length))) {
-      try {
-        const a = await resolveApi(io, auth);
-        const opts = { mode };
-        const { id } = target(io.cwd, a.url, opts);
-        if (id) {
-          problems.push(...await connectedBotProblems(io, a, id, r.bots));
-          await requireBotAccess(io, a, opts, r.functions, contracts.live, (m) => warn(io, m), 'npx pachca-app check');
-        } else warn(io, 'Нет id приложения, проверка подключений ботов пропущена');
-      } catch (e) {
-        if (e instanceof CliError && e.exitCode === EXIT.refused) problems.push(e.message);
-        else warn(io, `Проверка ботов не выполнена. Для полной проверки требуется доступ к API: ${String(e)}`);
-      }
-    }
+  const online = onlineCheck(io, () => resolveApi(io, auth), { mode });
+  const r = await check(io.cwd, { mode, loadContract: online.loadContract, loadLimits: online.loadLimits, functions: true, log: (m) => warn(io, m) });
+  if (r.ok && r.functions) await online.checkBots(r.functions, r.bots);
+  if (r.dynamic?.length) {
+    const rest = r.dynamic.length - SHOWN;
+    io.err(`  ${c.dim('·')} Часть времени и аргументов вычисляет код, их проверит платформа при исполнении: ${r.dynamic.slice(0, SHOWN).join(', ')}${rest > 0 ? ` и ещё ${rest}` : ''}\n`);
   }
-  if (!problems.length) {
-    io.err(`  ${c.green('✔')} Проверка прошла\n`);
+  const result = online.result();
+  const partial = result.status !== 'full';
+  const reasons = result.reasons.map((x) => `    ${reasonText(x, r.limits)}\n`).join('');
+  if (r.ok && !result.problems.length) {
+    io.err(`  ${c.green('✔')} Проверка прошла${partial ? `, но неполная:\n${reasons}` : '\n'}`);
     return true;
   }
-  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${problems.join('\n')}\n`);
+  const missing = (['access', 'binding'] as const).flatMap((kind) => {
+    const list = result.problems.filter((p) => p.kind === kind);
+    return list.length ? [`${PROBLEM_TITLE[kind]}:\n${list.map((p) => p.text).join('\n')}`] : [];
+  });
+  io.err(`  ${c.red('✖')} Проверка не прошла:\n\n${[...(r.ok ? [] : [r.problems.join('\n')]), ...missing].join('\n\n')}\n${partial ? `\n  Проверка неполная:\n${reasons}` : ''}`);
   return false;
 }
 
@@ -94,7 +94,11 @@ export async function ship(io: Io, a: Api, opts: ShipOptions, report = shipRepor
   };
   const { loadContract, live } = contractLoader(io, async () => a, true);
   const functions = await step(io, 'Проверка', async (log) => {
-    const r = await check(dir, { loadContract, mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
+    const loadLimits = limitsLoader(io, async () => a, opts, (_, e) => {
+      if (e instanceof Error) warnings.push(`Лимиты пространства не получены, действующие применит платформа: ${e.message}`);
+      return undefined;
+    });
+    const r = await check(dir, { loadContract, loadLimits, mode: opts.mode, functions: true, log: (m) => void warnings.push(m) });
     if (!r.ok) {
       for (const p of r.problems) log(p);
       throw new CliError('Проверка не прошла: исправьте ошибки выше и повторите', EXIT.check, { problems: r.problems });

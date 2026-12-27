@@ -34,6 +34,32 @@ export {
 /** Контракты приложений из `apps.ts` по id: их записывает `npx pachca-app check` в `_generated/apps.ts`. */
 export interface AppContracts {}
 
+/**
+ * Подсказки полей с действующими лимитами платформы: их пишет в `_generated/server.ts` команда `npx pachca-app check`. `T` это тип
+ * самого поля.
+ */
+export interface LimitHints<T> {}
+/** Те же поля без чисел, пока `_generated` нет. */
+interface PlainHints<T> {
+  args: {
+    /** Вход функции: из этих полей выводятся типы `args` обработчика. */
+    args: T;
+  };
+  returns: {
+    /** Итог функции. */
+    returns: T;
+  };
+  handler: { handler: T };
+  jobHandler: { handler: T };
+  delay: JobDelay;
+  fetch: {
+    /** Запрос к хосту из `fetch` функции. */
+    readonly fetch: T;
+  };
+}
+// Поле объявлено в одном месте целиком: у поля, собранного из двух объявлений, редактор показывает подсказку не всегда.
+type Hinted<K extends keyof PlainHints<unknown>, T = never> = K extends keyof LimitHints<T> ? LimitHints<T>[K] : PlainHints<T>[K];
+
 export type IndexMap = Record<string, readonly string[]>;
 
 export interface Table<F extends FieldsDef = FieldsDef, I extends IndexMap = IndexMap> {
@@ -464,12 +490,12 @@ export interface JobInfo {
 /** `ctx.job`: текущий запуск, переход к шагам `Steps` и вызов вложенных заданий из `calls` и `apps`. */
 export interface JobCtx<Steps, Calls extends string> extends JobInfo {
   /** Переход к шагу этого задания: `return ctx.job.next("save", args)`. Без `return` ничего не происходит. */
-  next<N extends keyof Steps & string>(step: N, args: Steps[N] extends FieldsDef ? NextArgs<Infer<Steps[N]>> : never, options?: JobDelay): JobNext;
+  next<N extends keyof Steps & string>(step: N, args: Steps[N] extends FieldsDef ? NextArgs<Infer<Steps[N]>> : never, options?: Hinted<"delay">): JobNext;
   /**
    * Вложенное задание: `return ctx.job.call(internal.reports.collect, args)` или одно поле в аргументах `ctx.job.next`. Цель это
    * ссылка из `calls` или `ctx.apps(crmApp).user.sales.collect` из `apps`.
    */
-  call<A, R>(job: FunctionRef<"job", A, R, Calls> | AppJob<A, R>, args: NoInfer<A>, options?: JobDelay): JobCall<R>;
+  call<A, R>(job: FunctionRef<"job", A, R, Calls> | AppJob<A, R>, args: NoInfer<A>, options?: Hinted<"delay">): JobCall<R>;
 }
 
 /**
@@ -580,7 +606,7 @@ export type CallsCtx<C> = Present<RunNames<C>> extends false
 
 /** `ctx.fetch` по `fetch`: только `https://` на объявленные хосты, в том числе хосты коннекторов. Ключ подключения и токен сотрудника платформа добавит сама. */
 export type FetchCtx<F> =
-  Present<HostOf<F>> extends false ? {} : { readonly fetch: (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse> };
+  Present<HostOf<F>> extends false ? {} : Hinted<"fetch", (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse>>;
 
 /**
  * `ctx.pachca` по `pachca`: `bot` от бота приложения, `user` от имени пользователя (после его согласия). Методы и типы из
@@ -753,18 +779,13 @@ type DeclaredDef<D, K extends FunctionKind, V, U> = D & (K extends "action" ? { 
  */
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends "query" | "mutation" | "action"> {
   <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
-    def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & {
-      args: A;
-      returns: Validator<R, boolean>;
-      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>;
-    }
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & Hinted<"args", A> & Hinted<"returns", Validator<R, boolean>> &
+      Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>>
   ): DeclaredDef<Def<Kind, Infer<A>, R>, Kind, V, NeedsUser<P, Ap, F>>;
   <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
     this: KnownResult<R>,
-    def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & {
-      args: A;
-      handler: (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => R | Promise<R>;
-    } & WithoutReturns
+    def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & Hinted<"args", A> &
+      Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => R | Promise<R>> & WithoutReturns
   ): DeclaredDef<Def<Kind, Infer<A>, Awaited<R>>, Kind, V, NeedsUser<P, Ap, F>>;
 }
 
@@ -813,20 +834,17 @@ type ResultOf<R> = R extends JobCall<infer X> ? X : Exclude<R, JobNext>;
 interface JobBuilder<S extends Schema, Api, Names extends string> {
   <A extends FieldsDef, R, const T extends HandlerType, const Db = {}, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<JobCaps["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined,
     const SA extends Record<string, FieldsDef> = {}, const ST extends Record<string, HandlerType> = {}, const SDb = {}, const SFl = {}, const SP = {}, const SF = {}, const SC = {}, const SAp = {}, const SSch = {}>(
-    def: DeclInput<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, Names> & ByType<T, Names> & Visibility<"job", V> & {
+    def: DeclInput<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, Names> & ByType<T, Names> & Visibility<"job", V> & Hinted<"args", A> & Hinted<"returns", Validator<R, boolean>> &
+      Hinted<"jobHandler", JobHandler<S, Api, A, NoInfer<R>, Db, Fl, P, F, C, Ap, Sch, SA>> & {
       type: T;
-      args: A;
-      returns: Validator<R, boolean>;
-      handler: JobHandler<S, Api, A, NoInfer<R>, Db, Fl, P, F, C, Ap, Sch, SA>;
       steps?: StepsInput<S, Api, Names, R, SA, ST, SDb, SFl, SP, SF, SC, SAp, SSch>;
     }
   ): JobDeclared<A, R, V, P, Ap, F, StepsNeedUser<SP, SF, SAp>>;
   <A extends FieldsDef, const T extends HandlerType, R = never, const Db = {}, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<JobCaps["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
     this: KnownResult<R>,
-    def: DeclInput<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, Names> & ByType<T, Names> & Visibility<"job", V> & {
+    def: DeclInput<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, Names> & ByType<T, Names> & Visibility<"job", V> & Hinted<"args", A> &
+      Hinted<"jobHandler", (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<{}, NameOf<C>> }, args: Infer<A>) => R | Promise<R>> & {
       type: T;
-      args: A;
-      handler: (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<{}, NameOf<C>> }, args: Infer<A>) => R | Promise<R>;
       steps?: undefined;
     } & WithoutReturns
   ): JobDeclared<A, ResultOf<Awaited<R>>, V, P, Ap, F>;

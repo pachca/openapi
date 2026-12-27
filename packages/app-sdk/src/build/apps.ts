@@ -23,7 +23,11 @@ export interface AppContract {
 }
 
 export type Contracts = Record<string, AppContract>;
-export type LoadContract = (id: string, name: string) => Promise<AppFunctionContract[] | undefined>;
+/**
+ * Открытые функции приложения по id. Не у кого спросить: `undefined`, если Пачка не ответила, или ошибка, если нет входа. Тогда
+ * подойдёт сохранённый контракт. Отказ Пачки функция бросает.
+ */
+export type LoadContract = (id: string, name: string) => Promise<AppFunctionContract[] | Error | undefined>;
 
 /** Имя функции: `модуль.функция`. Только такие ключи чужого контракта попадают в код. */
 export const FUNCTION_NAME = /^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$/;
@@ -89,14 +93,14 @@ export async function resolveContracts(dir: string, mode: string, define: Record
     const file = join(folder, `${encodeURIComponent(mode)}-${id}.json`);
     const live = await load?.(id, name);
     let contract: AppContract;
-    if (live === undefined) {
+    if (live === undefined || live instanceof Error) {
       try {
         contract = JSON.parse(readFileSync(file, 'utf8'));
         if (contractProblem(contract) || contract.id !== id) throw new Error();
       } catch {
-        throw new BuildError(`apps.ts: ${name}App (${id}), режим ${mode} — нет контракта в кеше. Подключитесь к сети и выполните npx pachca-app check`);
+        throw live ?? new BuildError(`apps.ts: ${name}App (${id}), режим ${mode} — нет контракта в кеше. Подключитесь к сети и выполните npx pachca-app check`);
       }
-      log?.(`${name}App (${id}): контракт из кеша, для полной проверки нужно подключение к API`);
+      log?.(`${name}App (${id}): контракт из кеша, с Пачкой не сверен`);
     } else {
       const functions = Object.fromEntries(openFunctions(live).map((f) => [f.fn, contractOf(f)]));
       contract = { id, functions };

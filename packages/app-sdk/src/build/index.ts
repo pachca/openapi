@@ -14,6 +14,7 @@ import {
 import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
 import { problemText, type Problem } from '../problems.js';
+import { limitHints, resolveLimits, type KnownLimits, type LoadLimits } from './limits.js';
 import { lintSources, missingScopes, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { transitionReport } from './transitions.js';
@@ -21,6 +22,7 @@ import { globalFetchWarnings, workerdImports } from './workerd.js';
 
 export { TSCONFIGS } from './files.js';
 export { scaffold, TEMPLATE_DIR } from './template.js';
+export type { KnownLimits } from './limits.js';
 export { cliSetupHint, type RunSync } from '../cli/setup.js';
 export { quote } from '../cli/text.js';
 
@@ -48,7 +50,7 @@ function modules(dir: string): { modules: string[]; problems: string[] } {
 
 const HEADER = '// Сгенерировано @pachca/app-sdk. Не править.\n';
 
-function generate(dir: string, contracts: Contracts, env: Record<string, unknown>): string[] {
+function generate(dir: string, contracts: Contracts, limits: KnownLimits, env: Record<string, unknown>): string[] {
   const { modules: mods, problems } = modules(dir);
   const out = join(dir, '_generated');
   mkdirSync(out, { recursive: true });
@@ -86,7 +88,8 @@ export const { query, mutation, action, webhook, pachcaEvent, job, widget } =
 
 /** ctx хелпера: только то, что он объявил. Функция без этих прав его не вызовет. */
 export type Ctx<D extends CtxDecl<FunctionName>> = HelperCtx<typeof schema, PachcaApi, D>;
-`
+
+${limitHints(limits)}`
   );
   writeFileSync(
     join(out, 'api.ts'),
@@ -123,9 +126,11 @@ export const connections = Object.fromEntries(all.filter(([, v]) => isConnection
 /** Коннекторы, объявленные в модулях server/. */
 export const connectors = Object.fromEntries(all.filter(([, v]) => isConnector(v)));
 
-/** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
+/** Подключённые боты и постоянные расписания: имя это имя экспорта. */
 export const bots = all.filter(([, v]) => (v as { kind?: string })?.kind === 'bot');
 export const crons = all.filter(([, v]) => (v as { kind?: string })?.kind === 'cron');
+
+/** Аудитории, экспортированные модулями: имя аудитории это имя экспорта. */
 export const audiences = all.filter(([, v]) => isAudience(v));
 `
   );
@@ -133,12 +138,14 @@ export const audiences = all.filter(([, v]) => isAudience(v));
 }
 
 export interface CheckOptions {
-  /** Получить открытые функции по id. При отсутствии сети undefined разрешает локальный кеш. */
+  /** Получить открытые функции по id. Без ответа берётся сохранённый контракт того же приложения и режима. */
   loadContract?: LoadContract;
+  /** Получить действующие лимиты. Без ответа берутся сохранённые или значения по умолчанию. */
+  loadLimits?: LoadLimits;
   mode?: string;
   /** Предупреждения: то, что платформа примет, но работать не будет. Результат проверки они не меняют. */
   log?: (message: string) => void;
-  /** Вернуть функции приложения и их объявления в `CheckResult.functions`. */
+  /** Вернуть, что проверено: функции приложения, боты, лимиты и вызовы с вычисляемыми значениями. */
   functions?: boolean;
 }
 
@@ -148,6 +155,10 @@ export interface CheckResult {
   /** Функции приложения и их объявления, если просили (`functions: true`) и сборка сервера прошла. */
   functions?: Record<string, FunctionInfo>;
   bots?: BuiltApp["bots"];
+  /** Лимиты, по которым проверены известные значения. */
+  limits?: KnownLimits;
+  /** Места, где время или аргументы вычисляет код (`server/a.ts:12`): их проверит платформа при исполнении. */
+  dynamic?: string[];
 }
 
 function missingFile(dir: string): string | null {
@@ -218,8 +229,8 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
   return { intro, contracts, tables, app };
 }
 
-function analyzedProblems(a: Analyzed): Problem[] {
-  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables))];
+function analyzedProblems(a: Analyzed, limits: KnownLimits): Problem[] {
+  return [...a.intro.problems, ...artifactProblems(a.app, Object.keys(a.tables), limits.values)];
 }
 
 function analyzedWarnings(a: Analyzed): string[] {
@@ -283,7 +294,8 @@ async function prepare(dir: string, options: CheckOptions) {
   const mode = options.mode ?? 'production';
   const define = await envDefine(dir, mode);
   const contracts = await resolveContracts(dir, mode, define, options.loadContract, options.log);
-  return { define, contracts, problems: generate(dir, contracts, JSON.parse(define['import.meta.env']!)) };
+  const limits = await resolveLimits(dir, options.loadLimits);
+  return { define, contracts, limits, problems: generate(dir, contracts, limits, JSON.parse(define['import.meta.env']!)) };
 }
 
 export async function check(dir: string, options: CheckOptions = {}): Promise<CheckResult> {
@@ -298,11 +310,12 @@ export async function check(dir: string, options: CheckOptions = {}): Promise<Ch
   }
 }
 
-async function checkPrepared(dir: string, options: CheckOptions, { define, contracts, problems }: Awaited<ReturnType<typeof prepare>>): Promise<CheckResult> {
+async function checkPrepared(dir: string, options: CheckOptions, { define, contracts, limits, problems }: Awaited<ReturnType<typeof prepare>>): Promise<CheckResult> {
   const warnings = [...publicWarnings(dir), ...styleWarnings(dir)];
   const tmp = join(dir, '_generated', '.check');
   let functions: Record<string, FunctionInfo> | undefined;
   let bots: BuiltApp["bots"];
+  let dynamic: string[] = [];
   try {
     problems.push(...pairProblems(dir), ...publicProblems(dir));
     const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
@@ -312,7 +325,8 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
       const inputs = Object.keys(bundled.metafile.inputs);
       problems.push(...(await strayModules(dir, inputs)));
       warnings.push(...(await globalFetchWarnings(dir, inputs)));
-      const lint = await lintSources(dir, inputs);
+      const lint = await lintSources(dir, inputs, limits.values);
+      dynamic = lint.dynamic;
       problems.push(...lint.problems);
       await analyze(dir, tmp, define, contracts)
         .then((a) => {
@@ -320,7 +334,7 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
           bots = a.app.bots;
           const located = (list: readonly Problem[]) => list.map((p) => problemText(p, lint.places.locate));
           const transitions = transitionReport(lint.flows, functions, (at) => lint.usage.get(at)?.escaped);
-          problems.push(...located([...analyzedProblems(a), ...transitions.problems]), ...missingScopes(lint.usage, functions));
+          problems.push(...located([...analyzedProblems(a, limits), ...transitions.problems]), ...missingScopes(lint.usage, functions));
           warnings.push(...analyzedWarnings(a), ...located([...transitions.warnings, ...usageWarnings(lint.usage, functions, a.intro.connectors, bots)]));
         })
         .catch((e: unknown) => problems.push((e as Error).message));
@@ -341,7 +355,8 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
   }
   problems.push(...typeErrors);
   for (const w of warnings) options.log?.(w);
-  return { ok: problems.length === 0, problems, ...(options.functions && functions ? { functions } : {}), ...(options.functions && bots ? { bots } : {}) };
+  const details = options.functions ? { ...(functions ? { functions } : {}), ...(bots ? { bots } : {}), limits, dynamic } : {};
+  return { ok: problems.length === 0, problems, ...details };
 }
 
 export interface BuildOptions extends CheckOptions {
@@ -364,7 +379,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   const missing = missingFile(dir);
   if (missing) throw new BuildError(missing);
   const prepared = await prepare(dir, { ...options, log });
-  const { define, contracts } = prepared;
+  const { define, contracts, limits } = prepared;
   if (!options.skipCheck) {
     const r = await checkPrepared(dir, { ...options, log }, prepared);
     if (!r.ok) throw new BuildError(`check не прошёл:\n${r.problems.join('\n')}`);
@@ -388,7 +403,7 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
     problems.push(...(await strayModules(dir, Object.keys(server.metafile.inputs))));
     if (problems.length) throw new BuildError(problems.join('\n'));
     const a = await analyze(dir, tmp, define, contracts, inputs);
-    const refused = analyzedProblems(a);
+    const refused = analyzedProblems(a, limits);
     if (refused.length) throw new BuildError(refused.map((p) => problemText(p)).join('\n'));
     const functions = a.intro.functions;
     const tables = a.tables;

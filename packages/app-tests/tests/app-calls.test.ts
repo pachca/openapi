@@ -7,6 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest'
 import { copy, json, patch, tmp } from './apps.js';
 import { REPORTS, reportsContract } from './reports.js';
 import { fakeApi, TOKEN, type FakeApi } from './fakeapi.js';
+import limits from '@pachca/app-sdk/contract/limits.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
 const bin = join(dirname(require.resolve('@pachca/app-sdk/package.json')), 'dist', 'cli', 'bin.js');
@@ -49,6 +50,7 @@ beforeAll(async () => {
   dir = copy('docs-app-calls', 'calls-app');
 });
 beforeEach(() => {
+  api.limits = undefined;
   api.apps.delete(STAGING);
   api.apps.set(REPORTS, {
     id: REPORTS, name: 'Отчёты', icon: null, listed: true, version: 4, files: {}, declared: [], secrets: new Set(), bot_id: 555,
@@ -75,7 +77,8 @@ describe('сборка и проверка', () => {
 
   test('check сверяет контракт одним запросом', async () => {
     const r = await run(['check']);
-    expect(r.stderr).not.toContain('контракт не сверен');
+    expect(r.stderr).not.toContain('контракт из кеша');
+    expect(r.stderr).toContain('приложение ещё не создано. Не сверено: лимиты пространства (взяты значения по умолчанию)');
     expect(r.code).toBe(0);
     expect(paths()).toEqual([`GET /apps/${REPORTS}/contract`]);
   });
@@ -209,6 +212,35 @@ describe('ship и pull', () => {
     expect(r.stderr).toContain(`боту ${BOT} не открыта sales.refresh`);
     expect(r.stderr).toContain(`pachca apps update-access ${REPORTS} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
     expect(r.stderr).not.toContain('update-audience');
+  });
+
+  test('check загруженного приложения: числа пространства в подсказках, без сети и входа видно, что осталось несверенным', async () => {
+    reports().access = { rules: [{ users: [BOT] }] };
+    api.limits = { ...limits.defaults, args_bytes: 65_536, source: 'company' };
+    const own = [...api.apps.values()].find((a) => a.id !== REPORTS)!;
+    const full = await run(['check']);
+    expect(full.stderr).toMatch(/✔ Проверка прошла\n$/);
+    expect(full.code).toBe(0);
+    expect(paths()).toContain(`GET /apps/${own.id}/limits`);
+    const hints = () => readFileSync(join(dir, '_generated', 'server.ts'), 'utf8');
+    expect(hints()).toMatch(/до 64 КБ JSON в UTF-8\. Лимиты вашего пространства на \d\d\.\d\d\.\d{4}/);
+
+    reports().functions = 'unreachable';
+    api.limits = 'unreachable';
+    const offline = await run(['check']);
+    expect(offline.stderr).toMatch(/✔ Проверка прошла, но неполная:\n {4}Пачка не ответила: .+ Не сверено: контракт reportsApp, лимиты пространства \(взяты сохранённые \d\d\.\d\d\.\d{4}\), доступ бота к reportsApp\. Повторите npx pachca-app check позже\n$/);
+    expect(offline.code).toBe(0);
+    expect(hints()).toContain('до 64 КБ JSON в UTF-8');
+
+    const noCliRun = await run(['check'], { cli: false });
+    expect(noCliRun.stderr).toMatch(/но неполная:\n {4}CLI Пачки не установлен\. Не сверено: .+ Войти может владелец или администратор пространства/);
+    expect(noCliRun.code).toBe(0);
+  });
+
+  test('функция закрыта боту: check называет её отдельно и говорит, кто откроет', async () => {
+    const r = await run(['check']);
+    expect(r.code).toBe(3);
+    expect(r.stderr).toMatch(/✖ Проверка не прошла:\n\nПриложению не хватает доступа:\nбот.+ не открыта sales\.refresh \(reports\).+ Владелец или администратор выполняет:\n +pachca apps update-access/);
   });
 
   test('pull возвращает apps.ts без кеша контракта', async () => {

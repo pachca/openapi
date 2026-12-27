@@ -24,6 +24,8 @@ export const DEFAULT_LIMITS: Limits = {
   job_depth: 5,
 };
 
+export const LIMIT_FIELDS = Object.keys(DEFAULT_LIMITS) as (keyof Limits)[];
+
 /** Позже этого момента времени в JavaScript нет. */
 export const MAX_TIME = 8_640_000_000_000_000;
 

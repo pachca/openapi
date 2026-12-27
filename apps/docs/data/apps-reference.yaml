@@ -96,7 +96,7 @@ flags:
   basic: Кодировать пару `логин:пароль` в Base64 для Basic Auth
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
-  view: 'Виды снимков через запятую, `all` значит все. Без флага виды, отмеченные в таблице видов'
+  view: 'Виды снимков через запятую, `all` значит все. Без флага виды по умолчанию, они названы под таблицей видов'
   tall: Снимок во всю высоту прокрутки, а не только первый экран. Высота снимка не больше 4000 пикселей
   port: 'Порт сервера на 127.0.0.1. Без флага первый свободный, начиная с 4178'
   space-color: 'Экраны и снимки в цвете пространства. Три числа `оттенок,насыщенность,светлота` из настроек Пачки, например `155,0.15,0.56`'
@@ -165,7 +165,7 @@ declarations:
   files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
   pachca: 'Скоупы API Пачки: от бота приложения (`bot`), от имени сотрудника (`user`) и от подключённых ботов (`as`)'
   fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
-  schedules: 'Задания, которые функция ставит по расписанию: от имени сотрудника (`user`) и от бота (`bot`). `list: true` открывает список правил'
+  schedules: 'Задания, которые функция ставит по расписанию: от имени сотрудника (`user`) и от бота (`bot`). `list: true` открывает список расписаний'
   calls: 'Функции приложения, которые вызывает эта: запросы, мутации и задания'
   apps: 'Функции других приложений, ссылки из `apps.ts`: от имени сотрудника (`user`) и от бота (`bot`)'
 
@@ -237,12 +237,12 @@ ctx:
   actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
-  job: 'Запуск: номер, шаг и сроки, переход к следующему шагу и ожидание другого задания'
-  pachca.as: API Пачки от подключённого бота
-  schedules: Задания по расписанию
-  fetch: Запрос к внешнему сервису
+  job: 'Запуск задания: номер, шаг, сроки, переход к следующему шагу и вызов другого задания'
+  schedules: Запуск заданий сразу, на время и по расписанию
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
+  pachca.as: API Пачки от подключённого бота
+  fetch: Запрос к внешнему сервису
   apps: Функции других приложений
   runQuery: Вызвать запрос
   runMutation: Вызвать мутацию
@@ -1226,6 +1226,25 @@ exports:
 # printed declaration. `of` is the fingerprint of that declaration, so a changed
 # one fails the check and the text is read again.
 signatures:
+  useConnector:
+    code: |-
+      useConnector(name: string): ConnectorView
+      useConnector(name: string, ownerAppId: string): Omit<ConnectorView, "disconnect">
+    of: '40d7f20d'
+  UploadFunction:
+    code: 'type UploadFunction = FunctionRef<"action" | "mutation", UploadRequest, UploadSession>'
+    of: 'c6907942'
+  ConnectionInput:
+    code: |-
+      type ConnectionInput = {
+        host: string;
+        secret?: string;
+        headers?: { header: string; secret: string; prefix?: string }[];
+        proxy?: string;
+      } & (ConnectionPlace | {}) // место ключа не нужно, когда ключи заданы в headers
+    of: 'b27f4806'
+  Pending: { code: 'type Pending // запрос ещё в загрузке, действие ещё идёт', of: '1ebc9234' }
+  Unfinished: { code: 'type Unfinished // задание ещё не закончилось', of: '0615d6e6' }
   useQuery: { code: 'useQuery(ref, args?: args | "skip"): значение | undefined', of: '1c28a98c' }
   useMutation: { code: 'useMutation(ref): ReactMutation', of: 'c5970ad9' }
   useAction: { code: 'useAction(ref): (args) => Promise<результат>', of: 'c98748fd' }

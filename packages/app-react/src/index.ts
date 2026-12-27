@@ -156,7 +156,7 @@ export interface JobStatusView<R> {
   readonly state: JobState | "starting" | undefined;
   /** Имя шага из `steps`, на котором сейчас задание. `undefined` у входа, до запуска и после конца. */
   readonly step: string | undefined;
-  /** Чем занято начатое задание: `running` работает, `ready` ждёт места в очереди, `waiting` ждёт срока или вложенное задание. */
+  /** Чем занято незаконченное задание: `waiting` ждёт срока или вложенное задание, `ready` ждёт места в очереди, `running` работает. */
   readonly phase: JobPhase | undefined;
   /** Результат после `success` (то, что вернул обработчик). */
   readonly result: R | undefined;

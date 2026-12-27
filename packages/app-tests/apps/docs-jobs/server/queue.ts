@@ -32,8 +32,7 @@ export const load = query({
     const inState = (state: string) => ctx.db.query("_scheduled").withIndex("by_state", (q) => q.eq("state", state)).collect();
     const mail = [...(await inState("running")), ...(await inState("pending"))].filter((run) => run.fn === "mail.send");
     const working = mail.filter((run) => run.phase === "running").length;
-    // Готов к старту: следующий шаг ждёт места или запуск, чьё время уже наступило
-    const queued = mail.filter((run) => run.phase === "ready" || (run.state === "pending" && run.runAt <= Date.now())).length;
+    const queued = mail.filter((run) => run.phase === "ready").length;
     return { working, queued, later: mail.length - working - queued };
   },
 });

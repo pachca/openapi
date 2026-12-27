@@ -7148,7 +7148,7 @@ actions:
         active: "Works: waits for the next time or its run is in progress"
         paused: "Paused by a person or because the version no longer has the job"
         consent_required: "Waits for the employee's consent to the scopes of the job and goes on by itself after it"
-        done: "A one-time schedule has finished"
+        done: "A one-time schedule has finished, or its time passed during a pause"
         canceled: "Canceled, cannot be resumed"
   - target: $.components.schemas.AppScheduleRunState
     update:
@@ -7162,11 +7162,11 @@ actions:
         skipped: "Did not happen: the reason is in `error`"
   - target: $.components.schemas.AppScheduleRunPhase
     update:
-      description: "What a started run is doing"
+      description: "What an unfinished run is doing"
       x-enum-descriptions:
         running: "The handler is running"
         ready: "Waits for a free place in the job queue"
-        waiting: "Waits for the time of a delayed step or for the result of a called job"
+        waiting: "Waits for its time, the time of a delayed step or the result of a called job"
   - target: $.components.schemas.AppScheduleStepType
     update:
       description: "Job step kind"
@@ -7177,8 +7177,8 @@ actions:
     update:
       description: "Step state"
       x-enum-descriptions:
-        ready: "Waits for its time or a place in the queue"
-        waiting: "Waits for the result of a called job"
+        ready: "Waits for a place in the queue"
+        waiting: "Waits for its time or the result of a called job"
         running: "In progress"
         success: "Done"
         failed: "Finished with an error"
@@ -7250,7 +7250,7 @@ actions:
       description: "Run state, `pending` or `running`"
   - target: $.components.schemas.AppScheduleCurrentRun.properties.phase
     update:
-      description: "What a started run is doing. `null` until it starts."
+      description: "What the run is doing until it finishes"
   - target: $.components.schemas.AppScheduleCurrentRun.properties.step
     update:
       description: "Current step. `null` for the first handler of the job."
@@ -7525,7 +7525,7 @@ actions:
       description: |-
         Resume an app schedule
 
-        A paused schedule starts jobs again from the next time on. The times missed during the pause are not caught up.
+        A paused schedule starts jobs again from the next time on. The times missed during the pause are not caught up. A one-time schedule whose time passed during the pause ends without a run.
 
         Only its owner resumes a personal schedule, in the app itself, for another employee's one the method responds `403`. A schedule that waits for an employee's consent to scopes goes on after the consent, this method does not resume it. A `404` response: there is no schedule with this ID or it is not paused. A `422` response with the `invalid` code: the ID has a wrong form.
 

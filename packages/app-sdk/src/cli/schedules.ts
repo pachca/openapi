@@ -48,9 +48,9 @@ const STATE: Record<AppScheduleState, string> = {
 const RUN: Record<AppScheduleRunState, string> = {
   pending: 'ждёт начала', running: 'выполняется', success: 'успешно', failed: 'ошибка', canceled: 'отменён', skipped: 'пропущен',
 };
-const PHASE: Record<AppScheduleRunPhase, string> = { running: 'выполняется', ready: 'ждёт места в очереди', waiting: 'ждёт срока шага или вложенного задания' };
+const PHASE: Record<AppScheduleRunPhase, string> = { running: 'выполняется', ready: 'ждёт места в очереди', waiting: 'ждёт срока или вложенного задания' };
 const STEP: Record<AppScheduleStepState, string> = {
-  ready: 'ждёт срока или места в очереди', waiting: 'ждёт вложенного задания', running: 'выполняется', success: 'успешно', failed: 'ошибка', canceled: 'отменён',
+  ready: 'ждёт места в очереди', waiting: 'ждёт срока или вложенного задания', running: 'выполняется', success: 'успешно', failed: 'ошибка', canceled: 'отменён',
 };
 const CALL: Record<AppScheduleCallState, string> = { pending: 'ещё не передано', delivered: 'выполняется', returned: 'закончено', canceled: 'отменено' };
 

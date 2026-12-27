@@ -172,7 +172,7 @@ related:
 | --- | --- |
 | `state` | `undefined`, пока задания нет, у `useJobStatus` ещё и пока статус не пришёл. `starting`, пока платформа принимает запуск, дальше [JobState](#jobstate) |
 | `step` | Имя текущего шага из `steps`. `undefined`, пока работает само задание, и после конца |
-| `phase` | Чем занято начатое задание, [JobPhase](#jobphase) |
+| `phase` | Чем занято незаконченное задание, [JobPhase](#jobphase) |
 | `result` | Что вернуло задание, после `success` |
 | `error` | Код и текст отказа, после `failed` или если запуск не приняли |
 | `isRunning` | `true`, пока `state` равен `starting`, `pending` или `running` |
@@ -197,13 +197,13 @@ related:
 
 ### JobPhase
 
-Чем занято задание, пока `state` равен `running`:
+Чем занято задание, пока оно не закончилось:
 
 <AppRef id="sig:JobPhase" />
 
+- `waiting`: задание ждёт своего срока, срока отложенного шага или [вложенное задание](/guides/apps/jobs#dozhdatsya-drugogo-zadaniya).
+- `ready`: задание или его следующий шаг ждёт места в очереди.
 - `running`: обработчик работает.
-- `ready`: следующий шаг ждёт места в очереди.
-- `waiting`: задание ждёт срока отложенного шага или [вложенное задание](/guides/apps/jobs#dozhdatsya-drugogo-zadaniya).
 
 ### JobStatus
 

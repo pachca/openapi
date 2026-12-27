@@ -114,7 +114,7 @@ export async function memory(dir: string, outside: Outside = {}) {
 
   /** Ставит запуск в очередь и возвращает его номер. */
   const enqueue = (fn: string, args: unknown, { scheduleId, actor, runAt, parent }: { scheduleId?: string; actor: Person | null; runAt: number; parent?: Work['parent'] }) => {
-    const id = insert('_scheduled', { fn, scheduleId, args: JSON.stringify(args), actor: actor?.id ?? '', runAt, state: 'pending' });
+    const id = insert('_scheduled', { fn, scheduleId, args: JSON.stringify(args), actor: actor?.id ?? '', runAt, state: 'pending', phase: runAt > Date.now() ? 'waiting' : 'ready' });
     work.set(id, { step: null, args: args as Work['args'], readyAt: runAt, hop: 0, parent });
     return id;
   };
@@ -148,6 +148,7 @@ export async function memory(dir: string, outside: Outside = {}) {
   });
 
   async function execute(name: string, { type, handler }: { type: string; handler: Handler }, args: unknown, actor: Person | null, inJob: boolean, job?: unknown): Promise<any> {
+    wake();
     const inner = (ref: Ref, a: unknown) => run(ref._name, a, actor, inJob);
     const request = async (call: PachcaCall) => (outside.pachca ? outside.pachca(call) : { status: 201, data: { data: { id: 1 } } });
     const ctx = {
@@ -204,6 +205,11 @@ export async function memory(dir: string, outside: Outside = {}) {
   const children = (id: number) => [...work.values()].some((w) => w.parent?.run === id);
   /** Обработчики, которые ждут очереди или срока, по порядку запуска. */
   const queue = () => [...work].filter(([id]) => !children(id)).sort(([a, x], [b, y]) => x.readyAt - y.readyAt || a - b);
+
+  /** Запуск, чей срок наступил, переходит из ожидания в очередь за местом. */
+  function wake(): void {
+    for (const [id, { readyAt }] of queue()) if (readyAt <= Date.now() && runOf(id).phase === 'waiting') patch('_scheduled', id, { phase: 'ready' });
+  }
 
   /** Ставит запуски повторяющихся правил, чей срок наступит до `until`. */
   function fire(until: number): void {

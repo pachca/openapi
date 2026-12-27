@@ -90,8 +90,9 @@ export interface Schema<T extends Tables = Tables> {
  * Запуски заданий. Таблицу ведёт платформа, поэтому состояние задания читается живым запросом:
  * `ctx.db.query("_scheduled").withIndex("by_state", q => q.eq("state", "pending"))`. Записать в неё напрямую нельзя.
  * `state`: pending до начала, running до конца всего задания (и пока оно ждёт отложенный шаг или вложенное задание), затем
- * success, failed или canceled. `phase` у начатого: running обработчик работает, ready ждёт места в очереди, waiting ждёт
- * срока отложенного шага или вложенное задание. `step` текущий шаг, у входа поля нет. `runAt`, `startedAt` и `finishedAt` в миллисекундах.
+ * success, failed или canceled. `phase` до конца задания: waiting ждёт своего срока, срока отложенного шага или вложенное
+ * задание, ready ждёт места в очереди, running обработчик работает. `step` текущий шаг, у входа поля нет. `runAt`, `startedAt` и
+ * `finishedAt` в миллисекундах.
  * `result` это JSON возвращённого значения (`JSON.parse`) после `success`, `error` и `errorCode` это текст и код отказа после
  * `failed`.
  */
@@ -371,7 +372,7 @@ export interface ScheduleInfo {
   readonly run?: {
     readonly id: number;
     readonly state: "pending" | "running" | "success" | "failed" | "canceled";
-    /** Чем занят начатый запуск: `running` работает, `ready` ждёт места в очереди, `waiting` ждёт срока отложенного шага или вложенное задание. */
+    /** Чем занят незаконченный запуск: `waiting` ждёт срока или вложенное задание, `ready` ждёт места в очереди, `running` работает. */
     readonly phase: "running" | "ready" | "waiting" | null;
     /** Текущий шаг, `null` у входа. */
     readonly step: string | null;
@@ -426,7 +427,7 @@ interface SchedulesManage<User, Bot> extends SchedulesStop {
   create<A>(input: ScheduleInput<User, Bot, A>): Promise<string>;
   /** Меняет правило: id, исполнитель и ключ повтора остаются. */
   update<A>(id: string, input: ScheduleInput<User, Bot, A>): Promise<boolean>;
-  /** Возобновляет со следующего срока, пропущенное не повторяется. */
+  /** Возобновляет со следующего срока, пропущенное не повторяется. Разовое, чей срок прошёл на паузе, закончится без запуска. */
   resume(id: string): Promise<boolean>;
 }
 /**

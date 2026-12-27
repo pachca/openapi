@@ -288,7 +288,7 @@ describe("задания", () => {
     const { p, s } = stand();
     const start = (state: string) => p.mutation(ref("mail.steps"), { state });
     const status = async (state: string) => p.query(get, { id: await start(state) });
-    expect(await status("queued")).toMatchObject({ state: "pending", step: null, phase: null, startedAt: null, finishedAt: null });
+    expect(await status("queued")).toMatchObject({ state: "pending", step: null, phase: "ready", startedAt: null, finishedAt: null });
     expect(await status("entry")).toMatchObject({ state: "running", step: null, phase: "running", startedAt: expect.any(Number) });
     expect(await status("save")).toMatchObject({ state: "running", step: "save", phase: "waiting" });
     expect(s.held()).toBe(3);

@@ -7,8 +7,8 @@ export type JobId<R = unknown> = Id<"_scheduled"> & { readonly __jobResult?: R }
 export type JobState = "pending" | "running" | "success" | "failed" | "canceled";
 
 /**
- * Чем занято начатое задание: `running` обработчик работает, `ready` следующий шаг ждёт места в очереди, `waiting` ждёт срока
- * отложенного шага или вложенное задание.
+ * Чем занято незаконченное задание: `waiting` ждёт своего срока, срока отложенного шага или вложенное задание, `ready` ждёт
+ * места в очереди, `running` обработчик работает.
  */
 export type JobPhase = "running" | "ready" | "waiting";
 
@@ -17,7 +17,7 @@ export interface JobStatus<R = unknown> {
   readonly state: JobState;
   /** Имя текущего шага из `steps`, `null` у входа. */
   readonly step: string | null;
-  /** Есть, пока `state` это `running`. */
+  /** Есть, пока задание не закончилось. */
   readonly phase: JobPhase | null;
   readonly result: R | null;
   readonly error: { readonly code: string; readonly message: string } | null;

@@ -126,8 +126,8 @@ export const pending: Pending = Object.freeze({ [PENDING_KEY]: true }) as unknow
 const unfinished = (at: { state: "pending" | "running"; step: string | null; phase: JobPhase | null }): Unfinished =>
   Object.freeze({ [UNFINISHED_KEY]: Object.freeze(at) }) as unknown as Unfinished;
 
-/** Задание ещё не начиналось, оно ждёт своей очереди: `state` это `pending`. */
-export const queued: Unfinished = unfinished({ state: "pending", step: null, phase: null });
+/** Задание ещё не начиналось, оно ждёт места в очереди: `state` это `pending`, `phase` это `ready`. */
+export const queued: Unfinished = unfinished({ state: "pending", step: null, phase: "ready" });
 
 /** Задание идёт: какой шаг и чем он занят. Без полей это работающий вход. */
 export function running(at: { readonly step?: string; readonly phase?: JobPhase } = {}): Unfinished {

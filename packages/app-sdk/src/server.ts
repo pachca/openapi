@@ -17,7 +17,7 @@ export type { CustomWebhookSignature, KnownWebhookSignature, WebhookService, Web
 export { app, AppCallError, type AppCallOptions, type AppFunction, type OtherApp } from "./apps.js";
 export {
   bot, type ConnectedBot, type ScheduleDecl, audience, connection, connector, type AppsDecl, type Audience, type Audiences, type CallTarget, type Callers, type Connection, type ConnectionInput,
-  type ConnectionPlace, type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl,
+  type ConnectionPlace, type Connector, type ConnectorInput, type DbDecl, type Declarations, type FetchEntry, type FetchBody, type FetchInit, type FetchResponse, type FetchUrl, type FilesDecl,
   type PachcaDecl, type Role, type ScopeOf,
 } from "./rights.js";
 export {

@@ -1058,6 +1058,7 @@ exports:
         FetchEntry,
         FetchUrl,
         FetchInit,
+        FetchBody,
         FetchResponse,
         ConnectionInput,
         ConnectionPlace,

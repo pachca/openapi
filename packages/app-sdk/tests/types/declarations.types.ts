@@ -22,7 +22,11 @@ export const report = action({
     const r = await ctx.fetch("https://api.example.com/v1/report");
     const total: string | null = r.headers.get("X-Total-Count");
     await ctx.fetch("https://cdn.example.com/a.png");
-    // @ts-expect-error тело запроса строка, поток не передать
+    const form = new FormData();
+    form.set("file", new Blob([await r.arrayBuffer()]), "отчёт.pdf");
+    for (const body of ["текст", new Uint8Array(2), new ArrayBuffer(2), await r.blob(), form, new URLSearchParams({ q: "1" })])
+      await ctx.fetch("https://api.example.com", { method: "POST", headers: new Headers({ "x-id": "1" }), body });
+    // @ts-expect-error поток телом запроса не передать
     await ctx.fetch("https://api.example.com", { method: "POST", body: new ReadableStream() });
     return total;
   },

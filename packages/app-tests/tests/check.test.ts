@@ -1,5 +1,5 @@
 import { build, check } from '@pachca/app-sdk/build';
-import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
 import { copy, json, patch } from './apps.js';
@@ -447,6 +447,19 @@ describe('build отказывает', () => {
     writeFileSync(join(dir, 'src/логотип.png'), Buffer.alloc(5000, 1));
     patch(dir, 'src/main.tsx', 'import "./styles.css";', 'import "./styles.css";\ndocument.title = new URL("./логотип.png", import.meta.url).href;');
     await expect(build(dir, { skipCheck: true, log: () => {} })).rejects.toThrow(/assets\/логотип-.*: в имени файла и папки можно только латиницу.*Переименуйте исходный файл/);
+  });
+
+  // Пакет для Node под import, а версия для сред без Node под browser или workerd: так устроены, например, зависимости AI SDK
+  test.each(['browser', 'worker', 'workerd'])('пакет с модулями Node и отдельной сборкой под %s собирается', async (condition) => {
+    const dir = copy('tasks', `build-condition-${condition}`);
+    const pkg = join(dir, 'node_modules', 'where-am-i');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'where-am-i', type: 'module', exports: { '.': { [condition]: './web.js', import: './node.js' } } }));
+    writeFileSync(join(pkg, 'web.js'), 'export const where = "без модулей Node";\n');
+    writeFileSync(join(pkg, 'node.js'), 'import { homedir } from "os";\nexport const where = homedir();\n');
+    patch(dir, TASKS, 'import { AppError', '// @ts-ignore\nimport { where } from "where-am-i";\nexport const place = () => where;\nimport { AppError');
+    await build(dir, { skipCheck: true, log: () => {} });
+    expect(readFileSync(join(dir, 'dist/app.js'), 'utf8')).toMatch(/без модулей Node|\\u0431\\u0435\\u0437/);
   });
 
   test('модуль Node даже без check', async () => {

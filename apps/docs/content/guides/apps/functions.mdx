@@ -282,11 +282,13 @@ related:
 
 ### ctx.fetch
 
-Запрос к хосту из [`fetch`](/guides/apps/declarations#pole-fetch) функции. Если хост объявлен [подключением](/guides/apps/declarations#podklyucheniya), ключ добавляет платформа. Принимает только адрес `https://<объявленный хост>/…` и `{ method, headers, body }`, отдаёт `status`, `ok`, `headers`, `text()` и `json()`. Правила на странице [Внешние сервисы](/guides/apps/services).
+Запрос к хосту из [`fetch`](/guides/apps/declarations#pole-fetch) функции. Если хост объявлен [подключением](/guides/apps/declarations#podklyucheniya), ключ добавляет платформа. Принимает только адрес `https://<объявленный хост>/…` и `{ method, headers, body, signal }`, отдаёт `status`, `ok`, `headers`, `text()`, `json()`, `arrayBuffer()` и `blob()`. Телом запроса бывает строка, байты, `Blob`, `FormData` или `URLSearchParams`. Правила на странице [Внешние сервисы](/guides/apps/services).
 
 <AppRef id="sig:FetchUrl" />
 
 <AppRef id="sig:FetchInit" />
+
+<AppRef id="sig:FetchBody" />
 
 <AppRef id="sig:FetchResponse" />
 

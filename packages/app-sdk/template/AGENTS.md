@@ -320,6 +320,9 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   длинной работы порциями и рассылки с согласованием: https://dev.pachca.com/guides/apps/recipes.md.
 - `action`: нет доступа к базе. Есть `ctx.fetch` (только хосты из `fetch` функции, https), `ctx.pachca.bot` и `ctx.pachca.user`
   (по `pachca` функции, см. ниже), `ctx.runQuery` и `ctx.runMutation` (с `calls`). Глобальный `fetch` наружу не ходит.
+  Тело `ctx.fetch` это строка, байты, `Blob`, `FormData` или `URLSearchParams`, ответ приходит целиком: `text()`, `json()`,
+  `arrayBuffer()`, `blob()`. Модели зовите через AI SDK (`ai`, `@ai-sdk/openai-compatible`): в `createOpenAICompatible` передайте
+  `fetch: (url, init) => ctx.fetch(…)`, ключ добавит подключение, `generateText` работает, `streamText` нет.
 - `ctx.pachca.bot` от бота приложения, `ctx.pachca.user` от имени сотрудника после его согласия. Методы с типами и JSDoc (описание,
   скоуп) в установленном `@pachca/app-sdk`: `ctx.pachca.<раздел>.<метод>`, имена как в `@pachca/sdk`. Аргументы как в API, один
   объект `{ path, query, body }` в camelCase (SDK переводит в snake_case и обратно). Ответ как в API, целиком: `{ data }`, у списков

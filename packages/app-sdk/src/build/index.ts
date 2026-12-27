@@ -440,10 +440,16 @@ export async function build(dir: string, options: BuildOptions = {}): Promise<Bu
   }
 }
 
+/**
+ * Условия пакетов: в среде функций есть веб-API и нет модулей Node, поэтому берётся сборка пакета для такой среды или для браузера.
+ * Без них пакет, у которого версия для Node стоит под `import`, тянет `fs` и `path`.
+ */
+const CONDITIONS = ['workerd', 'worker', 'browser', 'import'];
+
 function serverBundle(dir: string, define: Record<string, string>, problems: string[]): EsbuildOptions {
   return {
     entryPoints: [join(dir, '_generated/entry.ts')], bundle: true, format: 'esm', platform: 'neutral', target: 'es2022',
-    mainFields: ['module', 'main'], conditions: ['import'], logLevel: 'silent', absWorkingDir: dir, define,
+    mainFields: ['browser', 'module', 'main'], conditions: CONDITIONS, logLevel: 'silent', absWorkingDir: dir, define,
     plugins: [workerdImports(dir, problems)],
   };
 }

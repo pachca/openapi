@@ -1,7 +1,8 @@
 import { pachcaEvent } from "../_generated/server";
 
-export const onMessage = pachcaEvent("message.new", {
+export const onMessage = pachcaEvent({
   docs: "Отвечает на «/idea» кнопками: предложить идею и открыть приложение",
+  match: { event: "message.new" },
   pachca: { bot: ["messages:create"] },
   handler: async (ctx, event): Promise<void> => {
     if (event.content.trim() !== "/idea") return;
@@ -11,7 +12,7 @@ export const onMessage = pachcaEvent("message.new", {
           entityId: event.chat_id,
           content: "Есть идея? Расскажите о ней",
           buttons: [
-            [{ text: "Предложить идею", data: "idea:new" }],
+            [{ text: "Предложить идею", data: "idea" }],
             [{ text: "Открыть приложение", url: ctx.app.url }],
           ],
         },

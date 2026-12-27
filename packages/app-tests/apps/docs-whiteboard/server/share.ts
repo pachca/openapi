@@ -27,7 +27,7 @@ export const send = action({
   docs: "Отправляет в чат название доски с кнопкой, которая её открывает: от бота приложения, а где его нет, от вашего имени",
   callers: { ui: true },
   pachca: { bot: ["messages:create"], user: ["messages:create"] },
-  calls: ["boards.get"],
+  calls: [api.boards.get],
   args: { id: v.id("boards"), chatId: v.string() },
   handler: async (ctx, { id, chatId }): Promise<"bot" | "user"> => {
     employee(ctx.actor);

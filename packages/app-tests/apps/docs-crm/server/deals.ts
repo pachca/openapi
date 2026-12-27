@@ -1,9 +1,9 @@
 import { AppError, audience, v, type Actor, type Id } from "@pachca/app-sdk/server";
+import { internal } from "../_generated/api";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { isDate, today } from "../shared/dates";
 import { FIRST_STAGE, LIMITS, OPEN_STAGES, STAGES, change } from "../shared/deals";
 import { canEdit, employee, isLead } from "./lib/access";
-import { keepDigest } from "./digest";
 import { membersOf } from "./people";
 
 /** Остальные сотрудники, кому открыто приложение, видят все сделки и правят те, где они ответственные. */
@@ -133,10 +133,9 @@ async function found(ctx: Ctx<{ db: { read: ["deals"] } }>, me: Actor, id: Id<"d
 }
 
 export const create = mutation({
-  docs: "Новая сделка в этапе «Новые». Ответственный автор, руководитель продаж может назначить другого. Первая сделка запускает утренние напоминания",
+  docs: "Новая сделка в этапе «Новые». Ответственный автор, руководитель продаж может назначить другого",
   callers: { ui: true },
-  db: { read: ["people", "_scheduled"], write: ["deals", "history", "digests"] },
-  scheduler: { bot: ["digest.tick"] },
+  db: { read: ["people"], write: ["deals", "history"] },
   args: { ...fields, owner: v.optional(v.string()) },
   handler: async (ctx, { owner, ...args }): Promise<Id<"deals">> => {
     const me = employee(ctx.actor);
@@ -155,7 +154,6 @@ export const create = mutation({
       comments: 0,
     });
     await ctx.db.insert("history", { deal: id, author: me.id, field: "created" });
-    await keepDigest(ctx);
     return id;
   },
 });

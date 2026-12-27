@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { remindAt } from "../shared/terms";
 import { IMAGE_TYPES, LIMITS } from "../shared/limits";
 import { employee, manages } from "./lib/access";
@@ -34,7 +34,7 @@ export const create = mutation({
   docs: "Новый опрос с вариантами и настройками",
   callers: { ui: true },
   db: { write: ["polls", "options", "invites"] },
-  scheduler: { bot: ["manage.expire", "remind.auto"] },
+  schedules: { bot: [internal.manage.expire, internal.remind.auto] },
   args: {
     question: v.string(),
     description: v.optional(v.string()),
@@ -108,10 +108,10 @@ export const create = mutation({
     }
     if (!args.everyone) for (const userId of invited) await ctx.db.insert("invites", { poll: id, userId });
     if (args.closesAt !== undefined) {
-      // Номера заданий лежат в опросе: новый срок отменит их и поставит свои
-      const closeJob = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: args.closesAt, handler: internal.manage.expire, args: { id, at: args.closesAt } });
-      const remindJob = remindsAt ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: remindsAt, handler: internal.remind.auto, args: { id } }) : undefined;
-      await ctx.db.patch("polls", id, { closeJob, remindJob });
+      // Расписания лежат в опросе: новый срок отменит их и поставит свои
+      const closing = await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: args.closesAt }, at: args.closesAt });
+      const reminding = remindsAt ? await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.auto, args: { id }, at: remindsAt }) : undefined;
+      await ctx.db.patch("polls", id, { closing, reminding });
     }
     return id;
   },
@@ -151,14 +151,15 @@ export const template = query({
 });
 
 /** Срок вышел: закрываем и пишем автору итог. */
-export const expire = mutation({
-  docs: "Завершает опрос в назначенное время",
+export const expire = job({
+  docs: "Завершает опрос в назначенное время и пишет автору, чем он закончился",
+  type: "mutation",
   db: { read: ["options", "votes"], write: ["polls"] },
-  scheduler: { bot: ["remind.report"] },
   args: { id: v.id("polls"), at: v.number() },
-  handler: async (ctx, { id, at }): Promise<void> => {
+  returns: v.null(),
+  handler: async (ctx, { id, at }) => {
     const poll = await ctx.db.get("polls", id);
-    if (!poll || poll.closedAt || poll.closesAt !== at) return;
+    if (!poll || poll.closedAt || poll.closesAt !== at) return null;
     await ctx.db.patch("polls", id, { closedAt: at });
     const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options);
     const votes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.people * 3);
@@ -166,7 +167,21 @@ export const expire = mutation({
     const best = Math.max(...counts.map((c) => c.votes));
     const leaders = best ? counts.filter((c) => c.votes === best).map((c) => c.label) : [];
     const result = !best ? "Никто не ответил." : `${leaders.length > 1 ? "Поровну" : "Больше всего"}: ${leaders.join(", ")} (${best}).`;
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.remind.report, args: { userId: poll.author, poll: id, content: `Опрос завершён: ${poll.question}\nОтветили ${poll.voters}. ${result}` } });
+    return ctx.job.next("report", { userId: poll.author, id, content: `Опрос завершён: ${poll.question}\nОтветили ${poll.voters}. ${result}` });
+  },
+  steps: {
+    report: {
+      docs: "Пишет автору итог опроса",
+      type: "action",
+      pachca: { bot: ["messages:create"] },
+      args: { userId: v.string(), id: v.id("polls"), content: v.string() },
+      handler: async (ctx, { userId, id, content }) => {
+        await ctx.pachca.bot.messages.createMessage({
+          body: { message: { entityType: "user", entityId: Number(userId), content, buttons: [[{ text: "Посмотреть итоги", url: `${ctx.app.url}/polls/${id}` }]] } },
+        });
+        return null;
+      },
+    },
   },
 });
 
@@ -188,7 +203,7 @@ export const reschedule = mutation({
   docs: "Меняет срок опроса или открывает завершённый заново, это может автор или администратор",
   callers: { ui: true },
   db: { write: ["polls"] },
-  scheduler: { bot: ["manage.expire", "remind.auto"] }, // отменяет только задания функций из calls
+  schedules: { bot: [internal.manage.expire, internal.remind.auto] },
   args: { id: v.id("polls"), closesAt: v.optional(v.number()), autoRemind: v.boolean() },
   handler: async (ctx, { id, closesAt, autoRemind }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -199,12 +214,12 @@ export const reschedule = mutation({
     const now = Date.now();
     checkTerm(now, closesAt);
     const remindsAt = autoRemind && closesAt !== undefined ? remindAt(now, closesAt) : null;
-    // Задания прежнего срока отменяем: у нового срока свои
-    if (poll.closeJob) await ctx.scheduler.cancel(poll.closeJob);
-    if (poll.remindJob) await ctx.scheduler.cancel(poll.remindJob);
-    const closeJob = closesAt === undefined ? null : await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: closesAt, handler: internal.manage.expire, args: { id, at: closesAt } });
-    const remindJob = remindsAt ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: remindsAt, handler: internal.remind.auto, args: { id } }) : null;
-    await ctx.db.patch("polls", id, { closesAt: closesAt ?? null, closedAt: null, remindsAt, closeJob, remindJob });
+    // Расписания прежнего срока отменяем: у нового срока свои
+    if (poll.closing) await ctx.schedules.cancel(poll.closing);
+    if (poll.reminding) await ctx.schedules.cancel(poll.reminding);
+    const closing = closesAt === undefined ? null : await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: closesAt }, at: closesAt });
+    const reminding = remindsAt ? await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.auto, args: { id }, at: remindsAt }) : null;
+    await ctx.db.patch("polls", id, { closesAt: closesAt ?? null, closedAt: null, remindsAt, closing, reminding });
   },
 });
 

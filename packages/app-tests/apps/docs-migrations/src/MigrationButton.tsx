@@ -1,9 +1,17 @@
-import { useMutation, useQuery } from "@pachca/app-react";
+import { useJob, useQuery } from "@pachca/app-react";
 import { api } from "../_generated/api";
 
 export function MigrationButton() {
   const done = useQuery(api.migrations.done);
-  const start = useMutation(api.migrations.start);
+  const fill = useJob(api.migrations.fillPriority);
   if (done === undefined || done === null) return null; // загрузка или не администратор
-  return done ? <p>Данные перенесены</p> : <button onClick={() => start()}>Перенести данные</button>;
+  if (done) return <p>Данные перенесены</p>;
+  return (
+    <>
+      <button disabled={fill.isRunning} onClick={() => fill.start()}>
+        {fill.isRunning ? "Переносим…" : "Перенести данные"}
+      </button>
+      {fill.error && <p>{fill.error.message}</p>}
+    </>
+  );
 }

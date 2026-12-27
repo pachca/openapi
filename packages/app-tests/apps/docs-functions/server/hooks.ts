@@ -4,7 +4,7 @@ import { webhook } from "../_generated/server";
 export const gitlab = webhook({
   docs: "Событие GitLab становится задачей",
   signature: { from: "gitlab", secret: "GITLAB_HOOK" },
-  calls: ["tasks.addFromDeal"],
+  calls: [internal.tasks.addFromDeal],
   handler: async (ctx, req): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromDeal, { title: req.headers["x-gitlab-event"] ?? "GitLab", owner: "1" });
   },
@@ -14,7 +14,7 @@ export const gitlab = webhook({
 export const shop = webhook({
   docs: "Заказ магазина становится задачей",
   signature: { from: "custom", secret: "SHOP_HOOK", header: "X-Shop-Token", value: "{secret}" },
-  calls: ["tasks.addFromDeal"],
+  calls: [internal.tasks.addFromDeal],
   handler: async (ctx): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromDeal, { title: "Новый заказ", owner: "1" });
   },
@@ -33,7 +33,7 @@ export const payments = webhook({
     timestamp: { header: "Stripe-Signature", value: "t={timestamp}", tolerance: 300 },
   },
   id: { json: "id" },
-  calls: ["tasks.addFromDeal"],
+  calls: [internal.tasks.addFromDeal],
   handler: async (ctx): Promise<void> => {
     await ctx.runMutation(internal.tasks.addFromDeal, { title: "Пришла оплата", owner: "1" });
   },

@@ -7,7 +7,7 @@ export const take = mutation({
   docs: "Записывает сотрудника дежурным на свободный день и присылает ему подтверждение от бота",
   callers: { ui: true },
   db: { write: ["duties"] },
-  scheduler: { bot: ["duties.confirm"] },
+  schedules: { bot: [internal.duties.confirm] },
   args: { day: v.string() },
   handler: async (ctx, args) => {
     const actor = ctx.actor;
@@ -23,13 +23,20 @@ export const take = mutation({
       .first();
     if (taken) throw new AppError("Этот день уже занят", { code: "taken", status: 409 });
     await ctx.db.insert("duties", { day: args.day, userId: actor.id });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.duties.confirm, args: { day: args.day, userId: actor.id } });
+    await ctx.schedules.create({
+      name: "Подтвердить дежурство",
+      as: "bot",
+      handler: internal.duties.confirm,
+      args: { day: args.day, userId: actor.id },
+      delay: 0,
+    });
   },
 });
 
 // Личное сообщение от бота: согласие сотрудника не нужно
 export const confirm = job({
   docs: "Бот присылает сотруднику личное сообщение о его дежурстве",
+  type: "action",
   pachca: { bot: ["messages:create"] },
   args: { day: v.string(), userId: v.string() },
   handler: async (ctx, args) => {
@@ -46,7 +53,7 @@ export const remind = action({
   docs: "Ставит сотруднику от его имени напоминание на 9:00 по Москве в день его дежурства",
   callers: { ui: true },
   pachca: { user: ["tasks:create"] },
-  calls: ["duties.onDay"],
+  calls: [internal.duties.onDay],
   args: { day: v.string() },
   handler: async (ctx, args) => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
@@ -65,7 +72,7 @@ export const load = action({
   docs: "Загружает график дежурств из внешнего календаря. Загружает администратор",
   callers: { ui: true },
   fetch: ["api.example.com"],
-  calls: ["duties.save"],
+  calls: [internal.duties.save],
   args: {},
   handler: async (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {

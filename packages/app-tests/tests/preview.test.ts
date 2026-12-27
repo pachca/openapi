@@ -223,7 +223,7 @@ describe('preview --shots', () => {
     if (!browser) return ctx.skip();
     const d = copy('docs-poll', 'preview-audiences');
     patch(d, 'server/card.ts', 'import { v } from "@pachca/app-sdk/server";', 'import { audience, v } from "@pachca/app-sdk/server";\n\nexport const voters = audience({ name: "Голосующие", docs: "Кто видит опросы" });');
-    patch(d, 'server/card.ts', '  calls: ["polls.get", "polls.vote"],', '  calls: ["polls.get", "polls.vote"],\n  audiences: [voters],');
+    patch(d, 'server/card.ts', '  calls: [api.polls.get, api.polls.vote],', '  calls: [api.polls.get, api.polls.vote],\n  audiences: [voters],');
     patch(d, 'server/polls.ts', 'import { audienceOf,', 'import { voters } from "./card";\nimport { audienceOf,');
     patch(d, 'server/polls.ts', 'export const list = query({\n', 'export const list = query({\n  audiences: [voters],\n');
     patch(d, 'preview.ts', 'actor: { id: "1", role: "admin" },\n  data:', 'actor: { id: "1", role: "admin", audiences: ["voters"] },\n  data:');

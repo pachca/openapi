@@ -1,4 +1,5 @@
 import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { internal } from "../_generated/api";
 import { query, mutation, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { daysIn, isDate } from "../shared/dates";
@@ -7,7 +8,6 @@ import { employee, isManager, manager } from "./lib/access";
 import { finish, start, stepsOf } from "./lib/route";
 import { isMember, membersOf } from "./people";
 import { routeOf } from "./types";
-import { keepDigest } from "./digest";
 
 type Request = Doc<typeof schema, "requests">;
 type Reader = Ctx<{ db: { read: ["approvals", "people"] } }>;
@@ -173,10 +173,10 @@ export const customAllowed = async (ctx: Ctx<{ db: { read: ["settings"] } }>): P
  * В своей заявке он называет их сам. Маршрут записан в заявке, поэтому правка типа уже поданных не трогает.
  */
 export const create = mutation({
-  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым. Первая заявка запускает утреннюю сводку",
+  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым.",
   callers: { ui: true, api: true },
-  db: { read: ["types", "approvers", "people", "settings", "_scheduled"], write: ["requests", "approvals", "digests"] },
-  scheduler: { bot: ["notify.ask", "notify.close", "notify.result", "digest.tick"] },
+  db: { read: ["types", "approvers", "people", "settings"], write: ["requests", "approvals"] },
+  schedules: { bot: [internal.notify.ask, internal.notify.close, internal.notify.result] },
   args: {
     type: v.optional(v.id("types")),
     title: v.optional(v.string()),
@@ -236,7 +236,6 @@ export const create = mutation({
 
     const id = await ctx.db.insert("requests", { author, ...fields, text, status: "pending" });
     await start(ctx, id, route, fields.mode);
-    await keepDigest(ctx);
     return id;
   },
 });
@@ -245,7 +244,7 @@ export const cancel = mutation({
   docs: "Отзывает свою заявку, пока по ней нет решения. Бот убирает кнопки у согласующих",
   callers: { ui: true },
   db: { write: ["requests", "approvals"] },
-  scheduler: { bot: ["notify.ask", "notify.close", "notify.result"] },
+  schedules: { bot: [internal.notify.ask, internal.notify.close, internal.notify.result] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);

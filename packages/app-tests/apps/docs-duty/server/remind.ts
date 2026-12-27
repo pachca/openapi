@@ -1,37 +1,16 @@
-import { PachcaError, v } from "@pachca/app-sdk/server";
+import { cron, PachcaError } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { job as defineJob, mutation, query, type Ctx } from "../_generated/server";
-import { addDays, today } from "../shared/dates";
-import { hoursName, nextMorning, periodName } from "../shared/shifts";
+import { job, query } from "../_generated/server";
+import { addDays, OFFSET_HOURS, today } from "../shared/dates";
+import { hoursName, periodName, REMIND_HOUR } from "../shared/shifts";
 
-/**
- * Напоминание накануне дежурства идёт всегда, отдельной настройки нет. Цепочка одна на приложение: её запускает первая команда,
- * а когда команд не осталось, она кончается сама.
- */
-export async function keepReminding(ctx: Ctx<{ db: { read: ["_scheduled"]; write: ["reminders"] }; scheduler: { bot: ["remind.tick"] } }>): Promise<void> {
-  const chain = await ctx.db.query("reminders").first();
-  const job = chain?.job ? await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", chain.job!)).first() : null;
-  if (job?.state === "pending") return;
-  const row = chain?._id ?? (await ctx.db.insert("reminders", {}));
-  await ctx.db.patch("reminders", row, { job: await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: nextMorning(), handler: internal.remind.tick, args: { id: row } }) });
-}
-
-/** Запуск по расписанию: ставит завтрашний запуск, потом рассылку. Команд не осталось: цепочка кончается. */
-export const tick = mutation({
-  docs: "Каждое утро ставит следующий запуск и рассылку напоминаний",
-  db: { read: ["teams"], write: ["reminders"] },
-  scheduler: { bot: ["remind.tick", "remind.post"] },
-  args: { id: v.id("reminders") },
-  handler: async (ctx, { id }): Promise<void> => {
-    if (!(await ctx.db.get("reminders", id))) return;
-    const teams = await ctx.db.query("teams").take(20);
-    if (!teams.length) {
-      await ctx.db.delete("reminders", id);
-      return;
-    }
-    await ctx.db.patch("reminders", id, { job: await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: nextMorning(), handler: internal.remind.tick, args: { id } }) }); // сначала следующий запуск
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.remind.post, args: {} }); // потом работа
-  },
+/** Каждое утро, отдельной настройки нет. Расписание считается в UTC, поэтому час команды переведён. */
+export const morning = cron({
+  name: "Напоминание накануне дежурства",
+  as: "bot",
+  handler: internal.remind.post,
+  args: {},
+  cron: `0 ${REMIND_HOUR - OFFSET_HOURS} * * *`,
 });
 
 export const tomorrow = query({
@@ -51,10 +30,11 @@ export const tomorrow = query({
   },
 });
 
-export const post = defineJob({
+export const post = job({
   docs: "Пишет каждому, кто завтра заступает на дежурство",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["remind.tomorrow"],
+  calls: [internal.remind.tomorrow],
   args: {},
   handler: async (ctx): Promise<void> => {
     for (const shift of await ctx.runQuery(internal.remind.tomorrow, {})) {

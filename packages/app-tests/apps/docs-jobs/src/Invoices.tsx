@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useJobStatus, useMutation, useQuery } from "@pachca/app-react";
+import { useJob, useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
 import { Button, List, ListItem, Row, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
@@ -16,16 +15,12 @@ export function Invoices() {
 }
 
 export function Pay({ invoice }: { invoice: Id<"invoices"> }) {
-  const pay = useMutation(api.invoices.pay);
-  const [job, setJob] = useState<string>();
-  const run = useQuery(api.invoices.run, job ? { schedule: job } : "skip");
-  const status = useJobStatus(run ?? undefined);
-  // Отказ мутации, например не администратору, кнопка покажет уведомлением
+  const pay = useJob(api.invoices.pay, { key: `pay:${invoice}` }); // у каждой строки свой запуск
   return (
     <Row>
-      {status.state === "success" && <Text tone="muted">Оплачено</Text>}
-      {status.error && <Text tone="red">{status.error.message}</Text>}
-      <Button busy={status.isRunning} onClick={async () => setJob(await pay({ invoice }))}>
+      {pay.state === "success" && <Text tone="muted">Оплачено</Text>}
+      {pay.error && <Text tone="red">{pay.error.message}</Text>}
+      <Button busy={pay.isRunning} onClick={() => pay.start({ invoice })}>
         Оплатить
       </Button>
     </Row>

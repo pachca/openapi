@@ -10,7 +10,7 @@ export const report = action({
   docs: "Присылает администратору от бота CSV-файл со списком сотрудников. Выгружает администратор",
   callers: { ui: true },
   pachca: { bot: ["uploads:write", "messages:create"] },
-  calls: ["employees.all"],
+  calls: [internal.employees.all],
   args: {},
   handler: async (ctx): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -33,7 +33,7 @@ export const keep = action({
   callers: { ui: true },
   files: "write", // saveFile пишет вложение в файлы приложения
   pachca: { user: ["messages:read", "files:read"] },
-  calls: ["files.add"],
+  calls: [internal.files.add],
   args: { messageId: v.number() },
   handler: async (ctx, args): Promise<number> => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

@@ -6,8 +6,9 @@ import { taskHeight } from "../shared/card";
 /** Исполнителю назначили задачу: личное сообщение со ссылкой и виджетом задачи. Текст остаётся для уведомления и поиска. */
 export const assigned = job({
   docs: "Пишет исполнителю в личные сообщения, что ему назначили задачу",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["tasks.byId"],
+  calls: [internal.tasks.byId],
   args: { id: v.id("tasks") },
   handler: async (ctx, { id }): Promise<void> => {
     const task = await ctx.runQuery(internal.tasks.byId, { id });
@@ -29,8 +30,9 @@ export const assigned = job({
 /** Задачу без исполнителя взял сотрудник: автору сообщение, кто именно. */
 export const taken = job({
   docs: "Пишет автору задачи, что её взял в работу сотрудник",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["tasks.byId"],
+  calls: [internal.tasks.byId],
   args: { id: v.id("tasks") },
   handler: async (ctx, { id }): Promise<void> => {
     const task = await ctx.runQuery(internal.tasks.byId, { id });

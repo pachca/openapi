@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { LIMITS } from "../shared/limits";
 import { employee } from "./lib/access";
 import { boardOf } from "./lib/boards";
@@ -53,7 +53,7 @@ export const apply = mutation({
   callers: { ui: true },
   db: { write: ["boards", "items"] },
   files: "read",
-  scheduler: { bot: ["boards.snapshot", "items.sweep"] },
+  schedules: { bot: [internal.boards.snapshot, internal.items.sweep] },
   args: {
     board: v.id("boards"),
     changes: v.array(
@@ -99,16 +99,17 @@ export const apply = mutation({
         count -= 1;
         if (known.type === "draw") draws -= 1;
         // Файл сразу не удаляется: удаление элемента можно отменить, и тогда картинка должна вернуться
-        if (known.image) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: SWEEP_DELAY, handler: internal.items.sweep, args: { board: board._id, image: known.image } });
+        if (known.image) await ctx.schedules.create({ name: "Удалить файл картинки", as: "bot", handler: internal.items.sweep, args: { board: board._id, image: known.image }, delay: SWEEP_DELAY });
       }
     }
-    const snapJob = board.snapJob ?? (await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: SNAPSHOT_DELAY, handler: internal.boards.snapshot, args: { id: board._id } }));
-    if (count !== board.count || draws !== board.draws || snapJob !== board.snapJob) await ctx.db.patch("boards", board._id, { count, draws, snapJob });
+    const refresh = board.refresh ?? (await ctx.schedules.create({ name: "Обновить миниатюру доски", as: "bot", handler: internal.boards.snapshot, args: { id: board._id }, delay: SNAPSHOT_DELAY }));
+    if (count !== board.count || draws !== board.draws || refresh !== board.refresh) await ctx.db.patch("boards", board._id, { count, draws, refresh });
   },
 });
 
-export const sweep = mutation({
+export const sweep = job({
   docs: "Удаляет файл картинки, которой на доске больше нет",
+  type: "mutation",
   db: { read: ["items"] },
   files: "write",
   args: { board: v.id("boards"), image: v.string() },

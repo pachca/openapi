@@ -4,6 +4,7 @@ import { exampleApi } from "./lib/api";
 
 export const send = job({
   docs: "Отправляет письмо через почтовый сервис и возвращает номер письма",
+  type: "action",
   callers: { ui: true },
   fetch: [exampleApi],
   args: { to: v.string(), text: v.string() },

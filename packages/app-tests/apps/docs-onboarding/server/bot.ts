@@ -22,8 +22,9 @@ async function sendAll(send: (message: Message) => Promise<unknown>, messages: M
 /** В день выхода в 10:00: новичку приветствие со ссылкой на план, наставнику напоминание. */
 export const welcome = job({
   docs: "Здоровается с новичком в день выхода и напоминает наставнику о нём",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["newcomers.forBot"],
+  calls: [internal.newcomers.forBot],
   args: { id: v.id("newcomers") },
   handler: async (ctx, { id }): Promise<void> => {
     const newcomer = await ctx.runQuery(internal.newcomers.forBot, { id });
@@ -52,8 +53,9 @@ export const welcome = job({
 /** Новичок закрыл этап: наставнику пора обсудить, как прошло. */
 export const finished = job({
   docs: "Пишет наставнику, что новичок прошёл все шаги этапа",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["newcomers.forBot"],
+  calls: [internal.newcomers.forBot],
   args: { id: v.id("newcomers"), stage: v.string(), steps: v.number() },
   handler: async (ctx, { id, stage, steps }): Promise<void> => {
     const newcomer = await ctx.runQuery(internal.newcomers.forBot, { id });

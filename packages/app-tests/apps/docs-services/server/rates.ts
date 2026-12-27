@@ -10,7 +10,7 @@ export const refresh = action({
   docs: "Получает курс валюты из внешнего сервиса и сохраняет его",
   callers: { ui: true },
   fetch: [ratesApi],
-  calls: ["rates.save"],
+  calls: [internal.rates.save],
   args: { code: v.string() },
   handler: async (ctx, args): Promise<void> => {
     if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });

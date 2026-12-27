@@ -9,8 +9,7 @@ const REPEAT_MS = 10 * 60_000;
 export const create = mutation({
   docs: "Заводит обращение. Такое же от того же сотрудника за 10 минут второй раз не заводит, а отдаёт номер первого",
   callers: { ui: true, api: true },
-  db: { read: ["_scheduled"], write: ["tickets", "temp", "sweeps"] },
-  scheduler: { bot: ["cleanup.sweep"] },
+  db: { write: ["tickets", "temp"] },
   args: { subject: v.string() },
   returns: v.id("tickets"),
   handler: async (ctx, args): Promise<Id<"tickets">> => {

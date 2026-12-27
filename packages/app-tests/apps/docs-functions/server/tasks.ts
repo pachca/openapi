@@ -55,13 +55,19 @@ export const close = mutation({
   docs: "Закрывает свою задачу и ставит уведомление в чат",
   callers: { ui: true },
   db: { write: ["tasks"] },
-  schedules: { bot: ["tasks.notify"] },
+  schedules: { bot: [internal.tasks.notify] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     const task = await ownTask(ctx, args.id);
     if (task.done) return;
     await ctx.db.patch("tasks", task._id, { done: true, hours: null });
-    await ctx.schedules.create({ name: "Уведомление о закрытой задаче", as: "bot", delay: 0, handler: "tasks.notify", args: { id: task._id } });
+    await ctx.schedules.create({
+      name: "Сообщить о закрытой задаче",
+      as: "bot",
+      handler: internal.tasks.notify,
+      args: { id: task._id },
+      delay: 0,
+    });
   },
 });
 
@@ -140,7 +146,7 @@ export const notify = job({
   docs: "Пишет сотруднику в личные сообщения, что задача закрыта",
   type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["tasks.find"],
+  calls: [internal.tasks.find],
   args: { id: v.id("tasks") },
   handler: async (ctx, args): Promise<void> => {
     const task = await ctx.runQuery(internal.tasks.find, { id: args.id });

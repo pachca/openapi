@@ -56,7 +56,7 @@ export const refresh = mutation({
   docs: "Раз в час запускает обновление списка сотрудников",
   callers: { ui: true },
   db: { write: ["syncs"] },
-  scheduler: { bot: ["people.sync"] },
+  schedules: { bot: [internal.people.sync] },
   args: {},
   handler: async (ctx): Promise<void> => {
     employee(ctx.actor);
@@ -64,37 +64,47 @@ export const refresh = mutation({
     if (sync?.on === hour()) return;
     if (sync) await ctx.db.patch("syncs", sync._id, { on: hour() });
     else await ctx.db.insert("syncs", { on: hour() });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.people.sync, args: {} });
+    await ctx.schedules.create({ name: "Обновить список сотрудников", as: "bot", handler: internal.people.sync, args: {}, delay: 0 });
   },
 });
 
-/** Список команды по странице за запуск. Запросы и мутации в Пачку не ходят, поэтому имена лежат у приложения. */
+/** Список команды по странице за шаг. Запросы и мутации в Пачку не ходят, поэтому имена лежат у приложения. */
 export const sync = job({
   docs: "Переписывает сотрудников пространства в список приложения",
-  pachca: { bot: ["users:read"] },
-  calls: ["people.save"], scheduler: { bot: ["people.sync"] },
-  args: { cursor: v.optional(v.string()), attempt: v.optional(v.number()) },
-  handler: async (ctx, { cursor, attempt = 1 }): Promise<void> => {
-    let page;
-    try {
-      page = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
-    } catch (e) {
-      // Пачка не ответила: ту же страницу спросим через минуту, иначе список останется неполным до следующей сверки
-      if (e instanceof PachcaError && attempt < 5) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 60_000, handler: internal.people.sync, args: { cursor, attempt: attempt + 1 } });
-      throw e;
-    }
-    const { data, meta } = page;
-    if (data.length === 0) return;
-    await ctx.runMutation(internal.people.save, {
-      users: data.map((user) => ({
-        userId: String(user.id),
-        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.nickname,
-        photo: user.imageUrl ?? "",
-        title: user.title ?? "",
-        active: !user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest",
-      })),
-    });
-    if (meta.paginate.nextPage) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 1000, handler: internal.people.sync, args: { cursor: meta.paginate.nextPage } });
+  type: "action",
+  args: {},
+  returns: v.null(),
+  handler: (ctx) => ctx.job.next("page", { attempt: 1 }),
+  steps: {
+    page: {
+      docs: "Сохраняет одну страницу сотрудников",
+      type: "action",
+      pachca: { bot: ["users:read"] },
+      calls: [internal.people.save],
+      args: { cursor: v.optional(v.string()), attempt: v.number() },
+      handler: async (ctx, { cursor, attempt }) => {
+        let page;
+        try {
+          page = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+        } catch (e) {
+          // Пачка не ответила: ту же страницу спросим через минуту, иначе список останется неполным до следующей сверки
+          if (!(e instanceof PachcaError) || attempt >= 5) throw e;
+          return ctx.job.next("page", { cursor, attempt: attempt + 1 }, { delay: 60_000 });
+        }
+        const { data, meta } = page;
+        if (data.length === 0) return null;
+        await ctx.runMutation(internal.people.save, {
+          users: data.map((user) => ({
+            userId: String(user.id),
+            name: [user.firstName, user.lastName].filter(Boolean).join(" ") || user.nickname,
+            photo: user.imageUrl ?? "",
+            title: user.title ?? "",
+            active: !user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest",
+          })),
+        });
+        return meta.paginate.nextPage ? ctx.job.next("page", { cursor: meta.paginate.nextPage, attempt: 1 }, { delay: 1000 }) : null;
+      },
+    },
   },
 });
 

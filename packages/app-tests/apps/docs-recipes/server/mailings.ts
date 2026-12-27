@@ -3,6 +3,7 @@ import { internal } from "../_generated/api";
 import { job, mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { requireEmployee } from "./lib/access";
+import { isGoing } from "./lib/runs";
 
 export const approvers = audience({ name: "Согласуют рассылки", docs: "Проверяют текст и список адресатов и разрешают отправку" });
 
@@ -26,7 +27,7 @@ export const create = mutation({
   handler: async (ctx, args): Promise<Id<"mailings">> => {
     const me = requireEmployee(ctx);
     const { text, users } = checked(args.text, args.users);
-    const id = await ctx.db.insert("mailings", { author: me.id, text, revision: 1, state: "review", misses: 0 });
+    const id = await ctx.db.insert("mailings", { author: me.id, text, revision: 1, state: "review" });
     for (const user of users) await ctx.db.insert("recipients", { mailing: id, user, state: "waiting" });
     return id;
   },
@@ -63,20 +64,31 @@ export const edit = mutation({
 export const list = query({
   docs: "Свои рассылки сотрудника, а тому, кто согласует, ещё и чужие, которые ждут решения. Новые сверху",
   callers: { ui: true },
-  db: { read: ["mailings"] },
+  db: { read: ["mailings", "_scheduled"] },
   args: {},
   handler: async (ctx) => {
     const me = requireEmployee(ctx);
     const own = await ctx.db.query("mailings").withIndex("by_author", (q) => q.eq("author", me.id)).order("desc").take(30);
-    if (!me.audiences.includes("approvers")) return { own, waiting: [] };
+    if (!me.audiences.includes("approvers")) return { own: await withState(ctx, own), waiting: [] };
     const review = await ctx.db.query("mailings").withIndex("by_state", (q) => q.eq("state", "review")).order("desc").take(30);
-    const stopped = await ctx.db.query("mailings").withIndex("by_state", (q) => q.eq("state", "stopped")).order("desc").take(30);
-    return { own, waiting: [...stopped, ...review].filter((mailing) => mailing.author !== me.id) };
+    const sending = await ctx.db.query("mailings").withIndex("by_state", (q) => q.eq("state", "sending")).order("desc").take(30);
+    const stopped = (await withState(ctx, sending)).filter((mailing) => mailing.state === "stopped");
+    return { own: await withState(ctx, own), waiting: [...stopped, ...review].filter((mailing) => mailing.author !== me.id) };
   },
 });
 
+type Mailing = Doc<typeof schema, "mailings">;
+
+/** Состояние рассылки. stopped: её разрешили, но отправка упала или не уложилась в срок, и сама уже не продолжится. */
+async function stateOf(ctx: Ctx<{ db: { read: ["_scheduled"] } }>, mailing: Mailing): Promise<string> {
+  return mailing.state === "sending" && !(await isGoing(ctx, mailing.schedule)) ? "stopped" : mailing.state;
+}
+
+const withState = (ctx: Ctx<{ db: { read: ["_scheduled"] } }>, mailings: Mailing[]): Promise<Mailing[]> =>
+  Promise.all(mailings.map(async (mailing) => ({ ...mailing, state: await stateOf(ctx, mailing) })));
+
 /** Рассылка для её автора и для тех, кто согласует. Остальным отказ, как будто её нет. */
-async function visible(ctx: Ctx<{ db: { read: ["mailings"] } }>, id: Id<"mailings">): Promise<Doc<typeof schema, "mailings">> {
+async function visible(ctx: Ctx<{ db: { read: ["mailings"] } }>, id: Id<"mailings">): Promise<Mailing> {
   const me = requireEmployee(ctx);
   const mailing = await ctx.db.get("mailings", id);
   if (!mailing || (mailing.author !== me.id && !me.audiences.includes("approvers"))) {
@@ -88,12 +100,12 @@ async function visible(ctx: Ctx<{ db: { read: ["mailings"] } }>, id: Id<"mailing
 export const get = query({
   docs: "Рассылка с адресатами. Видят автор и те, кто согласует",
   callers: { ui: true },
-  db: { read: ["mailings", "recipients"] },
+  db: { read: ["mailings", "recipients", "_scheduled"] },
   args: { id: v.id("mailings") },
   handler: async (ctx, { id }) => {
     const mailing = await visible(ctx, id);
     const recipients = await ctx.db.query("recipients").withIndex("by_state", (q) => q.eq("mailing", id)).collect();
-    return { ...mailing, recipients: recipients.map(({ user, state }) => ({ user, state })) };
+    return { ...mailing, state: await stateOf(ctx, mailing), recipients: recipients.map(({ user, state }) => ({ user, state })) };
   },
 });
 
@@ -101,20 +113,22 @@ export const decide = mutation({
   docs: "Разрешает рассылку, и она сразу начинает уходить, или возвращает её автору. Так же продолжает остановленную. Свою рассылку согласовать нельзя",
   callers: { ui: true },
   audiences: [approvers],
-  db: { write: ["mailings"] },
-  scheduler: { bot: ["mailings.portion"] },
+  db: { read: ["_scheduled"], write: ["mailings"] },
+  schedules: { bot: [internal.mailings.send] },
   args: { id: v.id("mailings"), revision: v.number(), approved: v.boolean() },
   handler: async (ctx, { id, revision, approved }): Promise<void> => {
     const me = requireEmployee(ctx);
     const mailing = await ctx.db.get("mailings", id);
     if (!mailing) throw new AppError("Рассылка не найдена", { code: "not_found", status: 404 });
     if (mailing.author === me.id) throw new AppError("Свою рассылку согласует другой сотрудник", { code: "own", status: 403 });
-    if ((mailing.state !== "review" && mailing.state !== "stopped") || mailing.revision !== revision) {
+    const state = await stateOf(ctx, mailing);
+    if ((state !== "review" && state !== "stopped") || mailing.revision !== revision) {
       throw new AppError("Рассылку поменяли или по ней уже решили, откройте её заново", { code: "changed", status: 409 });
     }
-    const state = approved ? "sending" : "returned";
-    await ctx.db.patch("mailings", id, { state, decidedBy: me.id, decidedAt: Date.now(), misses: 0, pausedUntil: null });
-    if (approved) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.mailings.portion, args: { id, revision } });
+    const decision = { decidedBy: me.id, decidedAt: Date.now() };
+    if (!approved) return ctx.db.patch("mailings", id, { state: "returned", ...decision });
+    const schedule = await ctx.schedules.create({ name: "Рассылка", as: "bot", handler: internal.mailings.send, args: { id, revision }, delay: 0 });
+    await ctx.db.patch("mailings", id, { state: "sending", schedule, ...decision });
   },
 });
 
@@ -123,65 +137,63 @@ const NEXT_MS = 5_000;
 const PAUSE_MS = 60_000;
 const MAX_MISSES = 3;
 
-export const portion = mutation({
-  docs: "Ставит отправку порции и следующую порцию через пять секунд. После неудачи ждёт, после трёх подряд останавливает рассылку. Когда писать больше некому, закрывает её",
-  db: { read: ["recipients"], write: ["mailings"] },
-  scheduler: { bot: ["mailings.portion", "mailings.deliver"] },
+export const send = job({
+  docs: "Отправляет разрешённую рассылку порциями по десять личных сообщений от бота",
+  type: "action",
   args: { id: v.id("mailings"), revision: v.number() },
-  handler: async (ctx, args): Promise<void> => {
-    const mailing = await ctx.db.get("mailings", args.id);
-    if (mailing?.state !== "sending" || mailing.revision !== args.revision) return; // поменяли, нужно новое решение
-    const next = await ctx.db.query("recipients").withIndex("by_state", (q) => q.eq("mailing", args.id).eq("state", "waiting")).first();
-    if (!next) return ctx.db.patch("mailings", args.id, { state: "done" });
-    if (mailing.misses >= MAX_MISSES) return ctx.db.patch("mailings", args.id, { state: "stopped" });
-    if (mailing.pausedUntil && mailing.pausedUntil > Date.now()) {
-      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: mailing.pausedUntil, handler: internal.mailings.portion, args: args });
-      return;
-    }
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: NEXT_MS, handler: internal.mailings.portion, args: args }); // сначала продолжение
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.mailings.deliver, args: args }); // потом отправка
-  },
-});
-
-export const deliver = job({
-  docs: "Отправляет до десяти личных сообщений от бота и записывает исход каждого",
-  pachca: { bot: ["messages:create"] },
-  calls: ["mailings.claim", "mailings.settle"],
-  args: { id: v.id("mailings"), revision: v.number() },
-  handler: async (ctx, args): Promise<void> => {
-    for (let i = 0; i < PORTION; i++) {
-      const next = await ctx.runMutation(internal.mailings.claim, args);
-      if (!next) return;
-      let outcome: { state: string; message?: number };
-      try {
-        const { data } = await ctx.pachca.bot.messages.createMessage({
-          body: { message: { entityType: "user", entityId: Number(next.user), content: next.text } },
-        });
-        outcome = { state: "sent", message: data.id };
-      } catch (e) {
-        // Обрыв или сбой: сообщение могло дойти. Адресат остаётся в sending, порция закончена, причина попадёт в журнал
-        if (!(e instanceof PachcaError) || e.status >= 500) throw e;
-        outcome = { state: e.status === 429 ? "waiting" : "failed" };
-      }
-      await ctx.runMutation(internal.mailings.settle, { id: next.id, ...outcome });
-      if (outcome.state === "waiting") return; // Пачка просит подождать, порция закончена
-    }
+  returns: v.null(),
+  handler: (ctx, args) => ctx.job.next("portion", { ...args, misses: 0 }),
+  steps: {
+    portion: {
+      docs: "Отправляет порцию и записывает исход каждого сообщения. После неудачи ждёт, после трёх подряд останавливает рассылку",
+      type: "action",
+      pachca: { bot: ["messages:create"] },
+      calls: [internal.mailings.claim, internal.mailings.settle],
+      args: { id: v.id("mailings"), revision: v.number(), misses: v.number() }, // misses: неудачи подряд
+      handler: async (ctx, { misses, ...args }) => {
+        for (let i = 0; i < PORTION; i++) {
+          const next = await ctx.runMutation(internal.mailings.claim, args);
+          if (!next) return null; // писать некому или нужно новое решение
+          let outcome: { state: string; message?: number } | undefined;
+          let failure: unknown;
+          try {
+            const { data } = await ctx.pachca.bot.messages.createMessage({
+              body: { message: { entityType: "user", entityId: Number(next.user), content: next.text } },
+            });
+            outcome = { state: "sent", message: data.id };
+          } catch (e) {
+            failure = e;
+            // На 429 сообщение точно не ушло. При обрыве или сбое оно могло дойти, такой адресат остаётся в sending
+            if (e instanceof PachcaError && e.status < 500) outcome = { state: e.status === 429 ? "waiting" : "failed" };
+          }
+          if (outcome) await ctx.runMutation(internal.mailings.settle, { id: next.id, ...outcome });
+          if (outcome && outcome.state !== "waiting") {
+            misses = 0;
+            continue;
+          }
+          misses++;
+          if (misses >= MAX_MISSES) throw failure; // рассылка остановилась, причина попадёт в журнал
+          return ctx.job.next("portion", { ...args, misses }, { delay: PAUSE_MS * misses });
+        }
+        return ctx.job.next("portion", { ...args, misses }, { delay: NEXT_MS });
+      },
+    },
   },
 });
 
 export const claim = mutation({
-  docs: "Отмечает следующего адресата до отправки и отдаёт, кому и что писать. null, если некому или нужно новое решение",
+  docs: "Отмечает следующего адресата до отправки и отдаёт, кому и что писать. null, если писать некому или нужно новое решение",
   db: { write: ["mailings", "recipients"] },
   args: { id: v.id("mailings"), revision: v.number() },
   handler: async (ctx, { id, revision }) => {
     const mailing = await ctx.db.get("mailings", id);
     if (mailing?.state !== "sending" || mailing.revision !== revision) return null;
     const row = await ctx.db.query("recipients").withIndex("by_state", (q) => q.eq("mailing", id).eq("state", "waiting")).first();
-    if (!row) return null;
+    if (!row) {
+      await ctx.db.patch("mailings", id, { state: "done" });
+      return null;
+    }
     await ctx.db.patch("recipients", row._id, { state: "sending" });
-    // Неудачу и паузу после неё записываем заранее, ответ Пачки их снимет. Так они останутся, даже если оборвётся само задание
-    const misses = mailing.misses + 1;
-    await ctx.db.patch("mailings", id, { misses, pausedUntil: Date.now() + PAUSE_MS * misses });
     return { id: row._id, user: row.user, text: mailing.text };
   },
 });
@@ -199,24 +211,22 @@ async function mark(
 
 export const settle = mutation({
   docs: "Записывает, что Пачка ответила по адресату: приняла сообщение, отказала или попросила подождать",
-  db: { write: ["mailings", "recipients"] },
+  db: { write: ["recipients"] },
   args: { id: v.id("recipients"), state: v.string(), message: v.optional(v.number()) },
   handler: async (ctx, { id, state, message }): Promise<void> => {
     const row = await ctx.db.get("recipients", id);
-    if (!row) return;
-    await mark(ctx, row, state, message);
-    if (state !== "waiting") await ctx.db.patch("mailings", row.mailing, { misses: 0, pausedUntil: null });
+    if (row) await mark(ctx, row, state, message);
   },
 });
 
 export const resolve = mutation({
   docs: "Записывает со слов сотрудника, дошло ли сообщение тем, по кому исход неизвестен. Кому не дошло, вернётся в очередь и ждёт нового решения",
   callers: { ui: true },
-  db: { write: ["mailings", "recipients"] },
+  db: { read: ["_scheduled"], write: ["mailings", "recipients"] },
   args: { id: v.id("mailings"), users: v.array(v.string()), delivered: v.boolean() },
   handler: async (ctx, { id, users, delivered }): Promise<void> => {
     const mailing = await visible(ctx, id);
-    if (mailing.state === "sending") {
+    if ((await stateOf(ctx, mailing)) === "sending") {
       throw new AppError("Рассылка ещё идёт. Дождитесь, пока она закончится или остановится", { code: "going", status: 409 });
     }
     const unknown = await ctx.db.query("recipients").withIndex("by_state", (q) => q.eq("mailing", id).eq("state", "sending")).collect();

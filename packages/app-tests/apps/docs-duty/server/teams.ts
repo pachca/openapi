@@ -4,7 +4,6 @@ import { action, mutation, query, type Ctx } from "../_generated/server";
 import { today } from "../shared/dates";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
-import { keepReminding } from "./remind";
 
 /** Кто ведёт график: заводит команды, меняет их состав и назначает дежурных. Остальные просят и берут замену. */
 export const coordinators = audience({ name: "Координаторы", docs: "Ведут график дежурств: команды, их состав и дежурных" });
@@ -57,14 +56,12 @@ export const create = mutation({
   docs: "Заводит команду дежурств и запускает напоминания накануне дежурства, если они ещё не идут",
   callers: { ui: true },
   audiences: [coordinators],
-  db: { read: ["_scheduled"], write: ["teams", "reminders"] },
-  scheduler: { bot: ["remind.tick"] },
+  db: { write: ["teams"] },
   args: { name: v.string() },
   handler: async (ctx, { name }): Promise<Id<"teams">> => {
     employee(ctx.actor);
     if ((await ctx.db.query("teams").take(TEAMS)).length >= TEAMS) throw new AppError(`Команд не больше ${TEAMS}`, { code: "too_many" });
     const id = await ctx.db.insert("teams", { name: checkName(name) });
-    await keepReminding(ctx);
     return id;
   },
 });
@@ -114,7 +111,7 @@ export const addMember = action({
   callers: { ui: true },
   audiences: [coordinators],
   pachca: { bot: ["users:read"] },
-  calls: ["people.save", "teams.insert"],
+  calls: [internal.people.save, internal.teams.insert],
   args: { team: v.id("teams"), userId: v.string() },
   handler: async (ctx, { team, userId }): Promise<void> => {
     employee(ctx.actor);

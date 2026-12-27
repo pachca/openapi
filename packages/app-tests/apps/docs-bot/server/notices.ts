@@ -4,8 +4,9 @@ import { job } from "../_generated/server";
 
 export const accepted = job({
   docs: "Пишет автору, что его идею приняли",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["ideas.byId"],
+  calls: [internal.ideas.byId],
   args: { id: v.id("ideas") },
   handler: async (ctx, args): Promise<void> => {
     const idea = await ctx.runQuery(internal.ideas.byId, { id: args.id });

@@ -56,7 +56,7 @@ export const send = action({
   docs: "Отправляет в чат опрос, в котором голосуют прямо в сообщении: от бота приложения, а где его нет, от вашего имени",
   callers: { ui: true },
   pachca: { bot: ["messages:create"], user: ["messages:create"] },
-  calls: ["polls.get"],
+  calls: [api.polls.get],
   args: { id: v.id("polls"), chatId: v.string() },
   handler: async (ctx, { id, chatId }): Promise<"bot" | "user"> => {
     employee(ctx.actor);

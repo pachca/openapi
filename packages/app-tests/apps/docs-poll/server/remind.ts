@@ -17,7 +17,7 @@ export const remind = mutation({
   docs: "Пишет в личные сообщения тем, кто ещё не ответил",
   callers: { ui: true },
   db: { read: ["votes", "invites", "people"], write: ["polls"] },
-  scheduler: { bot: ["remind.ping"] },
+  schedules: { bot: [internal.remind.ping] },
   args: { id: v.id("polls") },
   handler: async (ctx, { id }): Promise<number> => {
     const me = employee(ctx.actor);
@@ -30,56 +30,64 @@ export const remind = mutation({
     if (waiting.length === 0) return 0;
     await ctx.db.patch("polls", id, { reminders: poll.reminders + 1, remindedAt: Date.now() });
     const content = reminder(poll.question, poll.closesAt);
-    for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.remind.ping, args: { userIds: waiting.slice(i, i + PORTION), poll: id, content } });
-    }
+    await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.ping, args: { userIds: waiting, poll: id, content }, delay: 0 });
     return waiting.length;
   },
 });
 
 /** Одно напоминание перед концом опроса, если автор его не выключил. */
-export const auto = mutation({
+export const auto = job({
   docs: "Напоминает не ответившим незадолго до конца опроса",
+  type: "mutation",
   db: { read: ["polls", "votes", "invites", "people"] },
-  scheduler: { bot: ["remind.ping"] },
+  calls: [internal.remind.ping],
   args: { id: v.id("polls") },
-  handler: async (ctx, { id }): Promise<void> => {
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
     const poll = await ctx.db.get("polls", id);
-    if (!poll || !poll.remindsAt || !isOpen(poll)) return;
+    if (!poll || !poll.remindsAt || !isOpen(poll)) return null;
     const waiting = await waitingFor(ctx, poll);
-    const content = reminder(poll.question, poll.closesAt);
-    for (let i = 0; i < waiting.length; i += PORTION) {
-      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.remind.ping, args: { userIds: waiting.slice(i, i + PORTION), poll: id, content } });
-    }
+    return waiting.length ? ctx.job.call(internal.remind.ping, { userIds: waiting, poll: id, content: reminder(poll.question, poll.closesAt) }) : null;
   },
 });
 
-/** Порция напоминаний. Одному написать не удалось, остальным сообщения придут. */
+/** Напоминания уходят порциями. Одному написать не удалось, остальным сообщения придут. */
 export const ping = job({
-  docs: "Пишет напоминание об опросе порции сотрудников. Если Пачка просит подождать, остаток отправляет позже",
-  pachca: { bot: ["users:read", "messages:create"] },
-  calls: ["remind.forget"], scheduler: { bot: ["remind.ping"] },
-  args: { userIds: v.array(v.string()), poll: v.id("polls"), content: v.string(), attempt: v.optional(v.number()) },
-  handler: async (ctx, { userIds, poll, content, attempt = 1 }): Promise<void> => {
-    for (const [i, userId] of userIds.entries()) {
-      try {
-        const { data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(userId) } });
-        if (user.suspended || user.role === "guest" || user.role === "multi_guest") {
-          await ctx.runMutation(internal.remind.forget, { userId });
-          continue;
+  docs: "Пишет сотрудникам напоминание об опросе. Если Пачка просит подождать, остаток отправляет позже",
+  type: "action",
+  args: { userIds: v.array(v.string()), poll: v.id("polls"), content: v.string() },
+  returns: v.null(),
+  handler: (ctx, args) => ctx.job.next("portion", { ...args, attempt: 1 }),
+  steps: {
+    portion: {
+      docs: "Отправляет одну порцию напоминаний",
+      type: "action",
+      pachca: { bot: ["users:read", "messages:create"] },
+      calls: [internal.remind.forget],
+      args: { userIds: v.array(v.string()), poll: v.id("polls"), content: v.string(), attempt: v.number() },
+      handler: async (ctx, { userIds, poll, content, attempt }) => {
+        for (const [i, userId] of userIds.slice(0, PORTION).entries()) {
+          try {
+            const { data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(userId) } });
+            if (user.suspended || user.role === "guest" || user.role === "multi_guest") {
+              await ctx.runMutation(internal.remind.forget, { userId });
+              continue;
+            }
+            await ctx.pachca.bot.messages.createMessage({
+              body: { message: { entityType: "user", entityId: user.id, content, buttons: [[{ text: "Проголосовать", url: `${ctx.app.url}/polls/${poll}` }]] } },
+            });
+          } catch (e) {
+            if (!(e instanceof PachcaError)) throw e;
+            if (e.status === 404) await ctx.runMutation(internal.remind.forget, { userId });
+            if (e.status !== 429) continue;
+            // Слишком часто: остаток отправим через минуту, не больше пяти попыток
+            return attempt < 5 ? ctx.job.next("portion", { userIds: userIds.slice(i), poll, content, attempt: attempt + 1 }, { delay: PAUSE_MS }) : null;
+          }
         }
-        await ctx.pachca.bot.messages.createMessage({
-          body: { message: { entityType: "user", entityId: user.id, content, buttons: [[{ text: "Проголосовать", url: `${ctx.app.url}/polls/${poll}` }]] } },
-        });
-      } catch (e) {
-        if (!(e instanceof PachcaError)) throw e;
-        if (e.status === 404) await ctx.runMutation(internal.remind.forget, { userId });
-        if (e.status !== 429) continue;
-        // Слишком часто: остаток порции отправим позже, не больше пяти попыток
-        if (attempt < 5) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: PAUSE_MS * attempt, handler: internal.remind.ping, args: { userIds: userIds.slice(i), poll, content, attempt: attempt + 1 } });
-        return;
-      }
-    }
+        const rest = userIds.slice(PORTION);
+        return rest.length ? ctx.job.next("portion", { userIds: rest, poll, content, attempt }) : null;
+      },
+    },
   },
 });
 
@@ -91,17 +99,5 @@ export const forget = mutation({
   handler: async (ctx, { userId }): Promise<void> => {
     const person = await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", userId)).first();
     if (person) await ctx.db.delete("people", person._id);
-  },
-});
-
-/** Итог автору, когда опрос закрылся по сроку. */
-export const report = job({
-  docs: "Пишет автору, чем закончился опрос",
-  pachca: { bot: ["messages:create"] },
-  args: { userId: v.string(), poll: v.id("polls"), content: v.string() },
-  handler: async (ctx, { userId, poll, content }): Promise<void> => {
-    await ctx.pachca.bot.messages.createMessage({
-      body: { message: { entityType: "user", entityId: Number(userId), content, buttons: [[{ text: "Посмотреть итоги", url: `${ctx.app.url}/polls/${poll}` }]] } },
-    });
   },
 });

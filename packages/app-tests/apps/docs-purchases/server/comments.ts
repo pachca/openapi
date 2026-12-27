@@ -26,7 +26,7 @@ export const add = mutation({
   docs: "Новый комментарий к заявке, автору заявки приходит сообщение от бота",
   callers: { ui: true },
   db: { read: ["people"], write: ["requests", "comments"] },
-  scheduler: { bot: ["comments.notify"] },
+  schedules: { bot: [internal.comments.notify] },
   args: { request: v.id("requests"), text: v.string() },
   handler: async (ctx, args): Promise<void> => {
     const me = employee(ctx.actor);
@@ -39,12 +39,13 @@ export const add = mutation({
     const to = [request.author].filter((id) => id !== me.id);
     if (!to.length) return;
     const from = (await membersOf(ctx, [me.id])).get(me.id)!.name;
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.comments.notify, args: { to, id: request._id, title: request.title, from, text } });
+    await ctx.schedules.create({ name: "Сообщить о комментарии", as: "bot", handler: internal.comments.notify, args: { to, id: request._id, title: request.title, from, text }, delay: 0 });
   },
 });
 
 export const notify = job({
   docs: "Пишет автору заявки о новом комментарии",
+  type: "action",
   pachca: { bot: ["messages:create"] },
   args: { to: v.array(v.string()), id: v.id("requests"), title: v.string(), from: v.string(), text: v.string() },
   handler: async (ctx, { to, id, title, from, text }): Promise<void> => {

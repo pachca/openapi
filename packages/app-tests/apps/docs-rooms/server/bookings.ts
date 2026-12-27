@@ -53,9 +53,9 @@ async function check(ctx: Read, author: string, draft: Draft, except?: Id<"booki
 }
 
 /** Ставит напоминание за 10 минут до начала. Если до начала меньше, бот не пишет: встреча вот-вот. */
-async function remindAt(ctx: Ctx<{ db: { write: ["bookings"] }; scheduler: { bot: ["remind.send"] } }>, id: Id<"bookings">, at: number) {
-  const job = at - REMIND_MS > Date.now() ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: at - REMIND_MS, handler: internal.remind.send, args: { id } }) : undefined;
-  await ctx.db.patch("bookings", id, { job: job ?? null });
+async function remindAt(ctx: Ctx<{ db: { write: ["bookings"] }; schedules: { bot: [typeof internal.remind.send] } }>, id: Id<"bookings">, at: number) {
+  const reminder = at - REMIND_MS > Date.now() ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id }, at: at - REMIND_MS }) : undefined;
+  await ctx.db.patch("bookings", id, { reminder: reminder ?? null });
 }
 
 const draft = {
@@ -162,7 +162,7 @@ export const add = mutation({
   docs: "Бронирует переговорку, если она свободна и все поместятся, и ставит напоминание за 10 минут до начала",
   callers: { ui: true },
   db: { write: ["bookings", "guests"], read: ["offices", "rooms"] },
-  scheduler: { bot: ["remind.send"] },
+  schedules: { bot: [internal.remind.send] },
   args: draft,
   returns: v.id("bookings"),
   handler: async (ctx, args): Promise<Id<"bookings">> => {
@@ -181,7 +181,7 @@ export const update = mutation({
   callers: { ui: true },
   db: { write: ["bookings", "guests"], read: ["offices", "rooms"] },
 
-  scheduler: { bot: ["remind.send"] },
+  schedules: { bot: [internal.remind.send] },
   args: { id: v.id("bookings"), ...draft },
   handler: async (ctx, { id, ...args }): Promise<void> => {
     const actor = employee(ctx.actor);
@@ -193,7 +193,7 @@ export const update = mutation({
     await dropGuests(ctx, id);
     for (const userId of guests) await ctx.db.insert("guests", { booking: id, userId, date });
     await ctx.db.patch("bookings", id, { room: room._id, date, start, end, title });
-    if (booking.job) await ctx.scheduler.cancel(booking.job);
+    if (booking.reminder) await ctx.schedules.cancel(booking.reminder);
     await remindAt(ctx, id, startsAt(date, start, office.offset));
   },
 });
@@ -215,7 +215,7 @@ export const cancel = mutation({
     if (!booking) return; // уже отменили
     if (!canChange(actor, booking)) throw new AppError("Бронь отменяет её автор", { code: "forbidden", status: 403 });
     await dropGuests(ctx, id);
-    if (booking.job) await ctx.scheduler.cancel(booking.job);
+    if (booking.reminder) await ctx.schedules.cancel(booking.reminder);
     await ctx.db.delete("bookings", id);
   },
 });

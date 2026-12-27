@@ -2,38 +2,41 @@ import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query } from "../_generated/server";
 
-export const refresh = mutation({
-  docs: "Запускает обновление списка сотрудников из Пачки. Обновляет администратор",
+/** Одна страница за шаг: следующую берёт тот же шаг с новым курсором, поэтому размер пространства не важен. */
+export const refresh = job({
+  docs: "Обновляет список сотрудников из Пачки. Обновляет администратор",
+  type: "action",
   callers: { ui: true },
-  scheduler: { bot: ["employees.page"] },
   args: {},
-  handler: async (ctx): Promise<void> => {
+  returns: v.null(),
+  handler: (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
       throw new AppError("Список обновляет администратор пространства", { code: "forbidden", status: 403 });
     }
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.employees.page, args: {} });
+    return ctx.job.next("page", {});
   },
-});
-
-/** Одна страница за запуск: следующую берёт следующее задание, поэтому размер пространства не важен. */
-export const page = job({
-  docs: "Сохраняет одну страницу сотрудников из Пачки и ставит задание на следующую",
-  pachca: { bot: ["users:read"] },
-  calls: ["employees.save"], scheduler: { bot: ["employees.page"] },
-  args: { cursor: v.optional(v.string()) },
-  handler: async (ctx, { cursor }): Promise<void> => {
-    const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
-    await ctx.runMutation(internal.employees.save, {
-      people: data
-        .filter((u) => !u.bot)
-        .map((u) => ({
-          user: String(u.id),
-          name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.nickname,
-          title: u.title ?? undefined,
-          department: u.department ?? undefined,
-        })),
-    });
-    if (meta.paginate.hasNext) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.employees.page, args: { cursor: meta.paginate.nextPage } });
+  steps: {
+    page: {
+      docs: "Сохраняет одну страницу сотрудников",
+      type: "action",
+      pachca: { bot: ["users:read"] },
+      calls: [internal.employees.save],
+      args: { cursor: v.optional(v.string()) },
+      handler: async (ctx, { cursor }) => {
+        const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+        await ctx.runMutation(internal.employees.save, {
+          people: data
+            .filter((u) => !u.bot)
+            .map((u) => ({
+              user: String(u.id),
+              name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.nickname,
+              title: u.title ?? undefined,
+              department: u.department ?? undefined,
+            })),
+        });
+        return meta.paginate.hasNext ? ctx.job.next("page", { cursor: meta.paginate.nextPage }) : null;
+      },
+    },
   },
 });
 

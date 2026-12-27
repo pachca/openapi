@@ -1,55 +1,57 @@
-import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { AppError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { mutation, query, type Ctx } from "../_generated/server";
-import type schema from "../schema";
+import { job, mutation, query, type Ctx } from "../_generated/server";
 import { requireAdmin } from "./lib/access";
+import { isGoing } from "./lib/runs";
 
 const PORTION = 100;
 
-/** Ставит следующую порцию и запоминает её номер: по нему видно, что пересчёт не остановился. */
-async function plan(ctx: Ctx<{ db: { write: ["recounts"] }; scheduler: { bot: ["recounts.step"] } }>, id: Id<"recounts">): Promise<void> {
-  const job = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.recounts.step, args: { id } });
-  await ctx.db.patch("recounts", id, { job });
-}
-
-/** Идёт ли пересчёт: он не закончен, и следующая порция ждёт очереди. */
-async function isGoing(ctx: Ctx<{ db: { read: ["_scheduled"] } }>, recount: Doc<typeof schema, "recounts">): Promise<boolean> {
-  if (recount.state !== "running" || !recount.job) return false;
-  const job = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", recount.job!)).first();
-  return job?.state === "pending";
-}
-
-export const step = mutation({
-  docs: "Пересчитывает порцию заявок, записывает, сколько готово, и ставит следующую порцию",
-  db: { write: ["orders", "recounts"] },
-  scheduler: { bot: ["recounts.step"] },
+export const run = job({
+  docs: "Пересчитывает суммы заявок в рублях порциями",
+  type: "mutation",
   args: { id: v.id("recounts") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const recount = await ctx.db.get("recounts", id);
-    if (recount?.state !== "running") return;
-    // Номера растут, поэтому в индексе сначала заявки без номера, за ними с номерами прежних пересчётов, в конце с этим
-    const rows = await ctx.db.query("orders").withIndex("by_recount").take(PORTION);
-    const left = rows.filter((order) => order.recount !== id);
-    for (const order of left) {
-      await ctx.db.patch("orders", order._id, { rub: Math.round(order.amount * recount.rate), recount: id });
-    }
-    const done = left.length < PORTION;
-    await ctx.db.patch("recounts", id, { count: recount.count + left.length, state: done ? "done" : "running" });
-    if (!done) await plan(ctx, id);
+  returns: v.null(),
+  handler: (ctx, args) => ctx.job.next("portion", args),
+  steps: {
+    portion: {
+      docs: "Пересчитывает порцию заявок и записывает, сколько готово",
+      type: "mutation",
+      db: { write: ["orders", "recounts"] },
+      args: { id: v.id("recounts") },
+      handler: async (ctx, { id }) => {
+        const recount = await ctx.db.get("recounts", id);
+        if (recount?.state !== "running") return null;
+        // Номера растут, поэтому в индексе сначала заявки без номера, за ними с номерами прежних пересчётов, в конце с этим
+        const rows = await ctx.db.query("orders").withIndex("by_recount").take(PORTION);
+        const left = rows.filter((order) => order.recount !== id);
+        for (const order of left) {
+          await ctx.db.patch("orders", order._id, { rub: Math.round(order.amount * recount.rate), recount: id });
+        }
+        const done = left.length < PORTION;
+        await ctx.db.patch("recounts", id, { count: recount.count + left.length, state: done ? "done" : "running" });
+        return done ? null : ctx.job.next("portion", { id });
+      },
+    },
   },
 });
+
+/** Ставит пересчёт в очередь и запоминает расписание: по нему видно, что работа не остановилась. */
+async function plan(ctx: Ctx<{ db: { write: ["recounts"] }; schedules: { bot: [typeof internal.recounts.run] } }>, id: Id<"recounts">): Promise<void> {
+  const schedule = await ctx.schedules.create({ name: "Пересчёт в рублях", as: "bot", handler: internal.recounts.run, args: { id }, delay: 0 });
+  await ctx.db.patch("recounts", id, { schedule });
+}
 
 export const start = mutation({
   docs: "Начинает пересчёт сумм в рублях по новому курсу. Запускает администратор",
   callers: { ui: true },
   db: { read: ["_scheduled"], write: ["recounts"] },
-  scheduler: { bot: ["recounts.step"] },
+  schedules: { bot: [internal.recounts.run] },
   args: { rate: v.number() },
   handler: async (ctx, { rate }): Promise<void> => {
     requireAdmin(ctx);
     if (!(rate > 0)) throw new AppError("Курс это число больше нуля", { code: "bad_rate" });
     const last = await ctx.db.query("recounts").order("desc").first();
-    if (last && (await isGoing(ctx, last))) throw new AppError("Пересчёт уже идёт", { code: "going", status: 409 });
+    if (await isGoing(ctx, last?.schedule)) throw new AppError("Пересчёт уже идёт", { code: "going", status: 409 });
     const id = await ctx.db.insert("recounts", { rate, count: 0, state: "running" });
     await plan(ctx, id);
   },
@@ -59,13 +61,13 @@ export const resume = mutation({
   docs: "Продолжает остановившийся пересчёт с того же места. Запускает администратор",
   callers: { ui: true },
   db: { read: ["_scheduled"], write: ["recounts"] },
-  scheduler: { bot: ["recounts.step"] },
+  schedules: { bot: [internal.recounts.run] },
   args: {},
   handler: async (ctx): Promise<void> => {
     requireAdmin(ctx);
     const last = await ctx.db.query("recounts").order("desc").first();
     if (last?.state !== "running") throw new AppError("Продолжать нечего, начните пересчёт", { code: "nothing", status: 409 });
-    if (await isGoing(ctx, last)) throw new AppError("Пересчёт уже идёт", { code: "going", status: 409 });
+    if (await isGoing(ctx, last.schedule)) throw new AppError("Пересчёт уже идёт", { code: "going", status: 409 });
     await plan(ctx, last._id);
   },
 });
@@ -78,6 +80,6 @@ export const progress = query({
   handler: async (ctx) => {
     requireAdmin(ctx);
     const last = await ctx.db.query("recounts").order("desc").first();
-    return last && { count: last.count, state: last.state, going: await isGoing(ctx, last) };
+    return last && { count: last.count, state: last.state, going: await isGoing(ctx, last.schedule) };
   },
 });

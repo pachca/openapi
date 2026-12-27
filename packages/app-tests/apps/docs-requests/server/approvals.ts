@@ -16,7 +16,7 @@ export const decide = mutation({
   docs: "Согласует или отклоняет заявку с экрана приложения. Отказ только с причиной",
   callers: { ui: true },
   db: { write: ["requests", "approvals"] },
-  scheduler: { bot: ["notify.ask", "notify.close", "notify.result"] },
+  schedules: { bot: [internal.notify.ask, internal.notify.close, internal.notify.result] },
   args: { request: v.id("requests"), approve: v.boolean(), comment: v.optional(v.string()) },
   handler: async (ctx, { request, approve, comment }): Promise<void> => {
     const { id: userId } = employee(ctx.actor);
@@ -28,22 +28,13 @@ export const decide = mutation({
   },
 });
 
-/** Бросать отказ некому: кнопку нажали в чате. Мутация возвращает исход, бот отвечает сам. */
-export const decideByBot = mutation({
-  docs: "Решение по заявке кнопкой под сообщением бота или из его формы",
-  db: { write: ["requests", "approvals"] },
-  scheduler: { bot: ["notify.ask", "notify.close", "notify.result"] },
-  args: { request: v.id("requests"), userId: v.string(), approve: v.boolean(), comment: v.optional(v.string()) },
-  handler: (ctx, { request, userId, approve, comment }): Promise<Outcome> => settle(ctx, request, userId, approve, comment?.slice(0, LIMITS.comment)),
-});
-
 /** Согласующий в отпуске или ушёл: администратор ставит на его место другого, бот пишет новому. */
 export const replace = mutation({
   docs: "Заменяет согласующего в заявке, которая ещё ждёт решения",
   callers: { ui: true },
   audiences: [managers],
   db: { read: ["people"], write: ["requests", "approvals"] },
-  scheduler: { bot: ["notify.ask", "notify.close", "notify.result"] },
+  schedules: { bot: [internal.notify.ask, internal.notify.close, internal.notify.result] },
   args: { id: v.id("approvals"), userId: v.string() },
   handler: async (ctx, { id, userId }): Promise<void> => {
     employee(ctx.actor);
@@ -66,7 +57,7 @@ export const resend = mutation({
   docs: "Отправляет согласующим недоставленное сообщение о заявке ещё раз",
   callers: { ui: true },
   db: { read: ["requests"], write: ["approvals"] },
-  scheduler: { bot: ["notify.ask"] },
+  schedules: { bot: [internal.notify.ask] },
   args: { request: v.id("requests") },
   handler: async (ctx, { request: id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -75,7 +66,7 @@ export const resend = mutation({
     for (const step of await stepsOf(ctx, id)) {
       if (step.state !== "waiting" || !step.undelivered) continue;
       await ctx.db.patch("approvals", step._id, { undelivered: null });
-      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.ask, args: { id: step._id } });
+      await ctx.schedules.create({ name: "Написать согласующему", as: "bot", handler: internal.notify.ask, args: { id: step._id }, delay: 0 });
     }
   },
 });
@@ -87,17 +78,16 @@ export const byId = query({
   handler: (ctx, { id }) => ctx.db.get("approvals", id),
 });
 
-/** Пока бот писал, согласующий мог решить с экрана или его заменили: тогда кнопки под свежим сообщением убираем сразу. */
+/** Пока бот писал, согласующий мог решить с экрана или его заменили: тогда ответ `true`, кнопки под свежим сообщением уже не нужны. */
 export const sent = mutation({
-  docs: "Запоминает сообщение бота согласующему",
+  docs: "Запоминает сообщение бота согласующему и говорит, пора ли убрать под ним кнопки",
   db: { write: ["approvals"] },
-  scheduler: { bot: ["notify.close"] },
   args: { id: v.id("approvals"), messageId: v.number() },
-  handler: async (ctx, { id, messageId }): Promise<void> => {
+  handler: async (ctx, { id, messageId }): Promise<boolean> => {
     const step = await ctx.db.get("approvals", id);
-    if (!step) return;
+    if (!step) return false;
     await ctx.db.patch("approvals", id, { messageId, undelivered: null });
-    if (step.state !== "waiting") await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.close, args: { id } });
+    return step.state !== "waiting";
   },
 });
 

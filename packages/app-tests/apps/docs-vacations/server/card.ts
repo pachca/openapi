@@ -6,7 +6,7 @@ import { vacationBlocks } from "../shared/card";
 /** Отпуск в сообщении бота. Функция выполняется для каждого, кто смотрит, а решать может только согласующий. */
 export const vacation = widget({
   docs: "Отпуск в сообщении: согласующему кнопки решения, остальным статус",
-  calls: ["vacations.get", "approval.decide"],
+  calls: [api.vacations.get, api.approval.decide],
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<WidgetResult> => ({ blocks: vacationBlocks(await ctx.runQuery(api.vacations.get, { id })) }),
 });

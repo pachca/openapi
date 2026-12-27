@@ -18,6 +18,7 @@ export const search = action({
 
 export const ask = job({
   docs: "Отправляет вопрос поставщику и возвращает номер обращения",
+  type: "action",
   callers: { ui: true },
   fetch: ["api.example.com"],
   args: { text: v.string() },
@@ -35,6 +36,7 @@ export const ask = job({
 
 export const order = job({
   docs: "Отправляет заказ поставщику",
+  type: "action",
   fetch: ["api.example.com"],
   args: { title: v.string() },
   handler: async (ctx, { title }) => {

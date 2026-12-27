@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { LIMITS } from "../shared/limits";
 import { employee, manages } from "./lib/access";
 import { boardOf } from "./lib/boards";
@@ -71,7 +71,7 @@ export const create = mutation({
   docs: "Новая доска, пустая или с элементами шаблона, её может создать любой сотрудник",
   callers: { ui: true },
   db: { write: ["boards", "items"] },
-  scheduler: { bot: ["boards.snapshot"] },
+  schedules: { bot: [internal.boards.snapshot] },
   args: { title: v.string(), items: v.optional(v.array(v.object({ id: v.string(), ...itemFields }))) },
   handler: async (ctx, args) => {
     const me = employee(ctx.actor);
@@ -84,7 +84,7 @@ export const create = mutation({
     const id = await ctx.db.insert("boards", { title: titleOf(args.title), author: me.id, count: rows.size, draws, touchedAt: Date.now(), thumb: "[]", faces: "" });
     for (const [key, row] of rows) await ctx.db.insert("items", { ...row, board: id, key, author: me.id });
     // Миниатюра нужна сразу: доска с шаблоном не должна стоять в списке пустой
-    if (rows.size) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.boards.snapshot, args: { id } });
+    if (rows.size) await ctx.schedules.create({ name: "Обновить миниатюру доски", as: "bot", handler: internal.boards.snapshot, args: { id }, delay: 0 });
     return id;
   },
 });
@@ -107,8 +107,9 @@ export const update = mutation({
  * От таблицы в ней только число строк и столбцов, от картинки только место. Её ставит первое действие
  * на доске, и пока она не обновилась, новых заданий нет: сколько бы на доске ни работали, список досок пересчитывается раз в полминуты.
  */
-export const snapshot = mutation({
+export const snapshot = job({
   docs: "Обновляет миниатюру доски и участников для списка досок",
+  type: "mutation",
   db: { read: ["items"], write: ["boards"] },
   args: { id: v.id("boards") },
   handler: async (ctx, { id }): Promise<void> => {
@@ -124,45 +125,54 @@ export const snapshot = mutation({
       .map((item) => ({ ...fieldsOf(item), id: item.key, image: undefined, text: item.type === "text" ? item.text?.slice(0, 40) : item.type === "table" ? item.text?.replace(/[^\t\n]/g, "") : undefined }));
     // Лица: кто клал элементы последним
     const faces = [...new Set([...items].sort((a, b) => b._creationTime - a._creationTime).map((item) => item.author))].slice(0, 4);
-    await ctx.db.patch("boards", id, { thumb: JSON.stringify(thumb), faces: faces.join(","), count: items.length, draws: items.filter((item) => item.type === "draw").length, touchedAt: Date.now(), snapJob: null });
+    await ctx.db.patch("boards", id, { thumb: JSON.stringify(thumb), faces: faces.join(","), count: items.length, draws: items.filter((item) => item.type === "draw").length, touchedAt: Date.now(), refresh: null });
   },
 });
 
-/** Доска удаляется сразу, а её элементы потом, порциями: за одну мутацию сотни записей можно не успеть. */
+/** Доска удаляется сразу, а её элементы потом, порциями: за одну транзакцию сотни записей можно не успеть. */
 export const remove = mutation({
   docs: "Удаляет доску со всеми элементами, это может автор или администратор",
   callers: { ui: true },
   db: { write: ["boards"] },
-  scheduler: { bot: ["boards.wipe"] },
+  schedules: { bot: [internal.boards.wipe] },
   args: { id: v.id("boards") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
     const board = await ctx.db.get("boards", id);
     if (!board) return;
     if (!manages(me, board.author)) throw new AppError("Удаляет доску её автор", { code: "forbidden", status: 403 });
-    if (board.snapJob) await ctx.scheduler.cancel(board.snapJob);
+    if (board.refresh) await ctx.schedules.cancel(board.refresh);
     await ctx.db.delete("boards", id);
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.boards.wipe, args: { board: id } });
+    await ctx.schedules.create({ name: "Удалить элементы доски", as: "bot", handler: internal.boards.wipe, args: { board: id }, delay: 0 });
   },
 });
 
 const PORTION = 200;
 
-export const wipe = mutation({
-  docs: "Удаляет порцию элементов и комментариев удалённой доски с файлами картинок и ставит следующую",
-  db: { write: ["items", "threads", "comments"] },
-  files: "write",
-  scheduler: { bot: ["boards.wipe"] },
+export const wipe = job({
+  docs: "Удаляет элементы и комментарии удалённой доски вместе с файлами картинок",
+  type: "mutation",
   args: { board: v.id("boards") },
-  handler: async (ctx, { board }): Promise<void> => {
-    const items = await ctx.db.query("items").withIndex("by_key", (q) => q.eq("board", board)).take(PORTION);
-    for (const item of items) await ctx.db.delete("items", item._id);
-    // У копий картинки файл общий: удаляем его один раз и только если он ещё есть
-    for (const image of new Set(items.map((item) => item.image))) if (image && (await ctx.files.metadata(image))) await ctx.files.delete(image);
-    const threads = await ctx.db.query("threads").withIndex("by_key", (q) => q.eq("board", board)).take(PORTION);
-    for (const thread of threads) await ctx.db.delete("threads", thread._id);
-    const comments = await ctx.db.query("comments").withIndex("by_thread", (q) => q.eq("board", board)).take(PORTION);
-    for (const comment of comments) await ctx.db.delete("comments", comment._id);
-    if (items.length === PORTION || threads.length === PORTION || comments.length === PORTION) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.boards.wipe, args: { board } });
+  returns: v.null(),
+  handler: (ctx, args) => ctx.job.next("portion", args),
+  steps: {
+    portion: {
+      docs: "Удаляет одну порцию",
+      type: "mutation",
+      db: { write: ["items", "threads", "comments"] },
+      files: "write",
+      args: { board: v.id("boards") },
+      handler: async (ctx, { board }) => {
+        const items = await ctx.db.query("items").withIndex("by_key", (q) => q.eq("board", board)).take(PORTION);
+        for (const item of items) await ctx.db.delete("items", item._id);
+        // У копий картинки файл общий: удаляем его один раз и только если он ещё есть
+        for (const image of new Set(items.map((item) => item.image))) if (image && (await ctx.files.metadata(image))) await ctx.files.delete(image);
+        const threads = await ctx.db.query("threads").withIndex("by_key", (q) => q.eq("board", board)).take(PORTION);
+        for (const thread of threads) await ctx.db.delete("threads", thread._id);
+        const comments = await ctx.db.query("comments").withIndex("by_thread", (q) => q.eq("board", board)).take(PORTION);
+        for (const comment of comments) await ctx.db.delete("comments", comment._id);
+        return items.length === PORTION || threads.length === PORTION || comments.length === PORTION ? ctx.job.next("portion", { board }) : null;
+      },
+    },
   },
 });

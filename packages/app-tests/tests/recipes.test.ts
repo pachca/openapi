@@ -93,42 +93,39 @@ describe('повтор без дубля', () => {
   test('отказ не оставляет ни записи, ни отметки', async () => {
     const app = await memory(dir);
     await expect(app.call('tickets.create', { subject: ' ' }, maria)).rejects.toMatchObject({ code: 'bad_subject' });
-    expect([app.rows('tickets'), app.rows('temp'), app.pending()]).toEqual([[], [], []]);
+    expect([app.rows('tickets'), app.rows('temp')]).toEqual([[], []]);
   });
 });
 
 describe('очистка по сроку', () => {
-  const sweeps = (app: Awaited<ReturnType<typeof memory>>) => app.pending().filter((fn) => fn === 'cleanup.sweep').length;
-
-  test('удаляет только просроченное, порциями, и останавливается на пустой таблице', async () => {
+  test('раз в час удаляет только просроченное, порциями', async () => {
     const app = await memory(dir);
     for (let n = 0; n < 450; n++) await app.db.insert('temp', { key: `old:${n}`, value: '1', expiresAt: Date.now() + MINUTE });
     await app.db.insert('temp', { key: 'long', value: '1', expiresAt: Date.now() + 90 * MINUTE });
-    await app.call('tickets.create', { subject: 'Нет света' }, maria);
-    expect(sweeps(app)).toBe(1);
 
-    vi.setSystemTime(Date.now() + HOUR);
-    await app.next();
-    expect(app.rows('temp')).toHaveLength(252); // первая порция из 200
+    await app.pass(HOUR - 1);
+    expect(app.rows('temp')).toHaveLength(451);
+    vi.setSystemTime(Date.now() + 1);
+    await app.next(); // вход задания
+    await app.next(); // первая порция из 200
+    expect(app.rows('temp')).toHaveLength(251);
     await app.pass(0);
     expect(app.rows('temp').map((row) => row.key)).toEqual(['long']);
-    expect(sweeps(app)).toBe(1);
 
     await app.pass(HOUR);
     expect(app.rows('temp')).toEqual([]);
-    expect(sweeps(app)).toBe(0);
   });
 
-  test('цепочка одна, а остановившуюся поднимает следующая запись', async () => {
+  test('упавшая очистка не мешает следующей', async () => {
     const app = await memory(dir);
-    await app.call('tickets.create', { subject: 'Нет света' }, maria);
-    await app.call('tickets.create', { subject: 'Сломан стул' }, timur);
-    expect(sweeps(app)).toBe(1);
-    await app.refuse();
-    expect(sweeps(app)).toBe(0);
-    await app.call('tickets.create', { subject: 'Нужен монитор' }, timur);
-    expect(sweeps(app)).toBe(1);
-    expect(app.rows('sweeps')).toHaveLength(1);
+    await app.db.insert('temp', { key: 'old', value: '1', expiresAt: Date.now() });
+    vi.setSystemTime(Date.now() + HOUR);
+    await app.next();
+    app.interrupt();
+    await app.pass(0);
+    expect(app.rows('temp')).toHaveLength(1);
+    await app.pass(HOUR);
+    expect(app.rows('temp')).toEqual([]);
   });
 });
 
@@ -217,6 +214,8 @@ describe('длинная работа порциями', () => {
   test('каждая порция записывает свои заявки и сколько готово', async () => {
     const app = await filled(250);
     await app.call('recounts.start', { rate: 90 }, admin);
+    expect(await app.call('recounts.progress', {}, admin)).toEqual({ count: 0, state: 'running', going: true });
+    await app.next(); // вход задания
     await app.next();
     expect(await app.call('recounts.progress', {}, admin)).toEqual({ count: 100, state: 'running', going: true });
     await expect(app.call('recounts.start', { rate: 91 }, admin)).rejects.toMatchObject({ code: 'going', status: 409 });
@@ -230,7 +229,8 @@ describe('длинная работа порциями', () => {
     const app = await filled(250);
     await app.call('recounts.start', { rate: 90 }, admin);
     await app.next();
-    await app.refuse();
+    await app.next();
+    app.interrupt();
     expect(await app.call('recounts.progress', {}, admin)).toEqual({ count: 100, state: 'running', going: false });
     await app.call('recounts.resume', {}, admin);
     await expect(app.call('recounts.resume', {}, admin)).rejects.toMatchObject({ code: 'going' });
@@ -282,7 +282,9 @@ describe('рассылка с согласованием', () => {
     };
     const mailing = () => app.rows('mailings')[0]!;
     const approve = () => app.call('mailings.decide', { id, revision: mailing().revision, approved: true }, anna);
-    return { app, id, sent, states, mailing, approve, to: () => sent.map(([user]) => user), requests: () => requests };
+    /** Состояние, которое видит автор. */
+    const state = async () => (await app.call('mailings.get', { id }, maria)).state;
+    return { app, id, sent, states, state, mailing, approve, to: () => sent.map(([user]) => user), requests: () => requests };
   }
 
   test('решение закрыто аудиторией, автор свою рассылку не согласует', async () => {
@@ -314,7 +316,7 @@ describe('рассылка с согласованием', () => {
     expect(to()).toEqual(users(101, 125).map(Number));
     expect(states()).toEqual({ sent: 25 });
     expect(app.rows('recipients')[0]).toMatchObject({ user: '101', message: 1001 });
-    expect(mailing()).toMatchObject({ state: 'done', decidedBy: '31', misses: 0 });
+    expect(mailing()).toMatchObject({ state: 'done', decidedBy: '31' });
     expect(app.pending()).toEqual([]);
   });
 
@@ -361,16 +363,16 @@ describe('рассылка с согласованием', () => {
     expect(sent.map(([, text]) => text)).toEqual([...Array(3).fill('В пятницу офис закрыт'), ...Array(7).fill('Новый текст')]);
   });
 
-  test('прежняя цепочка после нового решения вторую не заводит', async () => {
-    const { app, id, to } = await prepared(users(101, 125));
+  test('прежний запуск после нового решения ничего не отправляет', async () => {
+    const { app, id, to } = await prepared(users(101, 135));
     await app.call('mailings.decide', { id, revision: 1, approved: true }, anna);
     await app.pass(0);
-    await app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: users(101, 125) }, maria);
+    await app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: users(101, 135) }, maria);
     await app.call('mailings.decide', { id, revision: 2, approved: true }, anna);
-    await app.pass(6_000); // за это время новая цепочка успевает две порции: сразу и через пять секунд
-    expect(app.pending().filter((fn) => fn === 'mailings.portion')).toHaveLength(1);
+    await app.pass(6_000); // прежний запуск доходит до своей второй порции и заканчивается
+    expect(app.pending()).toEqual(['mailings.send']);
     await app.pass(MINUTE);
-    expect(to()).toEqual(users(101, 125).map(Number));
+    expect(to()).toEqual(users(101, 135).map(Number));
   });
 
   test('возвращённая рассылка не уходит, правка снова отдаёт её на согласование', async () => {
@@ -389,7 +391,7 @@ describe('рассылка с согласованием', () => {
     await app.pass(0);
     expect(states()).toEqual({ failed: 1, sent: 2 });
     await app.pass(MINUTE);
-    expect(mailing()).toMatchObject({ state: 'done', misses: 0 });
+    expect(mailing().state).toBe('done');
     fired = false;
     await app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: ['101', '102'] }, maria);
     await approve();
@@ -410,10 +412,10 @@ describe('рассылка с согласованием', () => {
 
   test('долгий 429: после трёх попыток рассылка останавливается без отказов, продолжает её согласующий', async () => {
     let closed = true;
-    const { app, id, to, states, mailing, approve, requests } = await prepared(users(101, 130), () => (closed ? 429 : 201));
+    const { app, id, to, states, state, mailing, approve, requests } = await prepared(users(101, 130), () => (closed ? 429 : 201));
     await approve();
     await app.pass(HOUR);
-    expect([states(), requests(), mailing().state]).toEqual([{ waiting: 30 }, 3, 'stopped']);
+    expect([states(), requests(), await state()]).toEqual([{ waiting: 30 }, 3, 'stopped']);
     expect(app.pending()).toEqual([]);
     expect(await app.call('mailings.list', {}, anna)).toMatchObject({ waiting: [{ _id: id, state: 'stopped' }] });
     closed = false;
@@ -431,7 +433,6 @@ describe('рассылка с согласованием', () => {
     expect(states()).toEqual({ sending: 1, sent: 119 });
     expect(to()).toEqual(users(102, 220).map(Number));
     expect(mailing().state).toBe('done');
-    expect(app.rows('_scheduled').filter((job) => job.state === 'failed').map((job) => job.fn)).toEqual(['mailings.deliver']); // причина в журнале
 
     // Сотрудник узнал, что сообщение не дошло: оно уйдёт после нового решения
     await app.call('mailings.resolve', { id, users: ['101'], delivered: false }, maria);
@@ -446,7 +447,7 @@ describe('рассылка с согласованием', () => {
 
   test('связи нет долго: рассылка останавливается, неизвестны трое, исход записывает сотрудник', async () => {
     let down = true;
-    const { app, id, to, states, mailing, approve } = await prepared(users(101, 130), () => {
+    const { app, id, to, states, state, approve } = await prepared(users(101, 130), () => {
       if (down) throw new Error('соединение оборвалось');
       return 201;
     });
@@ -454,12 +455,13 @@ describe('рассылка с согласованием', () => {
     await app.pass(0);
     await expect(app.call('mailings.resolve', { id, users: ['101'], delivered: false }, maria)).rejects.toMatchObject({ code: 'going', status: 409 });
     await app.pass(HOUR);
-    expect([states(), mailing().state]).toEqual([{ sending: 3, waiting: 27 }, 'stopped']);
+    expect([states(), await state()]).toEqual([{ sending: 3, waiting: 27 }, 'stopped']);
+    expect(app.rows('_scheduled')[0]).toMatchObject({ fn: 'mailings.send', state: 'failed', error: 'Error: соединение оборвалось' }); // причина в журнале
 
     await expect(app.call('mailings.resolve', { id, users: ['101'], delivered: true }, timur)).rejects.toMatchObject({ code: 'not_found' });
     await app.call('mailings.resolve', { id, users: ['101', '130'], delivered: true }, maria); // 130 ещё ждёт, его это не меняет
     await app.call('mailings.resolve', { id, users: ['102'], delivered: false }, anna);
-    expect([states(), mailing().state]).toEqual([{ sent: 1, waiting: 28, sending: 1 }, 'stopped']);
+    expect([states(), await state()]).toEqual([{ sent: 1, waiting: 28, sending: 1 }, 'stopped']);
     down = false;
     await approve();
     await app.pass(MINUTE);
@@ -468,24 +470,45 @@ describe('рассылка с согласованием', () => {
   });
 
   test('остановленную продолжили, а связи всё нет: неизвестных ещё трое, дальше её возвращают автору или правят', async () => {
-    const { app, id, states, mailing, approve } = await prepared(users(101, 130), () => {
+    const { app, id, states, state, mailing, approve } = await prepared(users(101, 130), () => {
       throw new Error('соединение оборвалось');
     });
     await approve();
     await app.pass(HOUR);
     await approve();
     await app.pass(HOUR);
-    expect([states(), mailing().state]).toEqual([{ sending: 6, waiting: 24 }, 'stopped']);
+    expect([states(), await state()]).toEqual([{ sending: 6, waiting: 24 }, 'stopped']);
     await app.call('mailings.decide', { id, revision: 1, approved: false }, anna);
     expect([mailing().state, app.pending()]).toEqual(['returned', []]);
 
     await app.call('mailings.edit', { id, revision: 1, text: 'Новый текст', users: users(101, 130) }, maria);
     await approve();
     await app.pass(HOUR);
-    expect(mailing().state).toBe('stopped');
+    expect(await state()).toBe('stopped');
     await app.call('mailings.edit', { id, revision: 2, text: 'Новый текст', users: users(101, 130) }, maria);
     expect(mailing()).toMatchObject({ state: 'review', revision: 3 });
     expect(states()).toEqual({ sending: 9, waiting: 21 });
+  });
+
+  test('платформа оборвала запуск: рассылка остановилась, продолжает её согласующий, второй раз никто не получит', async () => {
+    const { app, id, to, state, approve } = await prepared(users(101, 125));
+    await approve();
+    await app.pass(0);
+    await expect(approve()).rejects.toMatchObject({ code: 'changed' }); // пока отправка идёт, второй её не начать
+    app.interrupt();
+    expect(await state()).toBe('stopped');
+    expect(await app.call('mailings.list', {}, anna)).toMatchObject({ waiting: [{ _id: id, state: 'stopped' }] });
+    await approve();
+    await app.pass(MINUTE);
+    expect(to()).toEqual(users(101, 125).map(Number));
+    expect(await state()).toBe('done');
+  });
+
+  test('триста адресатов помещаются в срок одного запуска', async () => {
+    const { app, to, state, approve } = await prepared(users(101, 400));
+    await approve();
+    await app.pass(10 * MINUTE);
+    expect([to().length, await state()]).toEqual([300, 'done']);
   });
 
   test.each([

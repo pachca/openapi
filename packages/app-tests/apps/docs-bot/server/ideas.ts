@@ -18,19 +18,18 @@ export const posted = mutation({
 
 /** Голос засчитывается один раз, сколько бы раз сотрудник ни нажал кнопку. */
 export const vote = mutation({
-  docs: "Засчитывает голос сотрудника за идею и возвращает число голосов",
+  docs: "Засчитывает голос сотрудника за идею под сообщением и возвращает число голосов",
   db: { read: ["ideas"], write: ["votes"] },
-  args: { id: v.id("ideas"), userId: v.string(), messageId: v.number() },
+  args: { messageId: v.number(), userId: v.string() },
   handler: async (ctx, args) => {
-    const idea = await ctx.db.get("ideas", args.id);
-    if (!idea || idea.messageId !== args.messageId) return null;
+    const idea = await ctx.db.query("ideas").withIndex("by_message", (q) => q.eq("messageId", args.messageId)).first();
+    if (!idea) return null;
     const mine = await ctx.db
       .query("votes")
-      .withIndex("by_idea", (q) => q.eq("idea", args.id).eq("userId", args.userId))
+      .withIndex("by_idea", (q) => q.eq("idea", idea._id).eq("userId", args.userId))
       .first();
-    if (!mine) await ctx.db.insert("votes", { idea: args.id, userId: args.userId });
-    const votes = await ctx.db.query("votes").withIndex("by_idea", (q) => q.eq("idea", args.id)).collect();
-    return { votes: votes.length };
+    if (!mine) await ctx.db.insert("votes", { idea: idea._id, userId: args.userId });
+    return (await ctx.db.query("votes").withIndex("by_idea", (q) => q.eq("idea", idea._id)).collect()).length;
   },
 });
 
@@ -38,7 +37,7 @@ export const accept = mutation({
   docs: "Принимает идею и ставит уведомление автору",
   callers: { ui: true },
   db: { write: ["ideas"] },
-  scheduler: { bot: ["notices.accepted"] },
+  schedules: { bot: [internal.notices.accepted] },
   args: { id: v.id("ideas") },
   handler: async (ctx, args): Promise<void> => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
@@ -47,7 +46,13 @@ export const accept = mutation({
     const idea = await ctx.db.get("ideas", args.id);
     if (!idea || idea.status !== "new") return;
     await ctx.db.patch("ideas", args.id, { status: "accepted" });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notices.accepted, args: { id: args.id } });
+    await ctx.schedules.create({
+      name: "Сообщить автору о принятой идее",
+      as: "bot",
+      handler: internal.notices.accepted,
+      args: { id: args.id },
+      delay: 0,
+    });
   },
 });
 

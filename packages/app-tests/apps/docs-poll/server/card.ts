@@ -9,7 +9,7 @@ import { pollBlocks } from "../shared/card";
  */
 export const poll = widget({
   docs: "Опрос в сообщении: варианты, ваш голос и итоги, если их уже можно видеть",
-  calls: ["polls.get", "polls.vote"],
+  calls: [api.polls.get, api.polls.vote],
   args: { id: v.id("polls") },
   handler: async (ctx, { id }) => {
     const poll = await ctx.runQuery(api.polls.get, { id });

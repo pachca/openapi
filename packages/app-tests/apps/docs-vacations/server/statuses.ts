@@ -1,21 +1,21 @@
 import { v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { job as defineJob, mutation, query, type Ctx } from "../_generated/server";
+import { job, mutation, query, type Ctx } from "../_generated/server";
 import { endOf, MOSCOW, startOf } from "../shared/calendar";
 import { kindOf, KINDS } from "../shared/kinds";
 
-/** Ставит задание о статусе: идущему отпуску сразу, будущему на полночь первого дня. */
-export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; scheduler: { user: ["statuses.put"] } }>, id: Id<"vacations">, from: string, offset: number): Promise<void> {
+/** Планирует статус: идущему отпуску сразу, будущему на полночь первого дня. Статус ставят от имени сотрудника, поэтому расписание личное. */
+export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; schedules: { user: [typeof internal.statuses.put] } }>, id: Id<"vacations">, from: string, offset: number): Promise<void> {
   const at = Math.max(startOf(from, offset), Date.now());
-  if (at - Date.now() > 86_400_000) return;
-  const job = await ctx.scheduler.create({ name: "Поставить статус отсутствия", as: "user", at, handler: internal.statuses.put, args: { id } });
-  await ctx.db.patch("vacations", id, { job });
+  const schedule = await ctx.schedules.create({ name: "Поставить статус отсутствия", as: "user", handler: internal.statuses.put, args: { id }, at });
+  await ctx.db.patch("vacations", id, { schedule });
 }
 
-export const put = defineJob({
+export const put = job({
   docs: "Ставит сотруднику статус по виду отсутствия до конца последнего дня, комментарий идёт в сообщение «Нет на месте»",
+  type: "action",
   pachca: { user: ["profile_status:write"] },
-  calls: ["statuses.find", "statuses.mark"],
+  calls: [internal.statuses.find, internal.statuses.mark],
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const vacation = await ctx.runQuery(internal.statuses.find, { id });
@@ -28,8 +28,9 @@ export const put = defineJob({
   },
 });
 
-export const clear = defineJob({
+export const clear = job({
   docs: "Снимает статус отсутствия, если сотрудник не поменял его сам",
+  type: "action",
   pachca: { user: ["profile_status:read", "profile_status:write"] },
   args: { userId: v.string() },
   handler: async (ctx, { userId }): Promise<void> => {

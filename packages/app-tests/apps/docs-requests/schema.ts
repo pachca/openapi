@@ -47,5 +47,4 @@ export default defineSchema({
     .index("by_user", ["userId", "state"])
     .index("by_state", ["state"]),
   settings: defineTable({ custom: v.boolean() }), // можно ли подать заявку без типа
-  digests: defineTable({ job: v.optional(v.string()) }), // цепочка утренней сводки: её запускает первая заявка
 });

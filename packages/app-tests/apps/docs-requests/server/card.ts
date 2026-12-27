@@ -9,7 +9,7 @@ import { requestBlocks } from "../shared/card";
  */
 export const request = widget({
   docs: "Заявка в сообщении: согласующему кнопки решения, остальным статус и ход согласования",
-  calls: ["requests.get", "approvals.decide"],
+  calls: [api.requests.get, api.approvals.decide],
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<WidgetResult> => ({ blocks: requestBlocks(await ctx.runQuery(api.requests.get, { id })) }),
 });

@@ -25,7 +25,7 @@ export const hello = action({
   docs: "Запоминает имя и фото сотрудника из Пачки, чтобы показывать их в записях",
   callers: { ui: true },
   pachca: { bot: ["users:read"] },
-  calls: ["people.save"],
+  calls: [internal.people.save],
   args: {},
   handler: async (ctx): Promise<void> => {
     const { id } = employee(ctx.actor);

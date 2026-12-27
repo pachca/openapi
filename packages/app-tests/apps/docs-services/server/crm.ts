@@ -17,6 +17,7 @@ export const search = action({
 
 export const addDeal = job({
   docs: "Создаёт сделку с контактом в CRM, повтор не создаёт вторую",
+  type: "action",
   callers: { ui: true },
   fetch: [crmApi],
   args: { contact: v.string(), title: v.string() },

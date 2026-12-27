@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
-import { mutation, query } from "../_generated/server";
 import { internal } from "../_generated/api";
+import { job, mutation, query } from "../_generated/server";
 
 const ROUND_MS = 20_000;
 
@@ -8,12 +8,12 @@ export const start = mutation({
   docs: "Начинает раунд на 20 секунд",
   callers: { ui: true },
   db: { write: ["rounds"] },
-  scheduler: { bot: ["rounds.finish"] },
+  schedules: { bot: [internal.rounds.finish] },
   args: {},
   handler: async (ctx) => {
     const endsAt = Date.now() + ROUND_MS;
     const id = await ctx.db.insert("rounds", { endsAt, answers: 0, done: false });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: endsAt, handler: internal.rounds.finish, args: { id } });
+    await ctx.schedules.create({ name: "Закрыть раунд", as: "bot", handler: internal.rounds.finish, args: { id }, at: endsAt });
     return id;
   },
 });
@@ -41,11 +41,12 @@ export const answer = mutation({
   },
 });
 
-export const finish = mutation({
+export const finish = job({
   docs: "Закрывает раунд, когда время вышло",
+  type: "mutation",
   db: { write: ["rounds"] },
   args: { id: v.id("rounds") },
-  handler: async (ctx, { id }) => {
+  handler: async (ctx, { id }): Promise<void> => {
     await ctx.db.patch("rounds", id, { done: true });
   },
 });

@@ -5,7 +5,7 @@ import { webhook } from "../_generated/server";
 // Подпись проверяет платформа, номер события лежит по пути data.event.id
 export const orderChanged = webhook({
   docs: "Принимает смену статуса заказа от службы доставки",
-  calls: ["orders.setStatus"],
+  calls: [internal.orders.setStatus],
   signature: { from: "custom", secret: "ORDER_SIGNATURE", header: "X-Signature", value: "{hex}" },
   id: { json: "data.event.id" },
   body: v.object({
@@ -22,7 +22,7 @@ export const orderChanged = webhook({
 
 export const stockChanged = webhook({
   docs: "Принимает остатки со склада, только с его адресов",
-  calls: ["stock.set"],
+  calls: [internal.stock.set],
   allow: ["203.0.113.10", "198.51.100.0/24"],
   body: v.object({ item: v.string(), left: v.number() }),
   handler: async (ctx, req): Promise<void> => {

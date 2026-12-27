@@ -24,11 +24,11 @@ export const list = query({
 });
 
 export const cancel = mutation({
-  docs: "Отменяет задание планировщика, которое ещё не началось. Отменяет администратор",
+  docs: "Отменяет расписание: ожидающий запуск снимается, новых не будет. Отменяет администратор",
   callers: { ui: true },
   args: { id: v.string() },
   handler: (ctx, args) => {
     checkAdmin(ctx.actor);
-    return ctx.scheduler.cancel(args.id);
+    return ctx.schedules.cancel(args.id);
   },
 });

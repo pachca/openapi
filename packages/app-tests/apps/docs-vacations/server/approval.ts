@@ -11,7 +11,7 @@ export const decide = mutation({
   docs: "Согласует или отклоняет отпуск. Решает согласующий, которого назначил администратор",
   callers: { ui: true },
   db: { write: ["vacations"] },
-  scheduler: { bot: ["approval.result"] },
+  schedules: { bot: [internal.approval.result] },
   args: { id: v.id("vacations"), approve: v.boolean(), reason: v.optional(v.string()) },
   handler: async (ctx, { id, approve, reason }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -25,7 +25,7 @@ export const decide = mutation({
     } else {
       await ctx.db.patch("vacations", id, { state: "rejected", reason: reason?.trim().slice(0, 500) || null });
     }
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.approval.result, args: { id } });
+    await ctx.schedules.create({ name: "Сообщить о решении по отпуску", as: "bot", handler: internal.approval.result, args: { id }, delay: 0 });
   },
 });
 
@@ -45,8 +45,9 @@ const period = (x: { from: string; to: string }) => `${periodName(x.from, x.to)}
 
 export const ask = job({
   docs: "Пишет согласующему об отпуске с виджетом, в котором его согласуют",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["approval.find"],
+  calls: [internal.approval.find],
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const vacation = await ctx.runQuery(internal.approval.find, { id });
@@ -67,8 +68,9 @@ export const ask = job({
 
 export const result = job({
   docs: "Сообщает сотруднику, согласовали ли его отпуск, а об отказе пишет причину",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["approval.find"],
+  calls: [internal.approval.find],
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const vacation = await ctx.runQuery(internal.approval.find, { id });

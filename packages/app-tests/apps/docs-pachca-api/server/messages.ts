@@ -24,20 +24,30 @@ export const recent = action({
 
 const PAUSE_MS = 60_000;
 
-/** Личное сообщение, которое никто не ждёт на экране: при 429 задание ставит себя ещё раз. */
+/** Личное сообщение, которое никто не ждёт на экране: при 429 задание повторяет отправку после паузы. */
 export const deliver = job({
   docs: "Бот присылает сотруднику личное сообщение. Если Пачка просит подождать, повторяет до трёх раз",
-  pachca: { bot: ["messages:create"] },
-  scheduler: { bot: ["messages.deliver"] },
-  args: { userId: v.string(), text: v.string(), attempt: v.optional(v.number()) },
-  handler: async (ctx, { userId, text, attempt = 1 }): Promise<void> => {
-    try {
-      await ctx.pachca.bot.messages.createMessage({
-        body: { message: { entityType: "user", entityId: Number(userId), content: text } },
-      });
-    } catch (e) {
-      if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) throw e;
-      await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: PAUSE_MS * attempt, handler: internal.messages.deliver, args: { userId, text, attempt: attempt + 1 } });
-    }
+  type: "action",
+  args: { userId: v.string(), text: v.string() },
+  returns: v.null(),
+  handler: (ctx, args) => ctx.job.next("send", { ...args, attempt: 1 }),
+  steps: {
+    send: {
+      docs: "Отправляет сообщение, при отказе по лимиту возвращается к отправке через минуту",
+      type: "action",
+      pachca: { bot: ["messages:create"] },
+      args: { userId: v.string(), text: v.string(), attempt: v.number() },
+      handler: async (ctx, { userId, text, attempt }) => {
+        try {
+          await ctx.pachca.bot.messages.createMessage({
+            body: { message: { entityType: "user", entityId: Number(userId), content: text } },
+          });
+          return null;
+        } catch (e) {
+          if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) throw e;
+          return ctx.job.next("send", { userId, text, attempt: attempt + 1 }, { delay: PAUSE_MS * attempt });
+        }
+      },
+    },
   },
 });

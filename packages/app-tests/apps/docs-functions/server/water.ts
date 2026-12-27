@@ -32,7 +32,7 @@ export const drink = mutation({
 
 export const card = widget({
   docs: "Счётчик воды с кнопкой",
-  calls: ["water.mine", "water.drink"],
+  calls: [api.water.mine, api.water.drink],
   args: {},
   handler: async (ctx): Promise<WidgetResult> => {
     const seen = await ctx.runQuery(api.water.mine, {});

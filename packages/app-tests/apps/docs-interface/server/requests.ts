@@ -64,7 +64,7 @@ export const order = mutation({
   docs: "Ставит отправку заказа поставщику по своей заявке",
   callers: { ui: true },
   db: { write: ["requests"] },
-  scheduler: { bot: ["catalog.order"] },
+  schedules: { bot: [internal.catalog.order] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }): Promise<void> => {
     const request = await ctx.db.get("requests", id);
@@ -72,13 +72,19 @@ export const order = mutation({
       throw new AppError("Заявки нет", { code: "request_not_found", status: 404 });
     }
     if (request.order) throw new AppError("Заказ уже отправлен", { code: "already_ordered", status: 409 });
-    const order = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.catalog.order, args: { title: request.title } });
+    const order = await ctx.schedules.create({
+      name: "Отправить заказ поставщику",
+      as: "bot",
+      handler: internal.catalog.order,
+      args: { title: request.title },
+      delay: 0,
+    });
     await ctx.db.patch("requests", id, { order });
   },
 });
 
 export const run = query({
-  docs: "Возвращает номер запуска для просмотра статуса",
+  docs: "Номер запуска, который отправляет заказ по заявке сотрудника",
   callers: { ui: true },
   db: { read: ["_scheduled", "requests"] },
   args: { schedule: v.string(), id: v.id("requests") },

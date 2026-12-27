@@ -94,7 +94,7 @@ function knownKind(kind: string): Kind {
 async function checkPeriod(ctx: Ctx<{ db: { read: ["vacations", "months"] } }>, owner: string, from: string, to: string, except?: Id<"vacations">) {
   if (!isDate(from) || !isDate(to) || from > to) throw new AppError("Проверьте даты", { code: "bad_period" });
   if (daysIn(from, to) > 60) throw new AppError("Дольше 60 дней не записать", { code: "long_period" });
-  // Задание о статусе ставят не дальше чем на 366 дней
+  // Отпуска планируют на год вперёд, дальше это почти всегда опечатка в дате
   if (startOf(from, MOSCOW) - Date.now() > 364 * 86_400_000) throw new AppError("Записать можно не дальше чем на год вперёд", { code: "too_far" });
   for (const month of monthsIn(from, to)) {
     const rows = await ctx.db.query("months").withIndex("by_owner", (q) => q.eq("owner", owner).eq("month", month)).take(31);
@@ -113,7 +113,7 @@ export const add = mutation({
   docs: "Записывает своё отсутствие, если оно не пересекается с прежними. Отпуск уходит согласующему, остальное сразу ставит задание о статусе на первый день",
   callers: { ui: true, api: true },
   db: { write: ["vacations", "months"], read: ["settings"] },
-  scheduler: { user: ["statuses.put"], bot: ["approval.ask"] },
+  schedules: { user: [internal.statuses.put], bot: [internal.approval.ask] },
   args: {
     from: v.string().describe("Первый день, ГГГГ-ММ-ДД"),
     to: v.string().describe("Последний день, ГГГГ-ММ-ДД"),
@@ -137,7 +137,7 @@ export const add = mutation({
     });
     for (const month of monthsIn(from, to)) await ctx.db.insert("months", { month, owner, vacation });
     // Статус в Пачке встанет только после согласования
-    if (approver) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.approval.ask, args: { id: vacation } });
+    if (approver) await ctx.schedules.create({ name: "Попросить согласовать отпуск", as: "bot", handler: internal.approval.ask, args: { id: vacation }, delay: 0 });
     await plan(ctx, vacation, from, zone(offset));
     return vacation;
   },
@@ -147,7 +147,7 @@ export const update = mutation({
   docs: "Меняет вид, даты и комментарий своей записи и переносит задание о статусе. Отпуск с новыми датами снова уходит на согласование",
   callers: { ui: true },
   db: { write: ["vacations", "months"], read: ["settings"] },
-  scheduler: { user: ["statuses.put", "statuses.clear"], bot: ["approval.ask"] },
+  schedules: { user: [internal.statuses.put, internal.statuses.clear], bot: [internal.approval.ask] },
   args: { id: v.id("vacations"), from: v.string(), to: v.string(), ...extra },
   handler: async (ctx, { id, from, to, kind, comment, offset }): Promise<void> => {
     const { id: owner } = employee(ctx.actor);
@@ -165,10 +165,10 @@ export const update = mutation({
     const rows = await ctx.db.query("months").withIndex("by_vacation", (q) => q.eq("vacation", id)).take(12);
     for (const row of rows) await ctx.db.delete("months", row._id);
     for (const month of monthsIn(from, to)) await ctx.db.insert("months", { month, owner, vacation: id });
-    if (vacation.job) await ctx.scheduler.cancel(vacation.job);
+    if (vacation.schedule) await ctx.schedules.cancel(vacation.schedule);
     const now = Date.now();
     // Статус уже стоит, а отпуск переехал на другие дни или снова ждёт решения
-    if (vacation.statusSet && (waits || !(startOf(from, zone(offset)) <= now && now < endOf(to, zone(offset))))) await ctx.scheduler.create({ name: "Отложенное задание", as: "user", delay: 0, handler: internal.statuses.clear, args: { userId: owner } });
+    if (vacation.statusSet && (waits || !(startOf(from, zone(offset)) <= now && now < endOf(to, zone(offset))))) await ctx.schedules.create({ name: "Снять статус отсутствия", as: "user", handler: internal.statuses.clear, args: { userId: owner }, delay: 0 });
     // пустой комментарий и прежний исход убирают поля: очищает только null
     await ctx.db.patch("vacations", id, {
       from,
@@ -177,12 +177,12 @@ export const update = mutation({
       offset: zone(offset),
       comment: comment?.trim().slice(0, 500) || null,
       statusSet: null,
-      job: null,
+      schedule: null,
       state: waits ? "pending" : null,
       approver: (ask ? needed : moved ? undefined : vacation.approver) ?? null,
       reason: null,
     });
-    if (ask) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.approval.ask, args: { id } });
+    if (ask) await ctx.schedules.create({ name: "Попросить согласовать отпуск", as: "bot", handler: internal.approval.ask, args: { id }, delay: 0 });
     await plan(ctx, id, from, zone(offset));
   },
 });
@@ -191,7 +191,7 @@ export const remove = mutation({
   docs: "Удаляет свою запись, а стоящий из-за неё статус снимает",
   callers: { ui: true },
   db: { write: ["vacations", "months"] },
-  scheduler: { user: ["statuses.clear"] }, // отменяет только задание функции из calls
+  schedules: { user: [internal.statuses.clear] },
   args: { id: v.id("vacations") },
   handler: async (ctx, { id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -199,8 +199,8 @@ export const remove = mutation({
     if (!vacation || vacation.owner !== me.id) throw new AppError("Запись не найдена", { code: "not_found", status: 404 });
     const rows = await ctx.db.query("months").withIndex("by_vacation", (q) => q.eq("vacation", id)).take(12);
     for (const row of rows) await ctx.db.delete("months", row._id);
-    if (vacation.job) await ctx.scheduler.cancel(vacation.job);
-    if (vacation.statusSet && Date.now() < endOf(vacation.to, vacation.offset ?? MOSCOW)) await ctx.scheduler.create({ name: "Отложенное задание", as: "user", delay: 0, handler: internal.statuses.clear, args: { userId: me.id } });
+    if (vacation.schedule) await ctx.schedules.cancel(vacation.schedule);
+    if (vacation.statusSet && Date.now() < endOf(vacation.to, vacation.offset ?? MOSCOW)) await ctx.schedules.create({ name: "Снять статус отсутствия", as: "user", handler: internal.statuses.clear, args: { userId: me.id }, delay: 0 });
     await ctx.db.delete("vacations", id); // последним: пока на отпуск ссылаются, удалить его нельзя
   },
 });

@@ -7,18 +7,24 @@ export const send = mutation({
   docs: "Ставит отправку сообщения о своей брони",
   callers: { ui: true },
   db: { read: ["bookings"] },
-  scheduler: { bot: ["notify.tell"] },
+  schedules: { bot: [internal.notify.tell] },
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }) => {
     const booking = await ctx.db.get("bookings", id);
     if (!booking || booking.owner !== ctx.actor?.id) throw new AppError("Такой брони у вас нет", { code: "not_found", status: 404 });
     const text = `Бронь: ${booking.room}, ${booking.slot}`;
-    return ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.notify.tell, args: { userId: booking.owner, text } });
+    return ctx.schedules.create({
+      name: "Прислать бронь",
+      as: "bot",
+      handler: internal.notify.tell,
+      args: { userId: booking.owner, text },
+      delay: 0,
+    });
   },
 });
 
 export const run = query({
-  docs: "Возвращает номер запуска для просмотра статуса",
+  docs: "Номер запуска, который отправляет сотруднику его бронь",
   callers: { ui: true },
   db: { read: ["_scheduled"] },
   args: { schedule: v.string() },

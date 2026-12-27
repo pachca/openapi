@@ -1,6 +1,6 @@
 import { AppError, doc, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { job as defineJob, mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 const YEAR = 365 * 24 * 60 * 60 * 1000;
@@ -26,7 +26,7 @@ export const add = mutation({
   docs: "Добавляет напоминание и ставит его отправку на указанное время, не позже чем через год",
   callers: { ui: true, api: true },
   db: { write: ["reminders"] },
-  scheduler: { bot: ["reminders.deliver"] },
+  schedules: { bot: [internal.reminders.deliver] },
   args: { text: v.string(), at: v.number() },
   returns: v.id("reminders"),
   handler: async (ctx, args) => {
@@ -34,8 +34,14 @@ export const add = mutation({
     if (args.at <= Date.now()) throw new AppError("Это время уже прошло", { code: "past" });
     if (args.at > Date.now() + YEAR) throw new AppError("Напомнить можно не позже чем через год", { code: "too_far" });
     const id = await ctx.db.insert("reminders", { text: args.text, at: args.at, owner: ctx.actor.id, sent: false });
-    const job = await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: args.at, handler: internal.reminders.deliver, args: { id } });
-    await ctx.db.patch("reminders", id, { job });
+    const schedule = await ctx.schedules.create({
+      name: "Напоминание",
+      as: "bot",
+      handler: internal.reminders.deliver,
+      args: { id },
+      at: args.at,
+    });
+    await ctx.db.patch("reminders", id, { schedule });
     return id;
   },
 });
@@ -44,22 +50,22 @@ export const remove = mutation({
   docs: "Удаляет своё напоминание и снимает его отправку",
   callers: { ui: true },
   db: { write: ["reminders"] },
-   // отменяет только задание функции из calls
   args: { id: v.id("reminders") },
   handler: async (ctx, args) => {
     const reminder = await ctx.db.get("reminders", args.id);
     if (!reminder || reminder.owner !== ctx.actor?.id) {
       throw new AppError("Напоминания нет", { code: "not_found", status: 404 });
     }
-    if (reminder.job) await ctx.scheduler.cancel(reminder.job);
+    if (reminder.schedule) await ctx.schedules.cancel(reminder.schedule);
     await ctx.db.delete("reminders", args.id);
   },
 });
 
-export const deliver = defineJob({
+export const deliver = job({
   docs: "Присылает напоминание сотруднику в личные сообщения от бота",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["reminders.find", "reminders.markSent"],
+  calls: [internal.reminders.find, internal.reminders.markSent],
   args: { id: v.id("reminders") },
   handler: async (ctx, args): Promise<void> => {
     const reminder = await ctx.runQuery(internal.reminders.find, args);

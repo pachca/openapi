@@ -1,6 +1,6 @@
 import { AppError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { mutation, query, type Ctx } from "../_generated/server";
+import { job, mutation, query, type Ctx } from "../_generated/server";
 import { isDate } from "../shared/dates";
 import { LIMITS, MAX_ROWS, PORTION } from "../shared/csv";
 import { employee, isAdmin } from "./lib/access";
@@ -89,14 +89,14 @@ export const finish = mutation({
   docs: "Заканчивает импорт: файл появляется в сводке, имена и фото сотрудников обновляются из Пачки",
   callers: { ui: true },
   db: { write: ["uploads"] },
-  scheduler: { bot: ["team.sync"] },
+  schedules: { bot: [internal.team.sync] },
   args: { upload: v.id("uploads") },
   handler: async (ctx, { upload: id }): Promise<void> => {
     const me = employee(ctx.actor);
     const upload = await mine(ctx, id, me.id);
     if (upload.saved !== upload.rows) throw new AppError("Записаны не все задачи файла", { code: "incomplete" });
     await ctx.db.patch("uploads", id, { ready: true });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.team.sync, args: {} });
+    await ctx.schedules.create({ name: "Обновить список сотрудников", as: "bot", handler: internal.team.sync, args: {}, delay: 0 });
   },
 });
 
@@ -105,7 +105,7 @@ export const remove = mutation({
   docs: "Удаляет импортированный файл и его задачи",
   callers: { ui: true },
   db: { write: ["uploads"] },
-  scheduler: { bot: ["uploads.purge"] },
+  schedules: { bot: [internal.uploads.purge] },
   args: { upload: v.id("uploads") },
   handler: async (ctx, { upload: id }): Promise<void> => {
     const me = employee(ctx.actor);
@@ -113,20 +113,30 @@ export const remove = mutation({
     if (!upload || upload.removing) return;
     if (upload.owner !== me.id && !isAdmin(me)) throw new AppError("Удалить файл может тот, кто его импортировал, или администратор", { code: "forbidden", status: 403 });
     await ctx.db.patch("uploads", id, { removing: true });
-    await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.uploads.purge, args: { upload: id } });
+    await ctx.schedules.create({ name: "Удалить файл", as: "bot", handler: internal.uploads.purge, args: { upload: id }, delay: 0 });
   },
 });
 
-/** Порция строк удаляемого файла. Пока строки есть, ставит себя ещё раз, а последней удаляет сам файл. */
-export const purge = mutation({
-  docs: "Удаляет порцию задач удаляемого файла, а после последней сам файл",
-  db: { write: ["uploads", "rows"] },
-  scheduler: { bot: ["uploads.purge"] },
+/** Строки удаляемого файла уходят порциями: пока они есть, шаг повторяется, а последним удаляется сам файл. */
+export const purge = job({
+  docs: "Удаляет задачи удаляемого файла и сам файл",
+  type: "mutation",
   args: { upload: v.id("uploads") },
-  handler: async (ctx, { upload }): Promise<void> => {
-    const rows = await ctx.db.query("rows").withIndex("by_upload", (q) => q.eq("upload", upload)).take(PORTION);
-    for (const r of rows) await ctx.db.delete("rows", r._id);
-    if (rows.length === PORTION) await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", delay: 0, handler: internal.uploads.purge, args: { upload } });
-    else if (await ctx.db.get("uploads", upload)) await ctx.db.delete("uploads", upload);
+  returns: v.null(),
+  handler: (ctx, args) => ctx.job.next("portion", args),
+  steps: {
+    portion: {
+      docs: "Удаляет порцию задач, а после последней сам файл",
+      type: "mutation",
+      db: { write: ["uploads", "rows"] },
+      args: { upload: v.id("uploads") },
+      handler: async (ctx, { upload }) => {
+        const rows = await ctx.db.query("rows").withIndex("by_upload", (q) => q.eq("upload", upload)).take(PORTION);
+        for (const r of rows) await ctx.db.delete("rows", r._id);
+        if (rows.length === PORTION) return ctx.job.next("portion", { upload });
+        if (await ctx.db.get("uploads", upload)) await ctx.db.delete("uploads", upload);
+        return null;
+      },
+    },
   },
 });

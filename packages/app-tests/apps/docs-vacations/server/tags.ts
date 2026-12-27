@@ -34,7 +34,7 @@ export const sync = action({
   docs: "Запоминает теги сотрудника из Пачки, по ним отбирают на шкале",
   callers: { ui: true },
   pachca: { bot: ["users:read"] },
-  calls: ["tags.save"],
+  calls: [internal.tags.save],
   args: {},
   handler: async (ctx): Promise<void> => {
     const { id } = employee(ctx.actor);

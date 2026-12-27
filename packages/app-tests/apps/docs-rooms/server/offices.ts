@@ -64,7 +64,7 @@ export const updateOffice = mutation({
   callers: { ui: true },
   audiences: [officeAdmins],
   db: { write: ["offices", "bookings"], read: ["rooms"] },
-  scheduler: { bot: ["remind.send"] },
+  schedules: { bot: [internal.remind.send] },
   args: { id: v.id("offices"), ...office },
   handler: async (ctx, { id, name, offset }): Promise<void> => {
     employee(ctx.actor);
@@ -78,10 +78,10 @@ export const updateOffice = mutation({
     for (const room of rooms) {
       const soon = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id)).order("desc").take(LIMITS.perDay * 7);
       for (const booking of soon.filter((b) => b.date >= today)) {
-        if (booking.job) await ctx.scheduler.cancel(booking.job);
+        if (booking.reminder) await ctx.schedules.cancel(booking.reminder);
         const at = startsAt(booking.date, booking.start, offset) - REMIND_MS;
-        const job = at > Date.now() ? await ctx.scheduler.create({ name: "Отложенное задание", as: "bot", at: at, handler: internal.remind.send, args: { id: booking._id } }) : undefined;
-        await ctx.db.patch("bookings", booking._id, { job: job ?? null });
+        const reminder = at > Date.now() ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id: booking._id }, at }) : undefined;
+        await ctx.db.patch("bookings", booking._id, { reminder: reminder ?? null });
       }
     }
   },

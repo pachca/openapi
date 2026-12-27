@@ -3,6 +3,7 @@ import { job } from "../_generated/server";
 
 export const tell = job({
   docs: "Пишет сотруднику сообщение от бота",
+  type: "action",
   pachca: { bot: ["messages:create"] },
   args: { userId: v.string(), text: v.string() },
   handler: async (ctx, args): Promise<void> => {

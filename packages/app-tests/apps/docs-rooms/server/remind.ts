@@ -5,8 +5,9 @@ import { job } from "../_generated/server";
 /** Встреча начнётся через 10 минут: личное сообщение автору и каждому участнику. */
 export const send = job({
   docs: "За 10 минут до начала пишет автору и участникам встречи, где и когда она",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["bookings.byId"],
+  calls: [internal.bookings.byId],
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }): Promise<void> => {
     const booking = await ctx.runQuery(internal.bookings.byId, { id });

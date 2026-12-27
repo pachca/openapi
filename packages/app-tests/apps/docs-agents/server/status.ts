@@ -13,10 +13,11 @@ export const failed = query({
       .take(5),
 });
 
-export const onMessage = pachcaEvent("message.new", {
+export const onMessage = pachcaEvent({
   docs: "Отвечает на «/status» списком упавших заданий (только в копии)",
+  match: { event: "message.new" },
   pachca: { bot: ["messages:create"] },
-  calls: ["status.failed"],
+  calls: [internal.status.failed],
   handler: async (ctx, event): Promise<void> => {
     // Только в копии: в рабочем приложении состояние заданий не показываем
     if (import.meta.env.MODE === "production" || event.content !== "/status") return;

@@ -23,7 +23,7 @@ export const refresh = action({
   docs: "Отдаёт сохранённый курс, пока он свежий, иначе спрашивает сервис и сохраняет ответ на час",
   callers: { ui: true },
   fetch: ["api.example.com"],
-  calls: ["rates.current", "rates.spend", "rates.save"],
+  calls: [api.rates.current, internal.rates.spend, internal.rates.save],
   args: { currency: v.string() },
   handler: async (ctx, { currency }): Promise<number> => {
     requireEmployee(ctx);
@@ -43,8 +43,7 @@ export const refresh = action({
 
 export const save = mutation({
   docs: "Сохраняет курс валюты на час",
-  db: { read: ["_scheduled"], write: ["temp", "sweeps"] },
-  scheduler: { bot: ["cleanup.sweep"] },
+  db: { write: ["temp"] },
   args: { currency: v.string(), rate: v.number() },
   handler: async (ctx, { currency, rate }): Promise<void> => {
     await writeTemp(ctx, `rate:${currency}`, String(rate), Date.now() + HOUR);
@@ -53,8 +52,7 @@ export const save = mutation({
 
 export const spend = mutation({
   docs: "Засчитывает запрос к сервису курсов. false, если предел этого часа исчерпан",
-  db: { read: ["_scheduled"], write: ["temp", "sweeps"] },
-  scheduler: { bot: ["cleanup.sweep"] },
+  db: { write: ["temp"] },
   args: {},
   handler: async (ctx): Promise<boolean> => countUp(ctx, "rates:requests", HOURLY_LIMIT, HOUR),
 });

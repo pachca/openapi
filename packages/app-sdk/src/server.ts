@@ -341,7 +341,7 @@ type NameOf<E> = E extends { readonly _name: infer N extends string } ? N : E ex
 type ItemsOf<D, K extends string> = D extends { readonly [P in K]: readonly (infer E)[] } ? E : never;
 
 /**
- * Ровно одно правило времени. `delay` и `interval` в миллисекундах, `at` момент в миллисекундах от начала эпохи, `cron` пять
+ * Ровно одно поле времени. `delay` и `interval` в миллисекундах, `at` момент в миллисекундах от начала эпохи, `cron` пять
  * полей в UTC. `expiresAt` у разового запуска: не начался до этого момента, значит уже не начнётся.
  */
 export type ScheduleTime =
@@ -350,16 +350,16 @@ export type ScheduleTime =
   | { interval: number; at?: never; delay?: never; cron?: never; expiresAt?: never }
   | { cron: string; at?: never; delay?: never; interval?: never; expiresAt?: never };
 
-/** Правило из `ctx.schedules.list()` и его последний запуск. Времена в миллисекундах. */
+/** Расписание из `ctx.schedules.list()` и его последний запуск. Времена в миллисекундах. */
 export interface ScheduleInfo {
   readonly id: string;
   readonly name: string;
-  /** Задание, которое запускает правило: `"модуль.функция"`. */
+  /** Задание, которое запускает расписание: `"модуль.функция"`. */
   readonly handler: string;
   readonly as: "user" | "bot";
   /**
    * `active` ждёт срока, `paused` приостановлено, `consent_required` ждёт согласия сотрудника на права задания, `done` разовое
-   * правило отработало, `canceled` отменено.
+   * расписание отработало, `canceled` отменено.
    */
   readonly state: "active" | "paused" | "consent_required" | "done" | "canceled";
   readonly at?: number;
@@ -382,25 +382,25 @@ export interface ScheduleInfo {
   readonly error?: string;
 }
 
-/** Задание, которое запускает правило: ссылка или имя из `schedules`. Задание с правами сотрудника боту не поручить. */
+/** Задание, которое запускает расписание: ссылка или имя из `schedules`. Задание с правами сотрудника боту не поручить. */
 type ScheduleHandler<A, N extends string, Side extends "user" | "bot"> =
   | (FunctionRef<"job", A, unknown, N> & (Side extends "bot" ? { readonly _needsUser?: false } : {}))
   | N;
 type ScheduleTarget<N extends string, A, Side extends "user" | "bot"> = ScheduleTime & {
-  /** Название правила: его видят сотрудник и администратор. */
+  /** Название расписания: его видят сотрудник и администратор. */
   name: string;
   /** От чьего имени работает задание: сотрудник, который сейчас вызвал функцию, или бот приложения. */
   as: Side;
   handler: ScheduleHandler<A, N, Side>;
   args: NoInfer<A>;
-  /** Повтор с тем же ключом вернёт id уже созданного правила. */
+  /** Повтор с тем же ключом вернёт id уже созданного расписания. */
   idempotencyKey?: string;
 };
 type ScheduleInput<User, Bot, A> = ScheduleTarget<NameOf<User>, A, "user"> | ScheduleTarget<NameOf<Bot>, A, "bot">;
 
 /** Расписание, которое поставляется с кодом. Экспорт модуля `server/`, работает от бота приложения. */
 export function cron<A>(input: {
-  /** Название правила: его видят администраторы. */
+  /** Название расписания: его видят администраторы. */
   name: string;
   as: "bot";
   handler: ScheduleHandler<A, string, "bot">;
@@ -412,20 +412,20 @@ export function cron<A>(input: {
 declare const scheduleRights: unique symbol;
 type Granted<E> = { readonly [N in NameOf<E>]: true };
 interface SchedulesList {
-  /** Правила сотрудника и бота приложения. Без сотрудника только правила бота. */
+  /** Расписания сотрудника и бота приложения. Без сотрудника только расписания бота. */
   list(): Promise<readonly ScheduleInfo[]>;
 }
 interface SchedulesStop {
-  /** Останавливает будущие запуски и снимает ожидающий. Начатый запуск завершится сам. `false`, если правила нет. */
+  /** Останавливает будущие запуски и снимает ожидающий. Начатый запуск завершится сам. `false`, если расписания нет. */
   pause(id: string): Promise<boolean>;
-  /** Отменяет правило окончательно. `false`, если правила нет. */
+  /** Отменяет расписание окончательно. `false`, если расписания нет. */
   cancel(id: string): Promise<boolean>;
 }
 interface SchedulesManage<User, Bot> extends SchedulesStop {
   readonly [scheduleRights]: { readonly user: Granted<User>; readonly bot: Granted<Bot> };
-  /** Создаёт правило и возвращает его id. Запустить сразу: `delay: 0`. */
+  /** Создаёт расписание и возвращает его id. Запустить сразу: `delay: 0`. */
   create<A>(input: ScheduleInput<User, Bot, A>): Promise<string>;
-  /** Меняет правило: id, исполнитель и ключ повтора остаются. */
+  /** Меняет расписание: id, исполнитель и ключ повтора остаются. */
   update<A>(id: string, input: ScheduleInput<User, Bot, A>): Promise<boolean>;
   /** Возобновляет со следующего срока, пропущенное не повторяется. Разовое, чей срок прошёл на паузе, закончится без запуска. */
   resume(id: string): Promise<boolean>;
@@ -435,7 +435,7 @@ interface SchedulesManage<User, Bot> extends SchedulesStop {
  * `manage` ещё создаёт, меняет и возобновляет.
  */
 type SchedulesMode = "read" | "stop" | "manage";
-/** `ctx.schedules` по `schedules`: чтение правил объявляют отдельно, `schedules: { list: true }`. */
+/** `ctx.schedules` по `schedules`: чтение расписаний объявляют отдельно, `schedules: { list: true }`. */
 export type SchedulesCtx<Sch, Mode extends SchedulesMode> =
   (Mode extends "manage" ? { readonly schedules: SchedulesManage<ItemsOf<Sch, "user">, ItemsOf<Sch, "bot">> } : Mode extends "stop" ? { readonly schedules: SchedulesStop } : {}) &
   (Sch extends { readonly list: true } ? { readonly schedules: SchedulesList } : {});
@@ -472,7 +472,7 @@ export interface AppJob<A, R> {
 export interface JobInfo {
   /** Номер запуска, как `_id` в таблице `_scheduled`. */
   readonly id: number;
-  /** Правило, которое породило запуск. */
+  /** Расписание, которое породило запуск. */
   readonly scheduleId: string;
   /** Имя шага, `null` у входа. */
   readonly step: string | null;
@@ -729,7 +729,7 @@ type DeclInput<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C, Ap, Sch, 
   /** Что делает функция, одной-двумя фразами: из этого строится отчёт о приложении и описание во внешнем API. */
   docs: string;
   files?: Fl;
-  /** Чтение правил (`list`) и задания, которые функция запускает по времени от сотрудника (`user`) и от бота (`bot`). */
+  /** Чтение расписаний (`list`) и задания, которые функция запускает по времени от сотрудника (`user`) и от бота (`bot`). */
   schedules?: Sch & SchedulesInput<K["schedules"], Names> & Only<Sch, "list" | "user" | "bot">;
 } & (K["db"] extends "write"
     ? { db?: Db & DbInput<S> & Only<Db, "read" | "write"> }

@@ -170,7 +170,7 @@ export interface Declarations {
 export type CallTarget<K extends FunctionKind = FunctionKind, N extends string = string> = FunctionRef<K, any, any> | N;
 
 /**
- * Расписания: `list` читать правила (`ctx.schedules.list()`), `user` и `bot` задания, которые функция запускает по времени от
+ * Расписания: `list` читать их (`ctx.schedules.list()`), `user` и `bot` задания, которые функция запускает по времени от
  * имени сотрудника и от бота приложения.
  */
 export interface ScheduleDecl<T = CallTarget<"job">> {

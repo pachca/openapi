@@ -1,4 +1,4 @@
-import type { FunctionRef, JobId, JobStatus, Pachca } from "@pachca/app-sdk";
+import type { FunctionRef, JobId, JobPhase, JobStatus, Pachca } from "@pachca/app-sdk";
 import type { JobsApi } from "@pachca/app-sdk/api";
 import { useAction, useJob, useMutation, useQuery } from "../src/index.ts";
 
@@ -28,6 +28,8 @@ export function types() {
   useJob(add);
   is<Eq<typeof job.result, { id: string } | undefined>>(true);
   is<Eq<typeof job.id, JobId<{ id: string }> | undefined>>(true);
+  is<Eq<typeof job.step, string | undefined>>(true);
+  is<Eq<typeof job.phase, JobPhase | undefined>>(true);
 
   const m = useMutation(add);
   void m({ text: "x" }).then((n) => is<Eq<typeof n, number>>(true));

@@ -242,15 +242,20 @@ test("useJob: start ставит задание, статус живой, рез
   const sub = f.open("_jobs.get")[0]!;
   assert.deepEqual(sub.args, { id: 42 });
 
-  const st = (s: Partial<JobStatus<{ id: string }>>): JobStatus<{ id: string }> => ({ state: "pending", result: null, error: null, runAt: 1, finishedAt: null, ...s });
-  await act(async () => sub.onData(st({ state: "running" })));
+  const st = (s: Partial<JobStatus<{ id: string }>>): JobStatus<{ id: string }> => ({ state: "pending", step: null, phase: null, result: null, error: null, runAt: 1, startedAt: null, finishedAt: null, ...s });
+  assert.deepEqual([job.step, job.phase], [undefined, undefined]);
+  await act(async () => sub.onData(st({ state: "running", phase: "running", startedAt: 1 })));
   assert.equal(r.el.textContent, "running");
+  assert.deepEqual([job.step, job.phase], [undefined, "running"], "вход задания: шага ещё нет");
+  await act(async () => sub.onData(st({ state: "running", step: "save", phase: "waiting", startedAt: 1 })));
+  assert.deepEqual([job.state, job.step, job.phase, job.isRunning], ["running", "save", "waiting", true]);
   assert.equal(await job.cancel(), true);
   assert.equal(f.calls[1]!.name, "_jobs.cancel");
   assert.deepEqual(f.calls[1]!.args, { id: 42 });
 
   await act(async () => sub.onData(st({ state: "success", result: { id: "m1" }, finishedAt: 2 })));
   assert.equal(job.state, "success");
+  assert.deepEqual([job.step, job.phase], [undefined, undefined]);
   assert.equal(job.isRunning, false);
   assert.deepEqual(job.result, { id: "m1" });
   assert.equal(job.error, undefined);
@@ -277,7 +282,7 @@ test("useJob: ошибка задания и отказ запуска попа�
   const r = await render(<App />);
   await act(async () => void (await job.start({ to: "x" })));
   await act(async () =>
-    f.open("_jobs.get")[0]!.onData({ state: "failed", result: null, error: { code: "mail_rejected", message: "почта не приняла" }, runAt: 1, finishedAt: 2 })
+    f.open("_jobs.get")[0]!.onData({ state: "failed", step: null, phase: null, startedAt: 1, result: null, error: { code: "mail_rejected", message: "почта не приняла" }, runAt: 1, finishedAt: 2 })
   );
   assert.equal(job.state, "failed");
   assert.deepEqual(job.error, { code: "mail_rejected", message: "почта не приняла" });
@@ -416,6 +421,8 @@ test("контракт: статус задания из _jobs.get (contract/job
     await act(async () => f.open("_jobs.get")[0]!.onData(status));
     const st = status as JobStatus;
     same("jobs.json", `${st.state}: состояние`, s.state, st.state);
+    same("jobs.json", `${st.state}: шаг`, s.step, st.step ?? undefined);
+    same("jobs.json", `${st.state}: чем занято`, s.phase, st.phase ?? undefined);
     same("jobs.json", `${st.state}: результат`, s.result, st.state === "success" ? st.result : undefined);
     same("jobs.json", `${st.state}: ошибка`, s.error, st.error ?? undefined);
     same("jobs.json", `${st.state}: идёт`, s.isRunning, st.state === "pending" || st.state === "running");

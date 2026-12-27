@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { FunctionRef, OptimisticStore } from "../src/index.ts";
 import { readFileSync } from "node:fs";
 import { createStandIn, FunctionError, outsideAudience, pathSlug, type Kinds, type PreviewEvent } from "../src/preview/bridge.ts";
-import { fail, pending } from "../src/preview/index.ts";
+import { fail, pending, queued, running } from "../src/preview/index.ts";
 import { AppError } from "../src/server.ts";
 
 const ref = (name: string) => ({ _name: name }) as unknown as FunctionRef<any, any, any>;
@@ -31,6 +31,7 @@ const KINDS: Kinds = {
   "mail.wait": "job",
   "mail.bounce": "job",
   "mail.nosample": "job",
+  "mail.steps": "job",
   "card.note": "widget",
   "card.empty": "widget",
 };
@@ -68,7 +69,12 @@ function stand(extra: { shot?: string } = {}) {
         upload: (r: object) => (uploads.push(r), { uploadUuid: "x", uploadUrl: "/_files/x/content", strategy: ["upload_url"] }),
         attach: (r: object) => (uploads.push(r), { uploadUuid: "x", uploadUrl: "/_files/x/content", strategy: ["upload_url"] }),
       },
-      mail: { send: ({ to }: { to: string }) => ({ to }), wait: pending, bounce: fail("mail_rejected", "почта не приняла") },
+      mail: {
+        send: ({ to }: { to: string }) => ({ to }),
+        wait: pending,
+        bounce: fail("mail_rejected", "почта не приняла"),
+        steps: ({ state }: { state: string }) => (state === "queued" ? queued : state === "entry" ? running() : running({ step: state, phase: "waiting" })),
+      },
     },
     shots: [{ path: "/" as const, name: "empty", data: { notes: { list: [] } }, actor: { id: "2", role: "user" as const } }, { path: "/notes/1" as const }],
   };
@@ -276,6 +282,20 @@ describe("задания", () => {
     expect(await p.query(get, { id: silent })).toMatchObject({ state: "success", result: null });
     expect(await p.query(get, { id: 99 })).toBeNull();
     expect(events).toContainEqual({ kind: "unanswered", name: "mail.nosample", fn: "job" });
+  });
+
+  test("незаконченное задание: очередь, шаг и чем он занят, отмена", async () => {
+    const { p, s } = stand();
+    const start = (state: string) => p.mutation(ref("mail.steps"), { state });
+    const status = async (state: string) => p.query(get, { id: await start(state) });
+    expect(await status("queued")).toMatchObject({ state: "pending", step: null, phase: null, startedAt: null, finishedAt: null });
+    expect(await status("entry")).toMatchObject({ state: "running", step: null, phase: "running", startedAt: expect.any(Number) });
+    expect(await status("save")).toMatchObject({ state: "running", step: "save", phase: "waiting" });
+    expect(s.held()).toBe(3);
+    const id = await start("queued");
+    expect(await p.mutation(ref("_jobs.cancel"), { id })).toBe(true);
+    expect(await p.query(get, { id })).toMatchObject({ state: "canceled", step: null, phase: null, startedAt: null, finishedAt: expect.any(Number) });
+    expect(s.held()).toBe(3);
   });
 
   test("отмена: идущее задание canceled и true, законченное false, живой статус обновляется", async () => {

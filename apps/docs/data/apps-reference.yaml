@@ -958,6 +958,7 @@ exports:
         Id,
         UploadSession,
         JobId,
+        JobPhase,
         JobState,
         JobStatus,
         defineBrowser,
@@ -999,6 +1000,7 @@ exports:
         FunctionError,
         FunctionRef,
         JobId,
+        JobPhase,
         JobState,
         JobStatus,
         OptimisticStore,
@@ -1178,6 +1180,9 @@ exports:
         Actor,
         pending,
         Pending,
+        queued,
+        running,
+        Unfinished,
         fail,
         Failure,
         file,
@@ -1201,6 +1206,7 @@ signatures:
   FileImage:
     { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
+  queued: { code: 'const queued: Unfinished', of: 'e3b0c442' }
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string
@@ -1213,7 +1219,7 @@ signatures:
         | Pending
         | Failure
         | ((args: Plain<аргументы>, ctx: PreviewCtx) => Plain<результат> | Pending | Failure)
-      // у мутации и действия функция может вернуть и Promise<Plain<результат>>
+      // у мутации и действия функция может вернуть и Promise<Plain<результат>>, у задания ответом бывает и Unfinished
     of: 'e0e889eb'
   WidgetShot:
     code: |-

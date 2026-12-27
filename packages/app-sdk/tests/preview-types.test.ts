@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { anyApi } from "../src/api.ts";
 import type { JobId, JobsApi } from "../src/jobs.ts";
-import { day, definePreview, fail, file, pending, type Plain } from "../src/preview/index.ts";
+import { day, definePreview, fail, file, pending, queued, running, type Plain } from "../src/preview/index.ts";
 import { createFunctions, defineSchema, defineTable, v, type ApiFromModules, type FileId, type Id } from "../src/server.ts";
 
 const schema = defineSchema({
@@ -64,7 +64,14 @@ definePreview(anyApi as unknown as ApiFromModules<typeof optional> & { _jobs: Jo
 definePreview(api, { data: { notes: { list: pending, get: fail("nope", "Нет", 404), add: pending, send: fail("mail", "Почта") } } });
 definePreview(api, { data: { search: { find: pending, ping: fail("x") } } });
 definePreview(api, { data: { search: { find: async ({ q }) => [q], ping: () => {} } } });
+definePreview(api, { data: { notes: { send: queued } } });
+definePreview(api, { data: { notes: { send: ({ text }) => (text ? running({ step: "deliver", phase: "waiting" }) : { words: 0 }) } } });
 definePreview(api, { data: {} });
+
+// @ts-expect-error незаконченным бывает только задание
+definePreview(api, { data: { notes: { list: queued } } });
+// @ts-expect-error фаза не из списка
+definePreview(api, { data: { notes: { send: running({ phase: "paused" }) } } });
 
 // @ts-expect-error лишний модуль
 definePreview(api, { data: { nope: {} } });

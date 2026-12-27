@@ -1,5 +1,6 @@
 // Примеры ответов функций для `npx pachca-app preview`: экраны на этом компьютере без Пачки и без функций.
 // Модуль выполняется и в Node (pachca-app читает снимки), и в браузере (подменный window.pachca), поэтому без DOM и Node.
+import type { JobPhase } from "../jobs.js";
 import type { Actor as FnActor, FunctionRef } from "../server.js";
 
 /** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). Функция с `audiences` вне них отказывает `not_in_audience`. */
@@ -7,10 +8,16 @@ export type Actor = Omit<FnActor, "audiences" | "via"> & { readonly audiences?: 
 
 declare const PENDING: unique symbol;
 declare const FAILURE: unique symbol;
+declare const UNFINISHED: unique symbol;
 
 /** Ответа нет: запрос в загрузке, мутация и действие не завершаются, задание выполняется. */
 export interface Pending {
   readonly [PENDING]: true;
+}
+
+/** Задание, которое ещё не закончилось: `queued` или `running(…)`. */
+export interface Unfinished {
+  readonly [UNFINISHED]: true;
 }
 
 /** Отказ функции: экран получает FunctionError с этим кодом и статусом, как от AppError в Пачке. */
@@ -39,12 +46,12 @@ export interface PreviewCtx {
 type Fn<A, T> = (args: Plain<A>, ctx: PreviewCtx) => T;
 type QueryAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure>;
 type CallAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure | Promise<Plain<R>>>;
-type JobAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure>;
+type JobAnswer<A, R> = Plain<R> | Pending | Unfinished | Failure | Fn<A, Plain<R> | Pending | Unfinished | Failure>;
 
 /** Блоки виджета собраны из готовых типов, меток Id в них нет: ответ той же формы, что у функции. */
 type WidgetAnswer<A, R> = R | Pending | Failure | Fn<A, R | Pending | Failure>;
 
-/** Ответ на ссылку `api.<модуль>.<функция>`: значение, функция от аргументов, `pending` или `fail(…)`. */
+/** Ответ на ссылку `api.<модуль>.<функция>`: значение, функция от аргументов, `pending` или `fail(…)`, у задания ещё `queued` и `running(…)`. */
 export type AnswerOf<Ref> = Ref extends FunctionRef<infer K, infer A, infer R>
   ? K extends "query" ? QueryAnswer<A, R> : K extends "widget" ? WidgetAnswer<A, R> : K extends "job" ? JobAnswer<A, R> : CallAnswer<A, R>
   : never;
@@ -111,9 +118,21 @@ export function definePreview<Api>(api: Api, preview: NoInfer<Preview<Api>>): Pr
 /** Ключи из общего реестра: `preview.ts` и подменный `window.pachca` узнают ответы и из разных копий модуля. */
 const PENDING_KEY = Symbol.for("pachca.preview.pending");
 const FAILURE_KEY = Symbol.for("pachca.preview.failure");
+const UNFINISHED_KEY = Symbol.for("pachca.preview.unfinished");
 
 /** Ответа нет: запрос остаётся в загрузке, мутация и действие не завершаются, задание выполняется. */
 export const pending: Pending = Object.freeze({ [PENDING_KEY]: true }) as unknown as Pending;
+
+const unfinished = (at: { state: "pending" | "running"; step: string | null; phase: JobPhase | null }): Unfinished =>
+  Object.freeze({ [UNFINISHED_KEY]: Object.freeze(at) }) as unknown as Unfinished;
+
+/** Задание ещё не начиналось, оно ждёт своей очереди: `state` это `pending`. */
+export const queued: Unfinished = unfinished({ state: "pending", step: null, phase: null });
+
+/** Задание идёт: какой шаг и чем он занят. Без полей это работающий вход. */
+export function running(at: { readonly step?: string; readonly phase?: JobPhase } = {}): Unfinished {
+  return unfinished({ state: "running", step: at.step ?? null, phase: at.phase ?? "running" });
+}
 
 /** Отказ функции с кодом, текстом и статусом (по умолчанию 400), как `AppError` в Пачке. */
 export function fail(code: string, message?: string, status = 400): Failure {

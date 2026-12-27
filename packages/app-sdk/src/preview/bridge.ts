@@ -14,6 +14,7 @@ import type {
 } from "../index.js";
 import { widgetDateError } from "./widget-date.js";
 import type { Actor as FnActor } from "../server.js";
+import type { JobStatus } from "../jobs.js";
 import type { Actor, Preview } from "./index.js";
 import { parseControls } from "./host-controls.js";
 
@@ -83,7 +84,10 @@ type Data = Readonly<Record<string, unknown>> | undefined;
 
 const PENDING_KEY = Symbol.for("pachca.preview.pending");
 const FAILURE_KEY = Symbol.for("pachca.preview.failure");
+const UNFINISHED_KEY = Symbol.for("pachca.preview.unfinished");
 const isPending = (v: unknown) => typeof v === "object" && v !== null && (v as Record<symbol, unknown>)[PENDING_KEY] === true;
+type Progress = Pick<JobStatus, "state" | "step" | "phase">;
+const progressOf = (v: unknown) => (typeof v === "object" && v !== null ? (v as Record<symbol, Progress | undefined>)[UNFINISHED_KEY] : undefined);
 type FailureShape = { code: string; message: string; status: number };
 const isFailure = (v: unknown): v is FailureShape =>
   typeof v === "object" && v !== null && (v as Record<symbol, unknown>)[FAILURE_KEY] === true;
@@ -157,7 +161,7 @@ function clone<T>(v: T): T {
 
 type Outcome =
   | { readonly t: "value"; readonly v: unknown }
-  | { readonly t: "pending" }
+  | { readonly t: "pending"; readonly at?: Progress }
   | { readonly t: "fail"; readonly e: FunctionError }
   | { readonly t: "promise"; readonly p: PromiseLike<unknown> };
 
@@ -176,12 +180,8 @@ type Sub = {
 };
 type Layer = { name: string; apply: (store: OptimisticStore) => void };
 type Job = {
-  state: "pending" | "running" | "success" | "failed" | "canceled";
-  result: unknown;
-  error: { code: string; message: string } | null;
-  runAt: number;
-  finishedAt: number | null;
-  /** Ответ примера `pending`: задание идёт, пока его не отменят. */
+  status: JobStatus;
+  /** Ответ примера `pending`, `queued` или `running(…)`: задание не закончится, пока его не отменят. */
   held?: boolean;
 };
 type Timer = { cancel(): void };
@@ -259,6 +259,8 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   };
   const settle = (name: string, v: unknown): Outcome => {
     if (isPending(v)) return { t: "pending" };
+    const at = progressOf(v);
+    if (at) return { t: "pending", at };
     if (isFailure(v)) return { t: "fail", e: new FunctionError(v.status, v.code, v.message) };
     if (isThenable(v)) return { t: "promise", p: v };
     try {
@@ -302,20 +304,21 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   // ---- задания
   const jobs = new Map<number, Job>();
   let nextJob = 1;
-  const jobStatus = (args: unknown) => {
-    const job = jobs.get(Number((args as { id?: unknown } | undefined)?.id));
-    return job ? { state: job.state, result: job.result, error: job.error, runAt: job.runAt, finishedAt: job.finishedAt } : null;
-  };
+  const jobStatus = (args: unknown) => jobs.get(Number((args as { id?: unknown } | undefined)?.id))?.status ?? null;
+  const moveJob = (job: Job, to: Partial<JobStatus>) => void (job.status = { ...job.status, ...to });
+  const endJob = (job: Job, to: Partial<JobStatus>) => moveJob(job, { step: null, phase: null, finishedAt: Date.now(), ...to });
   const jobError = (e: FunctionError) => ({ code: e.code === "function_error" ? "job_failed" : e.code, message: e.message });
   const finishJob = (job: Job, o: Outcome) => {
-    if (job.state === "canceled") return;
-    if (o.t === "pending") job.held = true;
-    else if (o.t === "value") Object.assign(job, { state: "success", result: o.v ?? null, finishedAt: Date.now() });
-    else if (o.t === "fail") Object.assign(job, { state: "failed", error: jobError(o.e), finishedAt: Date.now() });
+    if (job.status.state === "canceled") return;
+    if (o.t === "pending") {
+      job.held = true;
+      if (o.at) moveJob(job, { ...o.at, ...(o.at.state === "pending" ? { startedAt: null } : {}) });
+    } else if (o.t === "value") endJob(job, { state: "success", result: o.v ?? null });
+    else if (o.t === "fail") endJob(job, { state: "failed", error: jobError(o.e) });
   };
   const startJob = (name: string, args: unknown): number => {
     const id = nextJob++;
-    const job: Job = { state: "running", result: null, error: null, runAt: Date.now(), finishedAt: null };
+    const job: Job = { status: { state: "running", step: null, phase: "running", result: null, error: null, runAt: Date.now(), startedAt: Date.now(), finishedAt: null } };
     jobs.set(id, job);
     const answer = answerOf(name);
     if (answer === NONE) {
@@ -334,8 +337,8 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   };
   const cancelJob = (args: unknown) => {
     const job = jobs.get(Number((args as { id?: unknown } | undefined)?.id));
-    if (!job || (job.state !== "pending" && job.state !== "running")) return false;
-    Object.assign(job, { state: "canceled", finishedAt: Date.now() });
+    if (!job || (job.status.state !== "pending" && job.status.state !== "running")) return false;
+    endJob(job, { state: "canceled" });
     return true;
   };
 
@@ -644,7 +647,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     held: () => {
       let n = heldCalls;
       for (const sub of subs.values()) if (sub.state === "pending") n++;
-      for (const job of jobs.values()) if (job.held && job.state === "running") n++;
+      for (const job of jobs.values()) if (job.held && job.status.finishedAt === null) n++;
       return n;
     },
   };

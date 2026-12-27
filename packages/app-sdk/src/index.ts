@@ -2,7 +2,7 @@ import type { MutationResult } from "./jobs.js";
 import type { FileId, FunctionRef, Id, UploadSession } from "./server.js";
 
 export type { FileId, FunctionRef, Id, UploadSession };
-export type { JobId, JobsApi, JobState, JobStatus, MutationResult } from "./jobs.js";
+export type { JobId, JobPhase, JobsApi, JobState, JobStatus, MutationResult } from "./jobs.js";
 export { PROTOCOL } from "./protocol.js";
 export { browserAllows, defineBrowser, type Browser, type BrowserUrl } from "./browser.js";
 export { defineDevice, DEVICE_NAMES, type Device, type DeviceName } from "./device.js";

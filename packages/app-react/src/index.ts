@@ -3,6 +3,7 @@ import type {
   FunctionError,
   FunctionRef,
   JobId,
+  JobPhase,
   JobState,
   JobStatus,
   OptimisticStore,
@@ -11,7 +12,7 @@ import type {
 import type { WidgetAction, WidgetResult } from "@pachca/app-sdk/server";
 import { jobsApi } from "@pachca/app-sdk/api";
 
-export type { FunctionError, FunctionRef, JobId, JobState, JobStatus, OptimisticStore };
+export type { FunctionError, FunctionRef, JobId, JobPhase, JobState, JobStatus, OptimisticStore };
 export { FileImage, useFileSrc, type FileImageProps, type FileSrc } from "./files.js";
 
 const client = (): Pachca => {
@@ -153,6 +154,10 @@ export type JobError = { readonly code: string; readonly message: string };
 export interface JobStatusView<R> {
   /** Состояние: `starting` пока платформа принимает запуск, дальше как в `_scheduled`. `undefined` до запуска. */
   readonly state: JobState | "starting" | undefined;
+  /** Имя шага из `steps`, на котором сейчас задание. `undefined` у входа, до запуска и после конца. */
+  readonly step: string | undefined;
+  /** Чем занято начатое задание: `running` работает, `ready` ждёт места в очереди, `waiting` ждёт срока или вложенное задание. */
+  readonly phase: JobPhase | undefined;
   /** Результат после `success` (то, что вернул обработчик). */
   readonly result: R | undefined;
   /** Ошибка после `failed` или отказа запуска (неверные аргументы, `AppError` при постановке). */
@@ -169,20 +174,25 @@ export interface ReactJob<F extends AnyRef<"job">> extends JobStatusView<ResultO
    * обрыве связи. Промис не отклоняется: отказ запуска попадает в `error`, номер задания приходит в промисе и в `id`.
    */
   start(...args: OptionalArgs<ArgsOf<F>>): Promise<JobId<ResultOf<F>> | undefined>;
-  /** Отменяет задание, которое ещё не началось (`pending`). `true`, если отменено. Начавшееся доработает до конца. */
+  /**
+   * Отменяет задание, пока оно не закончилось: следующий шаг уже не начнётся, а то, что шаг успел сделать, остаётся. `true`,
+   * если отменено.
+   */
   cancel(): Promise<boolean>;
   /** Забывает задание: хук снова готов к запуску. Само задание это не отменяет. */
   reset(): void;
 }
 
-const NO_STATUS: JobStatusView<never> = { state: undefined, result: undefined, error: undefined, isRunning: false };
+const NO_STATUS: JobStatusView<never> = { state: undefined, step: undefined, phase: undefined, result: undefined, error: undefined, isRunning: false };
 
 function view<R>(status: JobStatus<R> | null | undefined, error?: JobError): JobStatusView<R> {
-  if (error) return { state: "failed", result: undefined, error, isRunning: false };
+  if (error) return { ...NO_STATUS, state: "failed", error };
   if (!status) return NO_STATUS;
   const running = status.state === "pending" || status.state === "running";
   return {
     state: status.state,
+    step: status.step ?? undefined,
+    phase: status.phase ?? undefined,
     result: status.state === "success" ? (status.result as R) : undefined,
     error: status.error ?? undefined,
     isRunning: running,
@@ -297,11 +307,11 @@ export function useJob<F extends AnyRef<"job">>(ref: F, options?: UseJobOptions)
   }, [key]);
 
   const status: JobStatusView<R> = run.starting
-    ? { state: "starting", result: undefined, error: undefined, isRunning: true }
+    ? { ...NO_STATUS, state: "starting", isRunning: true }
     : run.error
       ? view<R>(null, run.error)
       : run.id != null && live.view.state === undefined && !live.missing
-        ? { state: "pending", result: undefined, error: undefined, isRunning: true }
+        ? { ...NO_STATUS, state: "pending", isRunning: true }
         : live.view;
   return { ...status, id: run.id, start: start as ReactJob<F>["start"], cancel, reset };
 }

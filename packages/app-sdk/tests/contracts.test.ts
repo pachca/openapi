@@ -2,15 +2,15 @@ import { cpSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import type { BuiltFunction } from '../src/app.ts';
+import type { BuiltFunction, BuiltFunctions } from '../src/app.ts';
 import { AuthError, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { CliError } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { saveState } from '../src/cli/state.ts';
-import { botAccess, connectedBotProblems, contractLoader, onlineCheck, reasonText, requireBotAccess } from '../src/cli/contracts.ts';
+import { botAccess, botLinks, botProblems, contractLoader, linkText, onlineCheck, reasonText, requireBotAccess } from '../src/cli/contracts.ts';
 import { DEFAULT_LIMITS } from '../src/limits.ts';
 import { resolveContracts } from '../src/build/apps.ts';
-import { api, cliError, fakeIo, type Call } from './io.ts';
+import { api, cliError, fakeIo, limitSources, type Call } from './io.ts';
 
 const ID = 'lzvwvexo2ccq';
 const COPY = 'qwertyuiop12';
@@ -298,16 +298,28 @@ describe('доступ бота', () => {
   });
 });
 
-test('проверяются все объявленные права подключения, включая неиспользуемые', async () => {
+test('подключения ботов: все объявленные права, функции, которым нужен бот, кто подключает и где', async () => {
   const path = `/apps/${OWN}/bots`;
   const grants = { quiz: { scopes: ['messages:create', 'chats:read'] } };
-  const bot = { name: 'quiz', active: true, scopes: ['messages:create'] };
-  const verify = (item: typeof bot) => connectedBotProblems(setup({ [path]: [item] }).io, api, OWN, grants);
-  expect((await verify(bot)).join()).toContain('chats:read');
-  expect((await verify({ ...bot, active: false })).join()).toContain('не подключён');
-  expect(await verify({ ...bot, scopes: grants.quiz.scopes })).toEqual([]);
+  const functions: BuiltFunctions = {
+    'quiz.start': { kind: 'job', type: 'action', steps: { send: { type: 'action', pachca: { as: { quiz: ['messages:create'] } } } } },
+    'quiz.chats': { kind: 'action', pachca: { as: { quiz: ['chats:read'] } } },
+  };
+  const verify = async (item: object) => {
+    const links = await botLinks(setup({ [path]: [item] }).io, api, OWN, grants, functions);
+    return { links, problems: botProblems(api, OWN, links) };
+  };
+  const bot = { name: 'quiz', bot_name: 'Викторина', active: true, scopes: ['messages:create'] };
+  const who = `Подключает его владелец или администратор, который управляет приложением и токенами этого бота, в настройках приложения, вкладка «Боты»: https://app.pachca.com/integrations/apps/${OWN}`;
+  expect((await verify(bot)).problems).toEqual([
+    `bot_scope_missing: подключению бота quiz не выданы права chats:read. Нужно для quiz.chats. Уберите их из bot(...) или подключите бота заново. ${who}`,
+  ]);
+  expect((await verify({ ...bot, active: false })).problems).toEqual([`bot_not_connected: бот quiz не подключён. Нужно для quiz.start, шаг send; quiz.chats. ${who}`]);
+  const full = await verify({ ...bot, scopes: grants.quiz.scopes });
+  expect(full.problems).toEqual([]);
+  expect(full.links.map(linkText)).toEqual(['quiz (Викторина), права messages:create, chats:read']);
   const unused = setup();
-  expect(await connectedBotProblems(unused.io, api, OWN, {})).toEqual([]);
+  expect(await botLinks(unused.io, api, OWN, {}, {})).toEqual([]);
   expect(unused.routes()).toEqual([]);
 });
 
@@ -316,7 +328,7 @@ describe('онлайн-проверка в check', () => {
   const CONTRACT = 'контракт metabaseApp';
   const openRules = [{ users: [BOT] }];
   const OPEN: Record<string, Reply> = {
-    [LIMITS]: { ...DEFAULT_LIMITS, source: 'default' },
+    [LIMITS]: { ...DEFAULT_LIMITS, source: limitSources() },
     [`/apps/${ID}/access`]: { rules: openRules },
     [`/apps/${ID}/audiences`]: [{ key: 'analysts', name: 'А', docs: 'Б', rules: openRules }],
     [`/apps/${OWN}/bots`]: [{ name: 'quiz', active: true, scopes: ['messages:create'] }],
@@ -336,7 +348,7 @@ describe('онлайн-проверка в check', () => {
     const t = setup(OPEN);
     t.bind();
     const r = await verify(t);
-    expect(r).toMatchObject({ status: 'full', reasons: [], problems: [], limits: { source: 'default', values: DEFAULT_LIMITS } });
+    expect(r).toMatchObject({ status: 'full', reasons: [], problems: [], limits: { source: limitSources(), values: DEFAULT_LIMITS } });
     expect(t.routes().sort()).toEqual([
       `GET /apps/${ID}/access`, `GET /apps/${ID}/audiences`, `GET /apps/${ID}/contract`, `GET /apps/${OWN}`, `GET /apps/${OWN}/bots`, `GET ${LIMITS}`,
     ].sort());
@@ -361,7 +373,7 @@ describe('онлайн-проверка в check', () => {
     const r = await verify(t);
     expect(r.status).toBe('partial');
     expect(r.reasons).toMatchObject([{ kind: 'network', text: expect.stringContaining('Пачка ответила ошибкой'), unchecked: ['лимиты пространства'] }]);
-    const known = { values: DEFAULT_LIMITS, source: 'company' as const };
+    const known = { values: DEFAULT_LIMITS, source: limitSources('job_depth') };
     expect(reasonText(r.reasons[0]!, known)).toContain('Не сверено: лимиты пространства (взяты значения по умолчанию). Повторите');
     expect(reasonText(r.reasons[0]!, { ...known, receivedAt: '2026-12-27T10:00:00.000Z' })).toContain('лимиты пространства (взяты сохранённые 27.12.2026)');
   });
@@ -414,7 +426,7 @@ describe('онлайн-проверка в check', () => {
     const r = await verify(t);
     expect(r.status).toBe('full');
     expect(r.problems).toMatchObject([
-      { kind: 'binding', text: expect.stringMatching(/Бот quiz не подключён\. Попросите администратора/) },
+      { kind: 'binding', text: expect.stringMatching(/^bot_not_connected: бот quiz не подключён\. Подключает его владелец или администратор/) },
       { kind: 'access', text: expect.stringMatching(/не открыты reports\.saved, reports\.refresh \(metabase\)[\s\S]*Владелец или администратор выполняет:[\s\S]*update-access/) },
     ]);
   });

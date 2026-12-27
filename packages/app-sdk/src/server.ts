@@ -4,7 +4,7 @@ import type { WidgetResult } from "./widgets.js";
 import type { AppCallOptions, AppFunction, appFunction, appHandle } from "./apps.js";
 import type { PachcaClientOf, SideFilesOf } from "./pachca.js";
 import type {
-  Audiences, BackgroundFetchEntry, CallTarget, Callers, ConnectedBot, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, Role, ScheduleDecl, ScopeOf,
+  Audiences, BackgroundFetchEntry, CallTarget, Callers, ConnectedBot, DbDecl, FetchEntry, FetchInit, FetchResponse, FetchUrl, FilesDecl, HostOf, PachcaDecl, PachcaScope, Role, ScheduleDecl,
 } from "./rights.js";
 import { makeObject, v, type AnyValidator, type FieldsDef, type FileId, type Flatten, type Id, type Infer, type ObjectValidator, type PatchOf, type TypeOf, type Validator } from "./values.js";
 
@@ -90,8 +90,8 @@ export interface Schema<T extends Tables = Tables> {
  * Запуски заданий. Таблицу ведёт платформа, поэтому состояние задания читается живым запросом:
  * `ctx.db.query("_scheduled").withIndex("by_state", q => q.eq("state", "pending"))`. Записать в неё напрямую нельзя.
  * `state`: pending до начала, running до конца всего задания (и пока оно ждёт отложенный шаг или вложенное задание), затем
- * success, failed или canceled. `phase` у начатого: running обработчик работает, ready ждёт очереди или срока, waiting ждёт
- * вложенное задание. `step` текущий шаг, у входа поля нет. `runAt`, `startedAt` и `finishedAt` в миллисекундах.
+ * success, failed или canceled. `phase` у начатого: running обработчик работает, ready ждёт места в очереди, waiting ждёт
+ * срока отложенного шага или вложенное задание. `step` текущий шаг, у входа поля нет. `runAt`, `startedAt` и `finishedAt` в миллисекундах.
  * `result` это JSON возвращённого значения (`JSON.parse`) после `success`, `error` и `errorCode` это текст и код отказа после
  * `failed`.
  */
@@ -371,7 +371,7 @@ export interface ScheduleInfo {
   readonly run?: {
     readonly id: number;
     readonly state: "pending" | "running" | "success" | "failed" | "canceled";
-    /** Чем занят начатый запуск: `running` работает, `ready` ждёт очереди или срока, `waiting` ждёт вложенное задание. */
+    /** Чем занят начатый запуск: `running` работает, `ready` ждёт места в очереди, `waiting` ждёт срока отложенного шага или вложенное задание. */
     readonly phase: "running" | "ready" | "waiting" | null;
     /** Текущий шаг, `null` у входа. */
     readonly step: string | null;
@@ -709,13 +709,11 @@ interface EventCaps { db: "none"; calls: "query" | "mutation"; pachca: true; app
 /** Вход и шаг задания. Что из этого не бывает у его типа, запрещает `ByType`. */
 interface JobCaps { db: "write"; calls: "query" | "mutation" | "job"; pachca: true; apps: true; net: true; schedules: "stop"; public: true; actor: Actor | null }
 
-/** Скоупы для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
-type Scope<Api> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 /** Какие `files` принимает вид: запрос только читает. */
 type FilesOf<K extends Caps> = K["db"] extends "read" ? "read" : FilesDecl;
 
 type DbInput<S extends Schema> = { readonly read?: readonly TableName<S>[]; readonly write?: readonly Exclude<TableName<S>, `_${string}`>[] };
-type PachcaInput<Api> = { readonly as?: Readonly<Record<string, readonly Scope<Api>[]>>; readonly bot?: readonly Scope<Api>[]; readonly user?: readonly Scope<Api>[] };
+type PachcaInput<Api> = { readonly as?: Readonly<Record<string, readonly PachcaScope<Api>[]>>; readonly bot?: readonly PachcaScope<Api>[]; readonly user?: readonly PachcaScope<Api>[] };
 /** Функция, которой нужны права сотрудника, от бота не вызывается. */
 type AppsInput = { readonly user?: readonly AppFunction[]; readonly bot?: readonly (AppFunction & { readonly [appFunction]: { readonly needsUser: false } })[] };
 type SchedulesInput<Mode extends SchedulesMode, Names extends string> = Mode extends "manage"

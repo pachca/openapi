@@ -106,6 +106,8 @@ widget({ docs: "x", args: {}, schedules: { user: [internal.reports.daily] }, han
 
 // Бот другого приложения: его права и права, объявленные функцией
 const quiz = bot({ name: "quiz", scopes: ["chats:read"] });
+// @ts-expect-error такого права у API Пачки нет
+bot({ name: "typo", scopes: ["chat:read"] });
 export const viaBot = action({
   docs: "Читает чаты бота", callers: { ui: true }, args: {}, pachca: { as: { quiz: ["chats:read"] } },
   handler: async (ctx) => {

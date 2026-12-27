@@ -2,6 +2,7 @@
 // `app.json` и отчёт о приложении, по ним же платформа применяет права. Чего нет в объявлении, того нет в типах.
 
 import type { AppFunction } from "./apps.js";
+import type { PachcaApi } from "./generated/pachca.js";
 import type { PachcaOp } from "./pachca.js";
 import type { FunctionKind, FunctionRef } from "./server.js";
 
@@ -141,6 +142,8 @@ export interface FetchInit {
 export type ScopeOf<Api> = {
   [S in keyof Api]: { [M in keyof Api[S]]: Api[S][M] extends PachcaOp<infer Sc, boolean, unknown, unknown> ? Sc : never }[keyof Api[S]];
 }[keyof Api];
+/** Скоуп для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
+export type PachcaScope<Api = PachcaApi> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 
 /** Объявления, общие для всех видов функций. Значения только литералами, другие `check` не пропустит. */
 export interface Declarations {
@@ -177,6 +180,6 @@ export type ConnectedBot<N extends string = string> = {
 };
 
 /** Обычный бот пространства, которому администратор выдаёт отдельное подключение. */
-export function bot<const N extends string>(input: { name: N; scopes: readonly string[] }): ConnectedBot<N> {
+export function bot<const N extends string>(input: { name: N; scopes: readonly PachcaScope[] }): ConnectedBot<N> {
   return { ...input, kind: "bot" };
 }

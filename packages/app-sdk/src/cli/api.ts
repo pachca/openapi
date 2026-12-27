@@ -40,6 +40,9 @@ const noCli = () => new AuthError(`CLI Пачки не установлен.\n${
 
 export const apiUrl = (io: Io): string => (io.env.PACHCA_API_URL || DEFAULT_API).replace(/\/+$/, '');
 
+/** Настройки приложения в Пачке. С другим API адрес Пачки неизвестен. */
+export const settingsUrl = (a: Api, app: string) => (a.url === DEFAULT_API ? `https://app.pachca.com/integrations/apps/${encodeURIComponent(app)}` : undefined);
+
 export async function resolveApi(io: Io, flags: { profile?: string }): Promise<Api> {
   const r = await io.exec('pachca', ['--version']);
   if (r.missing) throw noCli();

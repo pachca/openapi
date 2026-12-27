@@ -1,9 +1,9 @@
-import type { BuiltFunctions } from '../app.js';
+import { handlersOf, type BuiltFunctions } from '../app.js';
 import { plainText, usedFunctions } from '../build/apps.js';
 import { BuildError } from '../build/internal.js';
 import { limitsOf, usedLimitsText, type KnownLimits, type LoadLimits } from '../build/limits.js';
 import type { AppFunctionContract } from '../generated/pachca.js';
-import { ApiError, apiUrl, AuthError, call, type Api } from './api.js';
+import { ApiError, apiUrl, AuthError, call, settingsUrl, type Api } from './api.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { modeOf, target } from './state.js';
 import { INSTALL, LOGIN } from './setup.js';
@@ -149,16 +149,53 @@ export async function requireBotAccess(io: Io, a: Api, opts: { mode: string; app
   throw new CliError('Функции других приложений закрыты боту: откройте доступ командами выше и повторите', EXIT.refused, { problems: closed });
 }
 
-// Активируется всё объявление bot(...), даже если текущая функция использует только часть запрошенных прав.
-export async function connectedBotProblems(io: Io, api: Api, id: string | undefined, bots: Readonly<Record<string, { scopes: readonly string[] }>> | undefined): Promise<string[]> {
-  const links = Object.entries(bots ?? {});
-  if (!links.length) return [];
-  if (!id) return ['Подключения ботов не проверены: у приложения ещё нет id'];
-  const list = await call<{ name: string; scopes: string[]; active: boolean }[]>(io, api, 'GET', appPath(id, '/bots'), undefined, { timeout: VERIFY_TIMEOUT, retry: false });
-  return links.flatMap(([name, { scopes }]) => {
-    const bot = list.find((b) => b.name === name);
-    if (!bot?.active) return [`Бот ${name} не подключён. Попросите администратора с правом выпуска токена подключить бота в настройках приложения.`];
-    return scopes.filter((s) => !bot.scopes.includes(s)).map((s) => `Подключению бота ${name} не выдано право ${s}. Уберите его из объявления или попросите администратора расширить доступ.`);
+/** Подключённый бот: что просит код и что выдали в Пачке. */
+export interface BotLink {
+  name: string;
+  /** Права из `bot({ scopes })`. Активируется всё объявление, даже если функции берут только часть прав. */
+  scopes: readonly string[];
+  /** Функции и шаги, которые обращаются к боту, и права, которые им нужны (`pachca.as`). */
+  users: { at: string; scopes: readonly string[] }[];
+  connected: boolean;
+  /** Имя бота в Пачке, пока он подключён. */
+  bot?: string;
+  /** Права, которых подключению не выдали. */
+  missing: string[];
+}
+
+type BuiltBots = Readonly<Record<string, { scopes: readonly string[] }>> | undefined;
+
+/** Подключения ботов из кода рядом с тем, что о них знает Пачка. Хватает права `apps:read`. */
+export async function botLinks(io: Io, a: Api, id: string, bots: BuiltBots, functions: BuiltFunctions): Promise<BotLink[]> {
+  const declared = Object.entries(bots ?? {});
+  if (!declared.length) return [];
+  const handlers = Object.entries(functions).flatMap(([fn, f]) => handlersOf(fn, f));
+  const list = await call<{ name: string; bot_name?: string | null; scopes: string[]; active: boolean }[]>(io, a, 'GET', appPath(id, '/bots'), undefined, { timeout: VERIFY_TIMEOUT, retry: false });
+  return declared.map(([name, { scopes }]) => {
+    const live = list.find((b) => b.name === name && b.active);
+    return {
+      name, scopes,
+      users: handlers.flatMap((h) => (h.pachca?.as?.[name] ? [{ at: h.at, scopes: h.pachca.as[name] }] : [])),
+      connected: Boolean(live),
+      ...(live?.bot_name ? { bot: live.bot_name } : {}),
+      missing: scopes.filter((s) => !live?.scopes.includes(s)),
+    };
+  });
+}
+
+/** Подключение одной строкой: «quiz (Викторина), права messages:create». */
+export const linkText = (b: BotLink) => `${b.name}${b.bot ? ` (${b.bot})` : ''}, права ${b.scopes.filter((s) => !b.missing.includes(s)).join(', ')}`;
+
+/** Чего не хватает подключениям: код отказа платформы, бот, функции, которые его ждут, кто и где это исправит. */
+export function botProblems(a: Api, id: string, links: readonly BotLink[]): string[] {
+  const url = settingsUrl(a, id);
+  const who = `Подключает его владелец или администратор, который управляет приложением и токенами этого бота, в настройках приложения, вкладка «Боты»${url ? `: ${url}` : ''}`;
+  const needed = (at: string[]) => (at.length ? `. Нужно для ${at.join('; ')}` : '');
+  return links.flatMap((b) => {
+    if (!b.connected) return [`bot_not_connected: бот ${b.name} не подключён${needed(b.users.map((u) => u.at))}. ${who}`];
+    if (!b.missing.length) return [];
+    const at = b.users.filter((u) => u.scopes.some((s) => b.missing.includes(s))).map((u) => u.at);
+    return [`bot_scope_missing: подключению бота ${b.name} не выданы права ${b.missing.join(', ')}${needed(at)}. Уберите их из bot(...) или подключите бота заново. ${who}`];
   });
 }
 
@@ -201,6 +238,8 @@ export interface OnlineCheck {
   status: 'full' | 'partial' | 'skipped';
   reasons: OnlineReason[];
   problems: OnlineProblem[];
+  /** Подключения ботов, если их удалось сверить. */
+  bots: BotLink[];
 }
 
 function reasonOf(e: unknown): Omit<OnlineReason, 'unchecked'> {
@@ -223,6 +262,7 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
   const connect = () => (resolved ??= api());
   const reasons: OnlineReason[] = [];
   const problems: OnlineProblem[] = [];
+  let links: BotLink[] = [];
   let checked = 0;
   const skipped: Skipped = (what, e) => {
     const reason = reasonOf(e);
@@ -235,7 +275,7 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
   const loadLimits = limitsLoader(io, connect, opts, skipped);
 
   /** Подключения ботов и доступ бота приложения к функциям других приложений. */
-  async function checkBots(functions: BuiltFunctions, bots: Readonly<Record<string, { scopes: readonly string[] }>> | undefined): Promise<void> {
+  async function checkBots(functions: BuiltFunctions, bots: BuiltBots): Promise<void> {
     const byBot = [...usedFunctions(functions, 'bot')].filter(([, fns]) => fns.size).map(([name]) => name);
     for (const name of byBot.filter((n) => !contracts.live.has(n))) reasons.find((r) => r.unchecked.includes(contractOf(name)))?.unchecked.push(`доступ бота к ${name}App`);
     const connected = Object.keys(bots ?? {}).length > 0;
@@ -246,7 +286,10 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
       const { id, pending } = target(io.cwd, apiUrl(io), opts);
       if (!id || pending) return skipped(what, NO_APP);
       const a = await connect();
-      if (connected) problems.push(...(await connectedBotProblems(io, a, id, bots)).map((text) => ({ kind: 'binding' as const, text })));
+      if (connected) {
+        links = await botLinks(io, a, id, bots, functions);
+        problems.push(...botProblems(a, id, links).map((text) => ({ kind: 'binding' as const, text })));
+      }
       if (verified) {
         const own = await ownApp(io, a, opts);
         if (!own?.bot_id) return skipped('доступ бота к другим приложениям', NO_APP);
@@ -271,6 +314,7 @@ export function onlineCheck(io: Io, api: () => Promise<Api>, opts: { mode: strin
       status: !reasons.length ? 'full' : checked || contracts.live.size ? 'partial' : 'skipped',
       reasons,
       problems,
+      bots: links,
     }),
   };
 }

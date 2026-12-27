@@ -35,3 +35,8 @@ POST /apps/{id}/versions added the new required request property `app`
 # 403 вызова функции отдаёт такой отказ, а не только ошибку доступа
 GET /app_functions/{app_id}/{fn} added `#/components/schemas/AppFunctionError` to the response body `anyOf` list for the response status `403`
 POST /app_functions/{app_id}/{fn} added `#/components/schemas/AppFunctionError` to the response body `anyOf` list for the response status `403`
+
+# 27.12: у предпросмотра версии (`preview: true` в запросе) нет отпечатка загруженной версии и изменений базы,
+# ответ на обычную загрузку прежний
+POST /apps/{id}/versions the response property `data/hash` became optional for the status `200`
+POST /apps/{id}/versions the response property `data/migrations` became optional for the status `200`

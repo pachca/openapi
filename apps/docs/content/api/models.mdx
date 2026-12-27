@@ -328,17 +328,44 @@ hideTableOfContents: true
 По контракту одно приложение вызывает функции другого: [Вызов другого приложения](/guides/apps/app-calls).
 
 - [Контракты функций приложения](GET /apps/{id}/contract)
-- [Подключённые боты](GET /apps/{id}/bots)
-- [Подключение бота](PUT /apps/{id}/bots/{name})
-- [Отключение бота](DELETE /apps/{id}/bots/{name})
-- [Расписания и запуски](GET /apps/{id}/schedules)
-- [Зависимости и версии приложения](GET /apps/{id}/dependencies)
-- [Пауза расписания](POST /apps/{id}/schedules/{schedule_id}/pause)
-- [Возобновление расписания](POST /apps/{id}/schedules/{schedule_id}/resume)
-- [Отмена расписания](POST /apps/{id}/schedules/{schedule_id}/cancel)
-- [Остановка запуска](POST /apps/{id}/schedules/{schedule_id}/stop)
 
 <ModelSchema name="AppFunctionContract" />
+
+## Подключённый бот приложения
+
+Бот пространства, от имени которого приложение вызывает API Пачки, кроме своего собственного.
+
+- [Подключённые боты приложения](GET /apps/{id}/bots)
+- [Подключение бота к приложению](PUT /apps/{id}/bots/{name})
+- [Отзыв подключения бота](DELETE /apps/{id}/bots/{name})
+
+<ModelSchema name="AppBotConnection" />
+
+## Расписание приложения
+
+Правило, текущий запуск и последние запуски с шагами. То же в терминале показывает [команда schedules](/guides/apps/commands#raspisaniya).
+
+- [Расписания приложения](GET /apps/{id}/schedules)
+- [Приостановка расписания приложения](POST /apps/{id}/schedules/{schedule_id}/pause)
+- [Возобновление расписания приложения](POST /apps/{id}/schedules/{schedule_id}/resume)
+- [Отмена расписания приложения](POST /apps/{id}/schedules/{schedule_id}/cancel)
+- [Остановка запуска приложения](POST /apps/{id}/schedules/{schedule_id}/stop)
+
+<ModelSchema name="AppSchedule" />
+
+## Связи приложения
+
+- [Связи приложения и активные версии](GET /apps/{id}/dependencies)
+
+<ModelSchema name="AppDependencies" />
+
+## Лимиты приложения
+
+Числа, которые действуют для приложения этого пространства. Подробнее о них на странице [Лимиты](/guides/apps/limits).
+
+- [Лимиты приложения](GET /apps/{id}/limits)
+
+<ModelSchema name="AppLimits" />
 
 ## Запись журнала приложения
 

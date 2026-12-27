@@ -15,6 +15,13 @@ commands:
     usage: npx pachca-app build [--mode <режим>]
     text: Проверяет и собирает приложение в `dist`. Ничего не загружает
     flags: [mode, profile]
+  audit:
+    usage: npx pachca-app audit [--json <файл>] [--html <файл>] [--mode <режим>]
+    text: 'Составляет отчёт о приложении: кто запускает функции, что они вызывают и к каким данным, правам и ботам обращаются. Ничего не загружает'
+    flags: [json, html, mode, app, profile]
+    flagText:
+      json: 'Записать отчёт в файл `.json` вне `public`, `src` и `server`. Без `--json` и `--html` отчёт печатается в stdout'
+      html: 'Записать тот же отчёт страницей для человека. Файл `.html` вне `public`, `src` и `server`'
   preview:
     usage: |-
       npx pachca-app preview [--port <порт>] [--space-color <о,н,с>] [--mode <режим>]
@@ -36,9 +43,12 @@ commands:
     flagText:
       mode: 'Режим, за которым запишется id в новой папке. Без флага тот, под которым id записан в текущей папке, иначе рабочее приложение'
   schedules:
-    usage: npx pachca-app schedules
-    text: Показывает расписания приложения и историю запусков в JSON
-    flags: [mode, app, profile]
+    usage: npx pachca-app schedules [-n <число>] [--json]
+    text: Показывает расписания приложения, последние запуски с шагами, задержки и причины пропусков
+    flags: ['n', json, mode, app, profile]
+    flagText:
+      'n': Сколько последних запусков показать у каждого расписания, от 1 до 200. Без флага 5
+      json: 'Напечатать в stdout JSON со всеми запусками, которые помнит платформа. Вместе с `-n` не указывают'
   logs:
     usage: npx pachca-app logs [-n <число>] [-f]
     text: Показывает журнал приложения

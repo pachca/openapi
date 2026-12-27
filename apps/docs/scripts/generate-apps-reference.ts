@@ -309,15 +309,19 @@ function commands() {
     "OPTIONS of packages/app-sdk/src/cli/main.ts with type: 'string'"
   );
 
-  const flagName = (name: string) => {
+  /** A flag that takes a value in one command only, like `audit --json <файл>`, says so in its usage. */
+  const flagName = (name: string, usage: string) => {
     const o = options.get(name)!;
-    const value = o.value ? ` <${texts.flagValues[name]}>` : '';
+    const placeholder = o.value
+      ? texts.flagValues[name]
+      : usage.match(new RegExp(`--${name} <([^>]+)>`))?.[1];
+    const value = placeholder ? ` <${placeholder}>` : '';
     if (name.length === 1) return code(`-${name}${value}`);
     const long = `--${name}${value}`;
     return o.short ? `${code(`-${o.short}`)}, ${code(long)}` : code(long);
   };
   const flagRows = (c: Texts['commands'][string]) =>
-    c.flags.map((f) => [flagName(f), c.flagText?.[f] ?? texts.flags[f]]);
+    c.flags.map((f) => [flagName(f, c.usage), c.flagText?.[f] ?? texts.flags[f]]);
 
   /** HELP, the usage lines and the flags table show one value of a flag: `--space-color <о,н,с>` in all three. */
   const sameValues = (where: string, text: string) => {

@@ -36,12 +36,14 @@ function run(args: string[], opts: { cwd?: string; env?: Record<string, string |
   });
 }
 
+const stateFile = (d: string) => join(d, readdirSync(d).find((n) => /^\.pachca-app\..+\.json$/.test(n)) ?? '.pachca-app.json');
 const stateOf = (d: string) => {
-  const f = readdirSync(d).find((n) => /^\.pachca-app\..+\.json$/.test(n));
-  return f ? (JSON.parse(readFileSync(join(d, f), 'utf8')) as Record<string, { id: string; version: number; pending?: true }>) : {};
+  const f = stateFile(d);
+  return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as Record<string, { id: string; version: number; pending?: true }>) : {};
 };
 const creates = () => api.requests.filter((r) => r.method === 'POST' && r.path === '/apps');
-const uploads = () => api.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/versions'));
+const versions = () => api.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/versions'));
+const uploads = () => versions().filter((r) => !r.body!.preview);
 
 beforeAll(async () => {
   api = await fakeApi();
@@ -78,6 +80,8 @@ describe('ship', () => {
     expect(r.stderr).not.toContain('tasks.addFromHook');
     expect(r.stderr).toContain('! База          после загрузки:\n    · Таблица tasks создана\n');
     expect(r.stderr).not.toContain('Таблица _scheduled');
+    expect(r.stderr).toContain('✔ Очередь       без изменений\n');
+    expect(r.stderr).toContain('✔ Потребители   без изменений\n');
     expect(r.stderr.indexOf('Таблица tasks создана')).toBeLessThan(r.stderr.indexOf('Ничего не загружено'));
     expect(creates()).toHaveLength(1);
     expect(creates()[0]!.body!.id).toMatch(/^[0-9a-z]{12}$/);
@@ -161,16 +165,67 @@ describe('ship', () => {
     expect(r.code).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual({
       status: 'released', exitCode: 0, mode: 'production', app: stateOf(dir).production!.id, web: null, version: 2,
-      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }], entries: null, diff: null, migrations: [], warnings: [],
+      items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }], entries: null, diff: null, migrations: [], queue: [], affected: [], warnings: [],
       approve: null, command: null, html: null, error: null,
     });
     expect(r.stderr).toContain('✔ Отчёт         не нужен, права подтверждены\n');
     expect(r.stderr).not.toContain('Не заданы секреты');
     expect(existsSync(join(dir, 'none.html'))).toBe(false);
+    // сначала предпросмотр той же сборки, потом загрузка
+    expect(versions().slice(-2).map((v) => v.body!.preview)).toEqual([true, undefined]);
+    expect({ ...versions().at(-2)!.body, preview: undefined }).toEqual({ ...versions().at(-1)!.body, preview: undefined });
+    expect(r.stderr).toMatch(/✔ Предпросмотр  станет версией 2 [\s\S]*✔ Права         без изменений\n[\s\S]*✔ Загрузка      версия 2 /);
     expect(uploads().at(-1)!.body).toMatchObject({ base_version: 1 });
     expect(uploads().at(-1)!.body).not.toHaveProperty('approve');
     expect(Object.values(stateOf(dir))[0]!.version).toBe(2);
     expect(r.stderr).toContain('База          без изменений');
+  });
+
+  test('очередь и потребители видны до загрузки и её не останавливают', async () => {
+    const [app] = [...api.apps.values()];
+    const { version } = app!;
+    api.impact = {
+      queue: [{ fn: 'tasks.sync', step: 'save', count: 3, reason: 'Шага save больше нет' }],
+      affected: [{ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд', fn: 'index.open', target_fn: 'tasks.list', as: 'user', reason: 'Функции нужны новые права сотрудника', new_scopes: ['chats:read'], new_connectors: [] }],
+    };
+    try {
+      const r = await run(['ship', '--json']);
+      expect(r.code).toBe(0);
+      const queue = '! Очередь       версия завершит запуски, которые к ней не подходят:\n    · tasks.sync, шаг save: 3 запуска. Шага save больше нет\n';
+      const consumers = '! Потребители   версия затронет другие приложения:\n    · Дашборд: index.open вызывает tasks.list от имени пользователя. Функции нужны новые права сотрудника. Новое согласие: chats:read\n';
+      expect(r.stderr).toContain(queue + '  ' + consumers);
+      expect(r.stderr.indexOf(queue)).toBeLessThan(r.stderr.indexOf('Загрузка'));
+      expect(JSON.parse(r.stdout)).toMatchObject({ status: 'released', version: version + 1, ...api.impact });
+      // то же в списке, который ждёт согласия
+      const { consented } = app!;
+      app!.consented = 'другие права';
+      const asks = await run(['ship', '--json', '--html', 'impact.html']);
+      app!.consented = consented;
+      expect(asks.code).toBe(4);
+      expect(asks.stderr).toContain(queue);
+      expect(asks.stderr.split(queue)).toHaveLength(2);
+      expect(JSON.parse(asks.stdout)).toMatchObject({ status: 'consent_required', ...api.impact });
+      expect(readFileSync(join(dir, 'impact.html'), 'utf8')).toContain('<li>tasks.sync, шаг save: 3 запуска. Шага save больше нет</li>');
+    } finally {
+      api.impact = undefined;
+      app!.version = version;
+      writeFileSync(stateFile(dir), JSON.stringify({ ...stateOf(dir), production: { id: app!.id, version } }));
+    }
+  });
+
+  test('ответ на предпросмотр потерялся или это не предпросмотр: загрузка не отправлена', async () => {
+    const before = uploads().length;
+    api.preview = 'lost';
+    const lost = await run(['ship', '--profile', 'admin']);
+    expect(lost.code).toBe(8);
+    expect(lost.stderr).toContain('Предпросмотр версии не пришёл, ничего не загружено. Повторите ту же команду: npx pachca-app ship --profile admin');
+    api.preview = 'ignored';
+    const ignored = await run(['ship', '--json']);
+    api.preview = undefined;
+    expect(ignored.code).toBe(1);
+    expect(ignored.stderr).toContain('могла сразу загрузить версию. Проверьте журнал приложения, запись «загружена версия»: npx pachca-app logs');
+    expect(JSON.parse(ignored.stdout)).toMatchObject({ status: 'failed', version: null, items: null, queue: null });
+    expect(uploads()).toHaveLength(before);
   });
 
   test('права поменялись, а список прежний или новый: команда согласия повторяет флаги запуска', async () => {
@@ -402,14 +457,20 @@ describe('ship', () => {
     const { ship } = (await import(join(dirname(bin), 'commands.js'))) as { ship: (io: unknown, a: unknown, opts: unknown) => Promise<unknown> };
     const asked: string[] = [];
     let err = '';
-    const versions = [
+    const preview = { version: 7, items: [], approve: 'h1', warnings: [], queue: [], affected: [] };
+    const answers: object[] = [
+      { data: { preview: true, ...preview } },
       { code: 409, validation_code: 'consent_required', payload: { hash: 'h1', items: [{ kind: 'bot', text: 'Отправка сообщений', new: true }] } },
       { code: 422, validation_code: 'migration_blocked', payload: { problems: ['tasks.text: 2 документа без значения'] } },
     ];
     const io = {
       cwd: dir, env: { NO_COLOR: '1' }, tty: true, outTty: true, err: (t: string) => void (err += t), out: () => {},
       ask: async (q: string) => (asked.push(q), 'да'),
-      exec: async () => ({ status: 1, stdout: '', stderr: JSON.stringify({ error: 'отказ', ...versions.shift() }), missing: false }),
+      exec: async () => {
+        const answer = answers.shift()!;
+        const ok = 'data' in answer;
+        return { status: ok ? 0 : 1, stdout: ok ? JSON.stringify(answer) : '', stderr: ok ? '' : JSON.stringify({ error: 'отказ', ...answer }), missing: false };
+      },
     };
     const e = (await ship(io, { url: api.url }, { mode: 'production', force: false }).catch((x: unknown) => x)) as Error & { exitCode: number };
     expect(asked).toHaveLength(1);
@@ -432,8 +493,10 @@ describe('ship', () => {
         cwd: dir, env: { NO_COLOR: '1', PACHCA_API_URL: api.url }, tty: true, outTty: true, err: () => {}, out: (t: string) => void (out += t),
         ask: async (q: string) => (asked.push(q), 'да'),
         run: (command: string) => (asked.push(command), { status: 0 }),
-        exec: async (_: string, args: string[]) => {
+        exec: async (_: string, args: string[], o?: { input?: string }) => {
           const ok = { status: 0, stderr: '', missing: false };
+          if (status === 'consent_required' && o?.input?.includes('"preview":true'))
+            return { ...ok, stdout: JSON.stringify({ data: { preview: true, version: 7, items: [], approve: 'h1', warnings: [], queue: [], affected: [] } }) };
           if (args[0] === '--version') return { ...ok, stdout: '@pachca/cli/0.0.0 x\n' };
           return args[1] === 'GET' ? { ...ok, stdout: '{"data":[]}' } : { ...ok, status: 1, stdout: '', stderr: JSON.stringify({ error: 'отказ', ...body }) };
         },

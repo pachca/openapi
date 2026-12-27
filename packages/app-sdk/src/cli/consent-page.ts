@@ -1,7 +1,7 @@
-// Отчёт `ship --html`: список, который ждёт согласия, одной страницей для человека. Файл открывают с диска и пересылают,
-// поэтому в нём всё своё: ни скриптов, ни внешних адресов (их закрывает и CSP), темы по настройке системы.
-import type { AppEntry, AppEntryDiff, AppEntryRights, AppPermissionItem } from '../generated/pachca.js';
-import { KIND_TEXT, rightsRows, type EntryMatch } from './report.js';
+// Отчёт `ship --html`: список, который ждёт согласия, одной страницей для человека.
+import type { AppEntry, AppEntryDiff, AppEntryRights, AppPermissionItem, AppQueueImpact } from '../generated/pachca.js';
+import { facts, mark, page, when } from './page.js';
+import { affectedText, KIND_TEXT, queueText, rightsRows, type ConsumerImpact, type EntryMatch } from './report.js';
 import { esc } from './text.js';
 
 export interface ConsentPage {
@@ -15,23 +15,25 @@ export interface ConsentPage {
   entries?: AppEntry[];
   diff?: AppEntryDiff[];
   migrations?: string[];
+  /** Ожидающие запуски, которые версия завершит, и функции других приложений, которые она затронет. */
+  queue: AppQueueImpact[];
+  affected: ConsumerImpact[];
   /** `docs` функций из объявлений: в ответе Пачки описаний нет. */
   docs: Record<string, string | undefined>;
   command: string;
 }
 
-const mark = (tone: 'new' | 'gone' | 'warn', text: string) => ` <span class="mark ${tone}">${text}</span>`;
 const list = (rows: string[]) => (rows.length ? `<ul>\n${rows.join('\n')}\n</ul>` : '<p class="hint">Без изменений.</p>');
 
 const item = (i: AppPermissionItem) => {
-  const badge = i.removed ? mark('gone', 'убрано') : i.new ? mark('new', 'новое') : '';
+  const badge = i.removed ? ` ${mark('gone', 'убрано')}` : i.new ? ` ${mark('new', 'новое')}` : '';
   const scope = i.scope && i.kind !== 'net' ? ` <code>${esc(i.scope)}</code>` : '';
-  return `<li>${esc(i.text)}${scope}${badge}${i.kind === 'warn' ? mark('warn', 'обратите внимание') : ''}</li>`;
+  return `<li>${esc(i.text)}${scope}${badge}${i.kind === 'warn' ? ` ${mark('warn', 'обратите внимание')}` : ''}</li>`;
 };
 
 const rights = (r: AppEntryRights | undefined, { title, match }: { title?: string; match?: EntryMatch } = {}) => {
-  const rows = rightsRows(r, match).map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`);
-  return rows.length ? `${title ? `<p class="part">${title}</p>` : ''}<dl>${rows.join('')}</dl>` : '';
+  const rows = facts(rightsRows(r, match).map(([label, value]) => [label, esc(value)]));
+  return rows && `${title ? `<p class="part">${title}</p>` : ''}${rows}`;
 };
 
 export function consentPage(p: ConsentPage): string {
@@ -39,7 +41,7 @@ export function consentPage(p: ConsentPage): string {
   const card = (fn: string, body: string, badge = '') => {
     const kind = kinds.get(fn);
     const docs = p.docs[fn];
-    return `<li><h3><code>${esc(fn)}</code>${kind ? ` <span class="kind">${esc(KIND_TEXT[kind] ?? kind)}</span>` : ''}${badge}</h3>${docs ? `<p>${esc(docs)}</p>` : ''}${body}</li>`;
+    return `<li><h3><code>${esc(fn)}</code>${kind ? ` <span class="kind">${esc(KIND_TEXT[kind] ?? kind)}</span>` : ''}${badge && ` ${badge}`}</h3>${docs ? `<p>${esc(docs)}</p>` : ''}${body}</li>`;
   };
   const change = (d: AppEntryDiff) => {
     if (d.status === 'removed') return card(d.fn, '', mark('gone', 'убрана'));
@@ -62,68 +64,28 @@ ${list(p.diff.map(change))}${all}
 <h2>База</h2>
 ${list(p.migrations.map((m) => `<li>${esc(m)}</li>`))}
 </section>` : '';
-  return `<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<title>Согласие на права · ${esc(p.name)}</title>
-<style>
-${CSS}</style>
-</head>
-<body>
-<main>
-<header>
+  const impact = (title: string, hint: string, rows: string[]) => (rows.length ? `
+<section>
+<h2>${title}</h2>
+<p class="hint">${hint}</p>
+${list(rows.map((text) => `<li>${esc(text)}</li>`))}
+</section>` : '');
+  const queue = impact('Очередь', 'Эти запуски заданий ещё не закончены и к новой версии не подходят. После загрузки они завершатся с ошибкой.', p.queue.map(queueText));
+  const affected = impact('Потребители', 'Эти функции других приложений вызывают это приложение, и версия на них повлияет.', p.affected.map(affectedText));
+  return page(`Согласие на права · ${p.name}`, `<header>
 <p class="hint">Согласие на права приложения</p>
 <h1>${esc(p.name)}</h1>
 <p>Версия ещё не загружена. Она загрузится, когда человек согласится со списком ниже.</p>
-<dl><div><dt>приложение</dt><dd><code>${esc(p.app)}</code></dd></div><div><dt>режим</dt><dd>${p.mode === 'production' ? 'рабочее приложение' : `копия ${esc(p.mode)}`}</dd></div><div><dt>составлен</dt><dd>${p.at.toLocaleString('ru-RU', { dateStyle: 'long', timeStyle: 'long' })}</dd></div></dl>
+${facts([['приложение', `<code>${esc(p.app)}</code>`], ['режим', p.mode === 'production' ? 'рабочее приложение' : `копия ${esc(p.mode)}`], ['составлен', when(p.at)]])}
 </header>
 <section>
 <h2>Что приложение сможет</h2>
 ${same ? '<p class="hint">Права прежние, изменилось другое.</p>\n' : ''}${list(p.items.map(item))}
-</section>${entries}${base}
+</section>${entries}${base}${queue}${affected}
 <section>
 <h2>Как согласиться</h2>
 <p>Ответьте согласием тому, кто прислал отчёт, или выполните команду в папке приложения:</p>
 <pre>${esc(p.command)}</pre>
 <p class="hint">Согласие действует только для приложения <code>${esc(p.app)}</code> и только на права из этого списка. У рабочего приложения и каждой его копии оно своё. Изменения базы и код команда второй раз не сверяет, поэтому до загрузки папку не меняют.</p>
-</section>
-</main>
-</body>
-</html>
-`;
+</section>`);
 }
-
-const CSS = `:root { color-scheme: light dark; --bg: #f4f5f7; --card: #ffffff; --fg: #1f2329; --muted: #626773; --line: #e1e4ea; --new: #0b6b3a; --new-bg: #dff3e6; --gone: #a1262c; --gone-bg: #fbe5e6; --warn: #7a4b00; --warn-bg: #fdeecb; }
-@media (prefers-color-scheme: dark) { :root { --bg: #17191d; --card: #1f2227; --fg: #e8eaee; --muted: #9aa0ab; --line: #343842; --new: #7ddba0; --new-bg: #163524; --gone: #ff9a9e; --gone-bg: #43201f; --warn: #f2c46d; --warn-bg: #3d2f12; } }
-* { box-sizing: border-box; }
-body { margin: 0; padding: 32px 16px 48px; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }
-main { max-width: 760px; margin: 0 auto; }
-h1, h2, h3, p, ul, dl, dd, pre { margin: 0; padding: 0; }
-h1 { font-size: 26px; line-height: 1.25; margin-bottom: 8px; }
-h2 { font-size: 18px; margin-bottom: 8px; }
-h3 { font-size: 15px; }
-header, section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
-ul { list-style: none; }
-li { padding: 10px 0; border-top: 1px solid var(--line); }
-li:first-child { border-top: 0; }
-li:last-child { padding-bottom: 0; }
-code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
-pre { margin: 12px 0; padding: 12px; border-radius: 8px; background: var(--bg); white-space: pre-wrap; }
-dl { margin-top: 8px; font-size: 14px; }
-dl div { display: grid; grid-template-columns: 180px 1fr; gap: 12px; padding: 2px 0; }
-dt, .hint, .kind { color: var(--muted); }
-dt::first-letter { text-transform: uppercase; }
-.hint, .part { font-size: 14px; }
-.part { margin-top: 8px; font-weight: 600; }
-.kind { font-weight: 400; }
-.mark { display: inline-block; padding: 0 8px; border-radius: 6px; font-size: 13px; font-weight: 500; white-space: nowrap; }
-.new { color: var(--new); background: var(--new-bg); }
-.gone { color: var(--gone); background: var(--gone-bg); }
-.warn { color: var(--warn); background: var(--warn-bg); }
-details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
-summary { cursor: pointer; font-weight: 600; }
-@media (max-width: 520px) { dl div { grid-template-columns: 1fr; gap: 0; padding: 4px 0; } }
-`;

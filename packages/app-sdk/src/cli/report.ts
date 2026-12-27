@@ -1,8 +1,11 @@
-import type { AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppPermissionItem } from '../generated/pachca.js';
+import { stepPlace } from '../app.js';
+import { isDirect } from '../events.js';
+import type { AppEntry, AppEntryDiff, AppEntryKind, AppEntryRights, AppPermissionItem, AppQueueImpact } from '../generated/pachca.js';
+import { plural } from './text.js';
 
 /**
  * Отчёт `ship --json`: один объект в stdout при любом исходе. Все поля есть всегда, null значит, что ответа на это нет.
- * `items`, `entries`, `diff` и `migrations` называются и устроены как в ответе API на загрузку версии.
+ * `items`, `entries`, `diff`, `migrations`, `queue` и `affected` называются и устроены как в ответе API на загрузку версии.
  */
 export interface ShipReport {
   status: 'released' | 'consent_required' | 'failed';
@@ -15,6 +18,10 @@ export interface ShipReport {
   entries: AppEntry[] | null;
   diff: AppEntryDiff[] | null;
   migrations: string[] | null;
+  /** Ожидающие запуски заданий, которые версия завершает. */
+  queue: AppQueueImpact[] | null;
+  /** Функции других приложений, которые версия затрагивает. */
+  affected: ConsumerImpact[] | null;
   /** Предупреждения проверки, самой команды и платформы. */
   warnings: string[];
   /** Значение `--approve-consent-screen`, которое подтвердит этот список. */
@@ -28,13 +35,13 @@ export interface ShipReport {
 
 export const shipReport = (mode: string): ShipReport => ({
   status: 'failed', exitCode: 1, mode, app: null, web: null, version: null,
-  items: null, entries: null, diff: null, migrations: null, warnings: [], approve: null, command: null, html: null, error: null,
+  items: null, entries: null, diff: null, migrations: null, queue: null, affected: null, warnings: [], approve: null, command: null, html: null, error: null,
 });
 
 export const KIND_TEXT: Record<AppEntryKind, string> = {
   query: 'запрос', mutation: 'мутация', action: 'действие', job: 'задание', webhook: 'вебхук', pachcaEvent: 'событие Пачки', widget: 'виджет',
 };
-const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук' };
+const CALLER_TEXT: Record<string, string> = { ui: 'экран', api: 'API', webhook: 'вебхук', cron: 'расписание из кода' };
 const FILES_TEXT: Record<string, string> = { read: 'чтение', write: 'запись' };
 const RIGHTS_TEXT: [keyof AppEntryRights, string, (v: string) => string][] = [
   ['callers', 'запускает', (v) => (v.startsWith('event:') ? `событие ${v.slice(6)}` : CALLER_TEXT[v] ?? v)],
@@ -68,12 +75,39 @@ export function matchText({ event, data, callback_id, addressing }: EntryMatch):
   return event;
 }
 
-/** Условие события и права точки входа парами «что» и «к чему»: «читает», «tasks, notes». */
+/** От чьего имени идёт обработчик события: сотрудник есть, только когда каждое событие обращено к приложению. */
+export const eventActor = (match: EntryMatch) => (isDirect(match) ? 'сотрудник' : 'бот приложения');
+
+/** Условие события, исполнитель и права точки входа парами «что» и «к чему»: «читает», «tasks, notes». */
 export const rightsRows = (r: AppEntryRights | undefined, match?: EntryMatch): [string, string][] => [
-  ...(match ? [['условие', matchText(match)] as [string, string]] : []),
+  ...(match ? [['условие', matchText(match)], ['исполнитель', eventActor(match)]] as [string, string][] : []),
   ...RIGHTS_TEXT.filter(([k]) => r?.[k]?.length).map(([k, label, one]): [string, string] => [label, r![k]!.map(one).join(', ')]),
 ];
 
 // Изменения таблицы планировщика: defineSchema добавляет её сам, автору её показывать незачем
 const SERVICE_CHANGE = /^(Таблица |Индекс )?_scheduled\b/;
 export const ownChanges = (migrations: string[]) => migrations.filter((m) => !SERVICE_CHANGE.test(m));
+
+/** Функция другого приложения, которую затрагивает версия. Как в ответе API, в snake_case: сгенерированный `AppConsumerImpact` в camelCase. */
+export interface ConsumerImpact {
+  app_id: string;
+  app_name: string;
+  fn: string;
+  target_fn: string;
+  as: 'user' | 'bot';
+  reason: string;
+  new_scopes: string[];
+  new_connectors: string[];
+}
+
+const withoutDot = (text: string) => text.replace(/\.$/, '');
+
+/** Запуски, которые версия завершит, строкой: «sync.run, шаг send: 3 запуска. Шага больше нет». */
+export const queueText = (q: AppQueueImpact) =>
+  `${q.step ? stepPlace(q.fn, q.step) : q.fn}: ${plural(q.count, 'запуск', 'запуска', 'запусков')}. ${withoutDot(q.reason)}`;
+
+/** Что версия меняет другому приложению, строкой: кто и что вызывает, почему это важно и на что сотрудники дадут новое согласие. */
+export function affectedText(a: ConsumerImpact): string {
+  const asks = [...a.new_scopes, ...a.new_connectors.map((c) => `вход в ${c}`)];
+  return `${a.app_name}: ${a.fn} вызывает ${a.target_fn} ${a.as === 'user' ? 'от имени пользователя' : 'от бота'}. ${withoutDot(a.reason)}${asks.length ? `. Новое согласие: ${asks.join(', ')}` : ''}`;
+}

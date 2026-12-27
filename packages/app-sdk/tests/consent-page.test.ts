@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { consentPage, type ConsentPage } from '../src/cli/consent-page.ts';
-import { matchText, rightsRows } from '../src/cli/report.ts';
+import { affectedText, eventActor, matchText, queueText, rightsRows } from '../src/cli/report.ts';
 
 const first: ConsentPage = {
   name: 'Заявки <script>alert(1)</script>',
@@ -22,6 +22,8 @@ const first: ConsentPage = {
     { fn: 'requests.onClick', status: 'added', match: { event: 'button.click', data: 'approve' }, added: { callers: ['event:button.click'], bot: ['messages:create'] } },
   ],
   migrations: ['Таблица requests создана'],
+  queue: [],
+  affected: [],
   docs: { 'requests.add': 'Создаёт заявку & зовёт "согласующего"' },
   command: "npx pachca-app ship --approve-consent-screen k3x9q2m7a1bz:f6c09adba0c0ef89 --name 'Мои заявки'",
 };
@@ -32,7 +34,7 @@ describe('страница согласия', () => {
     const html = consentPage(first);
     for (const text of [
       'Отправка сообщений <code>messages:create</code>', 'Запросы на api.crm.ru</li>', 'обратите внимание',
-      '<code>requests.add</code> <span class="kind">мутация</span>', '<dt>запускает</dt><dd>экран, API</dd>', '<dt>пишет</dt><dd>requests</dd>', '<dt>условие</dt><dd>кнопка &#34;approve&#34;</dd>', 'событие button.click',
+      '<code>requests.add</code> <span class="kind">мутация</span>', '<dt>запускает</dt><dd>экран, API</dd>', '<dt>пишет</dt><dd>requests</dd>', '<dt>условие</dt><dd>кнопка &#34;approve&#34;</dd>', '<dt>исполнитель</dt><dd>сотрудник</dd>', 'событие button.click',
       'Таблица requests создана', 'рабочее приложение', '--approve-consent-screen k3x9q2m7a1bz:f6c09adba0c0ef89',
     ]) expect(html).toContain(text);
     // страницу из CI читают в другом поясе
@@ -77,10 +79,22 @@ describe('страница согласия', () => {
     expect(html).toContain('<span class="mark new">новое</span>');
     expect(html).toContain('<span class="mark gone">убрано</span>');
     expect(html).toContain('Добавлено</p><dl><div><dt>сеть</dt><dd>api.crm.ru</dd></div></dl><p class="part">Убрано</p><dl><div><dt>сеть</dt><dd>old.crm.ru</dd></div></dl>');
-    expect(html).toContain('Теперь</p><dl><div><dt>условие</dt><dd>любая кнопка</dd></div></dl></li>');
+    expect(html).toContain('Теперь</p><dl><div><dt>условие</dt><dd>любая кнопка</dd></div><div><dt>исполнитель</dt><dd>сотрудник</dd></div></dl></li>');
     expect(html).toContain('<code>requests.old</code> <span class="mark gone">убрана</span>');
     expect(html).toContain('<summary>Все точки входа: 2</summary>');
     expect(count(html, 'Без изменений.')).toBe(1);
+  });
+
+  test('запуски, которые версия завершит, и затронутые приложения отдельными разделами, без них разделов нет', () => {
+    expect(consentPage(first)).not.toMatch(/<h2>(Очередь|Потребители)<\/h2>/);
+    const html = consentPage({
+      ...first,
+      queue: [{ fn: 'orders.sync', step: 'save', count: 2, reason: 'Шага больше нет' }],
+      affected: [{ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд <b>', fn: 'index.open', target_fn: 'requests.add', as: 'user', reason: 'Функции нужны новые права сотрудника.', new_scopes: ['chats:read'], new_connectors: ['sentry'] }],
+    });
+    expect(html).toContain('<h2>Очередь</h2>');
+    expect(html).toContain('<li>orders.sync, шаг save: 2 запуска. Шага больше нет</li>');
+    expect(html).toContain('<li>Дашборд &#60;b&#62;: index.open вызывает requests.add от имени пользователя. Функции нужны новые права сотрудника. Новое согласие: chats:read, вход в sentry</li>');
   });
 
   test('права прежние; Пачка не прислала точки входа и базу: разделов нет', () => {
@@ -99,6 +113,22 @@ test('условие события словами: кнопка, форма и 
     'кнопка "join"', 'любая кнопка', 'форма "vacation"', 'любая форма',
     'сообщения лично боту, с упоминанием бота, в ответ боту', 'сообщения остальные', 'все сообщения',
   ]);
+});
+
+test('исполнитель события: сотрудник только у прямого обращения', () => {
+  expect([
+    { event: 'button.click' }, { event: 'view.submit', callback_id: 'vacation' }, { event: 'message.new', addressing: ['direct', 'reply'] },
+    { event: 'message.new', addressing: ['direct', 'none'] }, { event: 'message.new' },
+  ].map(eventActor)).toEqual(['сотрудник', 'сотрудник', 'сотрудник', 'бот приложения', 'бот приложения']);
+  expect(rightsRows({ callers: ['event:message.new', 'cron'] }, { event: 'message.new', addressing: ['none'] })).toEqual([
+    ['условие', 'сообщения остальные'], ['исполнитель', 'бот приложения'], ['запускает', 'событие message.new, расписание из кода'],
+  ]);
+});
+
+test('очередь и потребители строкой: запуск без шага, вызов от бота без нового согласия', () => {
+  expect(queueText({ fn: 'orders.sync', step: null, count: 1, reason: 'Аргументы не подходят.' })).toBe('orders.sync: 1 запуск. Аргументы не подходят');
+  expect(affectedText({ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд', fn: 'index.sync', target_fn: 'orders.list', as: 'bot', reason: 'Функции больше нет', new_scopes: [], new_connectors: [] }))
+    .toBe('Дашборд: index.sync вызывает orders.list от бота. Функции больше нет');
 });
 
 test('расписания и другие приложения словами', () => {

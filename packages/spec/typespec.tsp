@@ -11759,7 +11759,7 @@ model AppQueueImpact {
   count: int32;
 
   @doc("Почему новая версия им не подходит")
-  @example("Шага save больше нет")
+  @example("нет обработчика reports.build, шаг save")
   reason: string;
 }
 
@@ -11786,7 +11786,7 @@ model AppConsumerImpact {
   as: AppCallSide;
 
   @doc("Что изменится для того приложения")
-  @example("Функции нужны новые права сотрудника")
+  @example("нужны новые права сотрудника chats:read")
   reason: string;
 
   @doc("Права сотрудника, которых функция раньше не просила")

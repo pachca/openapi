@@ -100,14 +100,19 @@ export interface ConsumerImpact {
   new_connectors: string[];
 }
 
-const withoutDot = (text: string) => text.replace(/\.$/, '');
+/** Причина от платформы: «Причина: функции больше нет». Место в её начале строка уже назвала. */
+const because = (reason: string, place = '') => `Причина: ${(reason.startsWith(`${place}: `) ? reason.slice(place.length + 2) : reason).replace(/\.$/, '')}`;
 
-/** Запуски, которые версия завершит, строкой: «sync.run, шаг send: 3 запуска. Шага больше нет». */
-export const queueText = (q: AppQueueImpact) =>
-  `${q.step ? stepPlace(q.fn, q.step) : q.fn}: ${plural(q.count, 'запуск', 'запуска', 'запусков')}. ${withoutDot(q.reason)}`;
+/** Запуски, которые версия завершит, строкой: «sync.run, шаг send: 3 запуска. Причина: обработчик был action, стал mutation». */
+export function queueText(q: AppQueueImpact): string {
+  const place = q.step ? stepPlace(q.fn, q.step) : q.fn;
+  return `${place}: ${plural(q.count, 'запуск', 'запуска', 'запусков')}. ${because(q.reason, place)}`;
+}
 
 /** Что версия меняет другому приложению, строкой: кто и что вызывает, почему это важно и на что сотрудники дадут новое согласие. */
 export function affectedText(a: ConsumerImpact): string {
-  const asks = [...a.new_scopes, ...a.new_connectors.map((c) => `вход в ${c}`)];
-  return `${a.app_name}: ${a.fn} вызывает ${a.target_fn} ${a.as === 'user' ? 'от имени пользователя' : 'от бота'}. ${withoutDot(a.reason)}${asks.length ? `. Новое согласие: ${asks.join(', ')}` : ''}`;
+  // Новые права обычно названы уже в причине
+  const unsaid = (list: string[]) => list.filter((x) => !a.reason.includes(x));
+  const asks = [...unsaid(a.new_scopes), ...unsaid(a.new_connectors).map((c) => `вход в ${c}`)];
+  return `${a.app_name}: ${a.fn} вызывает ${a.target_fn} ${a.as === 'user' ? 'от имени пользователя' : 'от бота'}. ${because(a.reason)}${asks.length ? `. Новое согласие: ${asks.join(', ')}` : ''}`;
 }

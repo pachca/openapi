@@ -300,7 +300,7 @@ test('подключения ботов: все объявленные прав�
     return { links, problems: botProblems(api, OWN, links) };
   };
   const bot = { name: 'quiz', bot_name: 'Викторина', active: true, scopes: ['messages:create'] };
-  const who = `Подключает его владелец или администратор, который управляет приложением и токенами этого бота, в настройках приложения, вкладка «Боты»: https://app.pachca.com/integrations/apps/${OWN}`;
+  const who = `Подключает его владелец или администратор, который управляет приложением и токенами этого бота, в настройках приложения, вкладка «Связи»: https://app.pachca.com/integrations/apps/${OWN}`;
   expect((await verify(bot)).problems).toEqual([
     `bot_scope_missing: подключению бота quiz не выданы права chats:read. Нужно для quiz.chats. Уберите их из bot(...) или подключите бота заново. ${who}`,
   ]);

@@ -202,7 +202,7 @@ export const linkText = (b: BotLink) => `${b.name}${b.bot ? ` (${b.bot})` : ''},
 /** Чего не хватает подключениям: код отказа платформы, бот, функции, которые его ждут, кто и где это исправит. */
 export function botProblems(a: Api, id: string, links: readonly BotLink[]): string[] {
   const url = settingsUrl(a, id);
-  const who = `Подключает его владелец или администратор, который управляет приложением и токенами этого бота, в настройках приложения, вкладка «Боты»${url ? `: ${url}` : ''}`;
+  const who = `Подключает его владелец или администратор, который управляет приложением и токенами этого бота, в настройках приложения, вкладка «Связи»${url ? `: ${url}` : ''}`;
   const needed = (at: string[]) => (at.length ? `. Нужно для ${at.join('; ')}` : '');
   return links.flatMap((b) => {
     if (!b.connected) return [`bot_not_connected: бот ${b.name} не подключён${needed(b.users.map((u) => u.at))}. ${who}`];

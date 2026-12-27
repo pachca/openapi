@@ -89,12 +89,12 @@ describe('страница согласия', () => {
     expect(consentPage(first)).not.toMatch(/<h2>(Очередь|Потребители)<\/h2>/);
     const html = consentPage({
       ...first,
-      queue: [{ fn: 'orders.sync', step: 'save', count: 2, reason: 'Шага больше нет' }],
-      affected: [{ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд <b>', fn: 'index.open', target_fn: 'requests.add', as: 'user', reason: 'Функции нужны новые права сотрудника.', new_scopes: ['chats:read'], new_connectors: ['sentry'] }],
+      queue: [{ fn: 'orders.sync', step: 'save', count: 2, reason: 'orders.sync, шаг save: обработчик был action, стал mutation' }],
+      affected: [{ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд <b>', fn: 'index.open', target_fn: 'requests.add', as: 'user', reason: 'нужны новые права сотрудника chats:read', new_scopes: ['chats:read'], new_connectors: ['sentry'] }],
     });
     expect(html).toContain('<h2>Очередь</h2>');
-    expect(html).toContain('<li>orders.sync, шаг save: 2 запуска. Шага больше нет</li>');
-    expect(html).toContain('<li>Дашборд &#60;b&#62;: index.open вызывает requests.add от имени пользователя. Функции нужны новые права сотрудника. Новое согласие: chats:read, вход в sentry</li>');
+    expect(html).toContain('<li>orders.sync, шаг save: 2 запуска. Причина: обработчик был action, стал mutation</li>');
+    expect(html).toContain('<li>Дашборд &#60;b&#62;: index.open вызывает requests.add от имени пользователя. Причина: нужны новые права сотрудника chats:read. Новое согласие: вход в sentry</li>');
   });
 
   test('права прежние; Пачка не прислала точки входа и базу: разделов нет', () => {
@@ -126,9 +126,9 @@ test('исполнитель события: сотрудник только у 
 });
 
 test('очередь и потребители строкой: запуск без шага, вызов от бота без нового согласия', () => {
-  expect(queueText({ fn: 'orders.sync', step: null, count: 1, reason: 'Аргументы не подходят.' })).toBe('orders.sync: 1 запуск. Аргументы не подходят');
-  expect(affectedText({ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд', fn: 'index.sync', target_fn: 'orders.list', as: 'bot', reason: 'Функции больше нет', new_scopes: [], new_connectors: [] }))
-    .toBe('Дашборд: index.sync вызывает orders.list от бота. Функции больше нет');
+  expect(queueText({ fn: 'orders.sync', step: null, count: 1, reason: 'orders.sync: сменился исполнитель.' })).toBe('orders.sync: 1 запуск. Причина: сменился исполнитель');
+  expect(affectedText({ app_id: 'm4n8r1t6c2qx', app_name: 'Дашборд', fn: 'index.sync', target_fn: 'orders.list', as: 'bot', reason: 'функции больше нет', new_scopes: [], new_connectors: [] }))
+    .toBe('Дашборд: index.sync вызывает orders.list от бота. Причина: функции больше нет');
 });
 
 test('расписания и другие приложения словами', () => {

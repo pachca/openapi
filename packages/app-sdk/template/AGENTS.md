@@ -174,7 +174,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
                     Папку или файл `api` в корень `public/` не кладите: адрес `/api` занят внешним API
     preview.ts      примеры ответов функций для npx pachca-app preview (definePreview): имена придуманы, данные из shared/,
                     не из server/, проверяется вместе с кодом
-    apps.ts         привязки других приложений по id
+    apps.ts         привязки других приложений по id, необязателен
     browser.ts      хосты, с которых фронт грузит данные в браузере (defineBrowser), необязателен
     device.ts       камера, микрофон и геолокация на экране (defineDevice), необязателен
 
@@ -290,7 +290,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - `schedules: { user: [internal.reports.daily], bot: [internal.reports.refresh] }` разрешает поставить задание от сотрудника или бота,
   `schedules: { list: true }` читать расписания (см. ниже).
 - `apps: { user: [reportsApp.sales.month], bot: [reportsApp.sales.refresh] }`: функции других приложений пространства, ссылки из
-  `apps.ts` (см. ниже). `user` там же, где у `pachca`, `bot` ещё у вебхуков и всех событий. Скоупы для этого в `pachca` не пишут.
+  `apps.ts` (см. ниже). `user` бывает в `action`, `job` и в событиях, где сотрудник сам обратился к боту, `bot` ещё у вебхуков и всех
+  событий, у виджета `apps` нет. Скоупы для этого в `pachca` не пишут.
 - `ctx` используйте как есть: `ctx.db.query("notes")`. Деструктуризацию `({ db }) =>`, `ctx` в переменной, `as any` и вычисляемые
   имена таблиц и методов `check` не пропустит.
 - Общий код типизирует `ctx` тем, что ему нужно: `Ctx<{ db: { read: ["notes"] } }>` из `_generated/server` (поля `db`, `files`,
@@ -471,7 +472,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `check`, `build`, `preview` и `ship` загружают контракты и обновляют типы до проверки кода. Без сети первые три команды могут
   использовать кеш в `_generated` для того же режима и id. Для публикации всегда нужен доступ к API. При необходимости выбирайте id
   через `import.meta.env.MODE` в `apps.ts`. Если другое приложение изменило функцию так, что ваш код ей не подходит, вызов отвечает
-  `incompatible`, а `check` показывает, где: поправьте код и загрузите версию. Подробно в https://dev.pachca.com/guides/apps/app-calls.md.
+  `contract_changed`, а `check` показывает, где: поправьте код и загрузите версию. Подробно в https://dev.pachca.com/guides/apps/app-calls.md.
 - `ctx.app` это `{ id, url }` приложения, где выполняется функция, и в заданиях, и в вебхуках: id в Пачке и ссылка, которая его
   открывает (кнопка в сообщении бота). Код у копии и рабочего приложения один: id и ссылку в нём не пишите.
 - `ctx.actor` это `{ id, role, audiences, via }` сотрудника Пачки (`role`: `owner`, `admin`, `user`, `multi_guest`, `guest`;

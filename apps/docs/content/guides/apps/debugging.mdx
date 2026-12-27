@@ -180,6 +180,7 @@ npx pachca-app logs -n 200 | grep сеть
 | `нужен export default defineSchema`, `browser.ts: нужен export default defineBrowser`, `device.ts: нужен export default defineDevice` | Файл ничего не отдаёт по умолчанию | Вернуть `export default` |
 | Остальные `server/<модуль>.ts:<строка>: <модуль>.<функция>: <поле>: …` | Таблица, скоуп, хост, вызов или вебхук в объявлении | Исправить поле в этой строке. [Что проверяет check](/guides/apps/declarations#chto-proveryaet-check-a-chto-zagruzka) |
 | `device.ts ничего не открывает` | В `defineDevice` нет ни одного устройства | Указать `camera`, `microphone` или `geolocation` либо удалить файл |
+| `this function has callers, use api…`, `this function has no callers, use internal…` | Ссылка на функцию взята не оттуда | У функции с `callers` писать `api.<модуль>.<функция>`, без него `internal.<модуль>.<функция>` |
 | `'ctx.actor' is possibly 'null'` | Сотрудника может не быть | Проверить `ctx.actor` и бросить `AppError` |
 | `Property 'insert' does not exist on type 'DbReader…'` | Запись из запроса | Перенести в мутацию |
 | `Property 'db' does not exist` у действия, задания, вебхука или события | База в действии или задании | Вызвать `ctx.runQuery` или `ctx.runMutation`, функцию добавить в `calls` |

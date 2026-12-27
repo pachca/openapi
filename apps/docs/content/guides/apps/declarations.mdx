@@ -179,7 +179,8 @@ related:
 | Кто вызывает                                 | Что можно в `calls`                                        |
 | -------------------------------------------- | ---------------------------------------------------------- |
 | `query`, `mutation`                          | Ничего, `calls` у них нет                                  |
-| `action`, `widget`, `webhook`, `pachcaEvent` | Запросы для `ctx.runQuery` и мутации для `ctx.runMutation` |
+| `action`, `webhook`, `pachcaEvent`           | Запросы для `ctx.runQuery` и мутации для `ctx.runMutation` |
+| `widget`                                     | То же и функции с `callers`, которые вызывают его кнопки   |
 | `job` и шаг с `type: "action"`               | То же и задания для `ctx.job.call`                         |
 | `job` и шаг с `type: "mutation"`             | Только задания для `ctx.job.call`                          |
 

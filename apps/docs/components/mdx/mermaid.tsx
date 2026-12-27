@@ -15,8 +15,8 @@ declare global {
   }
 }
 
-// Схема вписывается в колонку, но не мельче: иначе кегль 14 становится меньше 9
-const MIN_SCALE = 0.64;
+// Схема вписывается в колонку, но её текст не мельче этого кегля
+const MIN_FONT_SIZE = 9;
 
 // Инициализируем mermaid один раз
 let mermaidInitialized = false;
@@ -129,7 +129,9 @@ export function Mermaid({ chart, title }: MermaidProps) {
             flowchart: {
               htmlLabels: true,
               curve: 'basis',
-              padding: 20,
+              padding: 12,
+              nodeSpacing: 30,
+              rankSpacing: 36,
             },
             sequence: {
               diagramMarginX: 20,
@@ -141,6 +143,8 @@ export function Mermaid({ chart, title }: MermaidProps) {
               boxTextMargin: 4,
               noteMargin: 10,
               messageMargin: 40,
+              // Длинная подпись стрелки переносится, а не раздвигает участников
+              wrap: true,
               mirrorActors: true,
               bottomMarginAdj: 1,
               useMaxWidth: true,
@@ -165,8 +169,10 @@ export function Mermaid({ chart, title }: MermaidProps) {
           const svgElement = containerRef.current.querySelector('svg');
           if (svgElement) {
             // Схему шире колонки двигают вбок
-            const minWidth = Math.round(svgElement.viewBox.baseVal.width * MIN_SCALE);
-            containerRef.current.style.minWidth = `${minWidth}px`;
+            const label = svgElement.querySelector('.messageText, .nodeLabel');
+            const fontSize = label ? parseFloat(getComputedStyle(label).fontSize) : 14;
+            const minWidth = (svgElement.viewBox.baseVal.width * MIN_FONT_SIZE) / fontSize;
+            containerRef.current.style.minWidth = `${Math.floor(minWidth)}px`;
 
             // Скругляем все rect элементы (блоки в диаграмме)
             const rects = svgElement.querySelectorAll('rect');
@@ -600,7 +606,7 @@ export function Mermaid({ chart, title }: MermaidProps) {
               а .prose p увеличивает шрифт — подпись не влезает в рамку и обрезается */}
           <div
             ref={containerRef}
-            className="w-full h-full [&_p]:[font-size:inherit]! [&_p]:[line-height:inherit]!"
+            className="w-full h-full [&>svg]:mx-auto [&_p]:[font-size:inherit]! [&_p]:[line-height:inherit]!"
             style={{
               transform: `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`,
               transformOrigin: '0 0',

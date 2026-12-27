@@ -46,15 +46,15 @@ related:
     Note over User: Нажатие Data-кнопки
     User->>Pachca: Клик по кнопке
     Pachca->>Bot: Webhook (button click)<br/>+ trigger_id
-    Note right of Bot: trigger_id действителен<br/>в течение 3 секунд
-    Note over Bot: Формирование<br/>представления
+    Note right of Bot: trigger_id действителен в течение 3 секунд
+    Note over Bot: Формирование представления
     Bot->>Pachca: POST /views/open<br/>+ trigger_id + view
     Pachca->>User: Открытие модального окна
 
     Note over User: Заполнение полей
     User->>Pachca: Отправка формы
     Pachca->>Bot: Webhook (view submit)<br/>+ данные полей
-    Note right of Bot: Ответ должен быть дан<br/>в течение 3 секунд
+    Note right of Bot: Ответ должен быть дан в течение 3 секунд
 
     alt Данные валидны
         Bot->>Pachca: HTTP 2xx
@@ -62,7 +62,7 @@ related:
     else Есть ошибки валидации
         Bot->>Pachca: HTTP 400 или 422<br/>+ список ошибок
         Pachca->>User: Отображение ошибок
-        Note over User: Исправление<br/>и повторная отправка
+        Note over User: Исправление и повторная отправка
     end`}
 />
 

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import fixture from '../contract/pachca-transport.json' with { type: 'json' };
 import { pachcaClient, withDeclarations, type PachcaTransport, type TransportCall } from '../src/client.ts';
 import { PachcaError } from '../src/pachca.ts';
-import { same } from './contract.ts';
+import { errors, same } from './contract.ts';
 
 function transport(reply: unknown) {
   const sent: TransportCall[] = [];
@@ -88,4 +88,20 @@ test('ответ Пачки с ошибкой у файловых методов
   };
   const e = (await (pachcaClient(t, 'bot', fixture.scopes.bot, 'read').uploadFile as (f: string) => Promise<unknown>)('x').catch((x: unknown) => x)) as PachcaError;
   expect([e instanceof PachcaError, e.status, e.code, e.message]).toStrictEqual([true, 403, 'forbidden', 'нельзя']);
+});
+
+test('отказ платформы доходит до кода функции своим кодом и текстом, это не PachcaError', async () => {
+  const { _comment, ...codes } = errors.pachca;
+  expect(Object.keys(codes)).toEqual(expect.arrayContaining(['bot_not_connected', 'bot_scope_missing']));
+  for (const code of Object.keys(codes)) {
+    const { t } = transport({ status: 200 });
+    const refused = Object.assign(new Error(`Бот quiz: ${code}`), { code });
+    t.request = async () => {
+      throw refused;
+    };
+    const quiz = pachcaClient(t, 'bot', fixture.scopes.bot);
+    const e = await method(quiz, 'messages.createMessage')({ body: { message: { entityId: 7, content: 'привет' } } }).catch((x: unknown) => x);
+    expect(e, code).toBe(refused);
+    expect(e instanceof PachcaError, code).toBe(false);
+  }
 });

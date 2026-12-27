@@ -56,9 +56,11 @@
     "canceled": 499
   },
   "pachca": {
-    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
+    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ, bot_not_connected, если бот из pachca.as не подключён или его отключили, bot_scope_missing, если подключение не даёт права, которое нужно методу. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
     "scope_missing": 403,
-    "response_too_large": 502
+    "response_too_large": 502,
+    "bot_not_connected": 403,
+    "bot_scope_missing": 403
   },
   "apps": {
     "_comment": "Отказ вызова функции другого приложения (ctx.apps), в коде функции это AppCallError с code, status и appUrl. Функция не запускалась: undeclared (вызова нет в объявлении), no_user (сторона user там, где сотрудника нет), unknown_function (приложение или функция удалены), caller_forbidden, not_in_audience, consent_required, scope_required, contract_changed (аргументы или результат больше не подходят под контракт), outdated (вызываемое приложение собрано на протоколе, который платформа уже не выполняет), call_cycle (приложение уже ждёт ответа в этой цепочке), call_too_deep (больше 3 вложенных вызовов между приложениями или 10 переходов через задания), invalid_args (413, если аргументы больше 256 КБ), rate_limited, idempotency_in_progress, idempotency_conflict, unavailable. conflict: мутация проиграла все попытки и откатилась. app_unavailable и timeout: исход неизвестен, функция могла выполниться. function_error и invalid_result: сбой функции. AppError вызванной функции приходит своим кодом и статусом 4xx.",

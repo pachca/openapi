@@ -92,6 +92,12 @@ export type IsDirect<M> = M extends { readonly event: "button.click" | "view.sub
     ? [A extends readonly (infer X)[] ? X : A] extends ["direct" | "mention" | "reply"] ? true : false
     : false;
 
+/**
+ * Кто в `ctx.actor` обработчика: нажать кнопку и отправить форму может только сотрудник, написать боту может и другой бот, а
+ * у остальных сообщений сотрудника нет.
+ */
+export type EventActor<M, A> = M extends { readonly event: "button.click" | "view.submit" } ? A : IsDirect<M> extends true ? A | null : null;
+
 /** То же по значению: условие `match` из `app.json`. */
 export const isDirect = (match: { readonly event: string; readonly addressing?: readonly string[] } | undefined): boolean =>
   match?.event === "button.click" || match?.event === "view.submit" || (!!match?.addressing?.length && !match.addressing.includes("none"));

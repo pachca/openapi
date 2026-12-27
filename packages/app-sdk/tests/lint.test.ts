@@ -178,6 +178,13 @@ describe('предупреждает о лишнем в объявлении', (
     expect(w.join('\n')).toMatch(/files: "read"/);
     expect(w.join('\n')).not.toMatch(/messages:create|a\.example\.com|calls m\.q/);
   });
+  test('файлы: saveFile пишет, uploadFile читает', async () => {
+    const files = (call: string, files: 'read' | 'write') =>
+      warn(`export const f = action({ docs: "x", files: "${files}", args: {}, handler: async (ctx) => { await ctx.pachca.bot.${call}; } });`, { kind: 'action', files });
+    expect(await files('saveFile({ id: 1 })', 'write')).toEqual([]);
+    expect(await files('uploadFile(id)', 'read')).toEqual([]);
+    expect(await files('uploadFile(id)', 'write')).toEqual(['m.f: файлы только читаются: files: "read"']);
+  });
   test('коннектор: хватает одного из его хостов, лишние хосты не называются', async () => {
     const connectors: Record<string, BuiltConnector> = { sentry: { hosts: ['sentry.example.com', 'api.sentry.example.com'] } };
     const fn: BuiltFunction = { kind: 'action', fetch: ['sentry.example.com', 'api.sentry.example.com', 'cdn.example.com'] };

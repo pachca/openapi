@@ -653,6 +653,9 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
   } else if (head === 'pachca' && (a === 'bot' || a === 'user')) {
     const scope = methodScope(path.slice(2));
     if (scope) need(u.scopes[a], scope, at);
+    // Файл приложения: saveFile его пишет, uploadFile читает по uuid
+    if (path[2] === 'saveFile') u.files = 'write';
+    else if (path[2] === 'uploadFile' && u.files === 'none') u.files = 'read';
   }
 }
 

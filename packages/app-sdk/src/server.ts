@@ -1,4 +1,4 @@
-import type { EventMatch, IsDirect, PachcaEvents } from "./events.js";
+import type { EventActor, EventMatch, IsDirect, PachcaEvents } from "./events.js";
 import type { WebhookSignature } from "./webhooks.js";
 import type { WidgetResult } from "./widgets.js";
 import type { AppCallOptions, AppFunction, appFunction, appHandle } from "./apps.js";
@@ -903,7 +903,7 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
       match: M;
       /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех, кто видит приложение. */
       audiences?: Audiences;
-      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: IsDirect<M> extends true ? Actor | null : null }, event: PachcaEvents[M["event"]]) => unknown | Promise<unknown>;
+      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: EventActor<M, Actor> }, event: PachcaEvents[M["event"]]) => unknown | Promise<unknown>;
     }
   ): PachcaEventDef<M>;
 }

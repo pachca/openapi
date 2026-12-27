@@ -185,7 +185,7 @@ related:
 
 ### JobId
 
-Номер задания. Его возвращают `start` у `useJob` и `pachca.mutation` для функции `job`. Это id записи в таблице `_scheduled`, поэтому в своём документе его хранят полем `v.id("_scheduled")`.
+Номер задания. Его возвращают `start` у `useJob` и `pachca.mutation` для функции `job`. Это id записи в таблице `_scheduled`, поэтому в своём документе его хранят полем `v.id("_scheduled")`. Id расписания, который возвращает `ctx.schedules.create`, это строка, и сюда он не подходит. Запуск по нему [находят в `_scheduled`](/guides/apps/jobs#ekran-vseh-zadaniy).
 
 <AppRef id="sig:JobId" />
 
@@ -203,7 +203,7 @@ related:
 
 - `running`: обработчик работает.
 - `ready`: следующий шаг ждёт места в очереди.
-- `waiting`: задание ждёт срока отложенного шага или [вложенное задание](/guides/apps/jobs).
+- `waiting`: задание ждёт срока отложенного шага или [вложенное задание](/guides/apps/jobs#dozhdatsya-drugogo-zadaniya).
 
 ### JobStatus
 

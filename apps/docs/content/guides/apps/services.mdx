@@ -201,8 +201,10 @@ npx pachca-app secret set MB_KEY
 | Адрес не вида `https://<хост>/…` | Исключение `Error` с `code` `bad_url` |
 | Ключ не задан | Исключение `Error` с текстом причины |
 | Сотрудник не вошёл в сервис, коннектор в фоне | Исключение `Error` с `code` `connector_consent_required` или `connector_user_required` |
-| Сервис недоступен или не успел ответить | Исключение `Error` |
-| Ответ слишком большой, перенаправлений слишком много | Исключение `Error` |
+| Сервис не успел ответить за время функции | Исключение `Error` с `code` `timeout` |
+| Запрос или ответ больше 5 МБ | Исключение `Error` с `code` `request_too_large` или `response_too_large` |
+| Приложения пространства заняли все места для внешних запросов | Исключение `Error` с `code` `rate_limited`, запрос не отправлен |
+| Сервис недоступен, перенаправлений слишком много | Исключение `Error` без кода |
 | В теле не JSON, а код вызвал `json()` | Исключение `Error` |
 
 Поэтому после каждого вызова проверяйте `ok`. Исключение ловите там, где сотруднику нужно понятное объяснение, и бросайте `AppError`. Его код и текст дойдут до экрана. Непойманная ошибка придёт туда как `function_error`, а из задания как `job_failed`. Тайное в текст ошибки не кладите.
@@ -261,8 +263,8 @@ npx pachca-app secret set MB_KEY
 Каждый `ctx.fetch` — это строка вида «сеть» в [журнале](/guides/apps/debugging). В ней метод, адрес, статус ответа или причина отказа.
 
 ```text
-  14:02:11 ✔ сеть      GET https://crm.example.com/contacts?text=test  200
-  14:03:40 ✖ сеть      GET https://api.example.com/rates?code=USD  ключ RATES_KEY для api.example.com не задан: npx pachca-app secret set RATES_KEY
+  14:02:11 ✔ сеть       GET https://crm.example.com/contacts?text=test  200
+  14:03:40 ✖ сеть       GET https://api.example.com/rates?code=USD  ключ RATES_KEY для api.example.com не задан: npx pachca-app secret set RATES_KEY
 ```
 
 Адрес записан таким, каким его написал код, вместе с параметрами. Ключа там нет, потому что платформа добавляет его позже. Тел запроса и ответа в журнале нет. Личные данные передавайте в теле, а не в адресе.

@@ -1,6 +1,6 @@
 // Вызов другого приложения целиком: собранный pachca-app, настоящий CLI Пачки, API Пачки понарошку.
 import { execFile } from 'node:child_process';
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
@@ -37,7 +37,7 @@ let contract: Awaited<ReturnType<typeof reportsContract>>;
 const liveFunctions = () => structuredClone(contract);
 const reports = () => api.apps.get(REPORTS)!;
 const paths = () => api.requests.map((r) => `${r.method} ${r.path}`);
-const uploads = () => api.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/versions'));
+const uploads = () => api.requests.filter((r) => r.method === 'POST' && r.path.endsWith('/versions') && !r.body!.preview);
 
 beforeAll(async () => {
   contract = await reportsContract('calls-reports-contract');
@@ -249,6 +249,70 @@ describe('ship и pull', () => {
     expect(readFileSync(join(pulled, 'apps.ts'), 'utf8')).toBe(readFileSync(join(dir, 'apps.ts'), 'utf8'));
     reports().functions = 'unreachable';
     expect((await run(['check'], { cwd: pulled })).stderr).toContain('нет контракта в кеше');
+  });
+});
+
+describe('audit', () => {
+  type Report = {
+    version: number;
+    app: { id: string | null; name: string };
+    check: { ok: boolean; status: string; problems: string[]; reasons: { text: string }[] };
+    entries: { node: string; sources: string[] }[];
+    reverse: { kind: string; key: string; by: { node: string; via: string | null }[] }[];
+    external: { fn: string; as: string; scopes: string[]; contract: string; access: string }[];
+    limits: { receivedAt: string | null; items: { key: string; value: number; source: string }[] };
+  };
+
+  test('до первой загрузки: JSON в stdout, проверка неполная, ничего не создано', async () => {
+    const cwd = copy('docs-app-calls', 'calls-audit');
+    const r = await run(['audit'], { cwd });
+    expect(r.code, r.stderr).toBe(0);
+    const report = JSON.parse(r.stdout) as Report;
+    expect(report).toMatchObject({ version: 1, app: { id: null }, check: { ok: true, status: 'partial' }, limits: { receivedAt: null } });
+    expect(report.entries).toContainEqual(expect.objectContaining({ node: 'summary.month', sources: ['ui'] }));
+    expect(report.external).toMatchObject([{ fn: 'sales.month', as: 'user', contract: 'live', access: 'per_user' }, { fn: 'sales.refresh', as: 'bot', contract: 'live', access: 'unchecked' }]);
+    expect(r.stderr).toContain('! Проверка неполная:');
+    expect(api.requests.every((x) => x.method === 'GET')).toBe(true);
+  });
+
+  test('загруженное приложение: файлы рядом, права метода видны до его внутренностей, числа пространства с источником', async () => {
+    const functions = liveFunctions().map((f) => (f.fn === 'sales.month' ? { ...f, scopes: ['profile:read'] } : f));
+    Object.assign(reports(), { functions, access: { rules: [{ users: [BOT] }] } });
+    api.limits = { args_bytes: 65_536 };
+    const r = await run(['audit', '--json', 'out/audit.json', '--html', 'out/audit.html']);
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toBe('');
+    expect(r.stderr).toContain(`✔ Отчёт         ${join(dir, 'out', 'audit.html')}\n`);
+    const report = JSON.parse(readFileSync(join(dir, 'out', 'audit.json'), 'utf8')) as Report;
+    expect(report.check).toMatchObject({ ok: true, status: 'full', reasons: [] });
+    expect(report.external).toMatchObject([{ fn: 'sales.month', scopes: ['profile:read'], access: 'per_user' }, { fn: 'sales.refresh', access: 'open' }]);
+    expect(report.reverse.find((x) => x.kind === 'user' && x.key === 'profile:read')!.by).toEqual([{ node: 'summary.month', mode: null, via: 'reports:sales.month' }]);
+    expect(report.limits.items.find((x) => x.key === 'args_bytes')).toMatchObject({ value: 65_536, source: 'company' });
+    // Что внутри чужого приложения, из контракта не видно: sales.loaded закрыта, а шаг save это её дело
+    for (const file of ['audit.json', 'audit.html']) expect(readFileSync(join(dir, 'out', file), 'utf8')).not.toMatch(/sales\.loaded|sales\/save|analysts/);
+    expect(readFileSync(join(dir, 'out', 'audit.html'), 'utf8')).not.toMatch(/<script|https?:\/\//);
+    expect(api.requests.every((x) => x.method === 'GET')).toBe(true);
+    // Повторный отчёт пишется поверх прежнего, а чужой JSON команда не трогает
+    expect((await run(['audit', '--json', 'out/audit.json'])).code).toBe(0);
+    writeFileSync(join(dir, 'data.json'), '{"version":1}');
+    const taken = await run(['audit', '--json', 'data.json']);
+    expect([taken.code, taken.stderr]).toEqual([2, expect.stringContaining('--json <файл>: укажите файл .json')]);
+  });
+
+  test('с ошибками проверки отчёт есть, а код 3; если приложение не собирается, отчёта нет', async () => {
+    const closed = await run(['audit', '--html', 'out/closed.html']);
+    expect(closed.code).toBe(3);
+    expect(closed.stderr).toContain('✖ 1 ошибка проверки, они есть в отчёте');
+    const html = readFileSync(join(dir, 'out', 'closed.html'), 'utf8');
+    expect(html).toContain('не открыта sales.refresh (reports)');
+    // Команда для владельца перечисляет, кому открыто чужое приложение: в отчёт она не попадает
+    expect(html).not.toContain('update-access');
+    const broken = copy('docs-app-calls', 'calls-audit-broken');
+    writeFileSync(join(broken, 'server', 'summary.ts'), 'export const = 1;\n');
+    const r = await run(['audit', '--html', 'audit.html'], { cwd: broken });
+    expect(r.code).toBe(3);
+    expect(r.stderr).toContain('Отчёт не составлен, приложение не собирается');
+    expect(existsSync(join(broken, 'audit.html'))).toBe(false);
   });
 });
 

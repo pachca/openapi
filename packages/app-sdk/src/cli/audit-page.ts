@@ -31,6 +31,7 @@ a { color: inherit; text-underline-offset: 3px; }
 :target { outline: 2px solid var(--new); outline-offset: 4px; border-radius: 6px; }
 details details { margin-left: 16px; }
 details li { font-size: 14px; }
+.part:not(:first-of-type) { margin-top: 20px; }
 .arrow { color: var(--muted); }
 `;
 

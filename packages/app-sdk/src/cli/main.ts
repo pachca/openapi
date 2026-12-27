@@ -156,24 +156,11 @@ function modeFlag(mode = 'production'): string {
   return mode;
 }
 
-/** У `audit` свои флаги: `--json` здесь это файл, а не вид ответа. */
-async function runAudit(argv: string[], io: Io): Promise<number> {
-  const { mode, app, profile, html, help } = OPTIONS;
-  const { values: f, positionals } = parseArgs({ args: argv, options: { mode, app, profile, html, help, json: { type: 'string' } }, allowPositionals: true, strict: true });
-  if (f.help) {
-    io.err(HELP);
-    return 0;
-  }
-  if (positionals.length > 1) throw new CliError(`audit [--json <файл>] [--html <файл>], лишнее: ${positionals.slice(1).join(' ')}`, EXIT.usage);
-  const opts = { mode: modeFlag(f.mode), app: f.app, profile: f.profile, json: f.json, html: f.html };
-  await noticeNewer(io, SDK_VERSION);
-  return (await exclusive(io.cwd, () => audit(io, opts))) ? 0 : EXIT.check;
-}
-
 async function dispatch(argv: string[], io: Io): Promise<number> {
   const { positionals: [cmd] } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: false });
-  if (cmd === 'audit') return runAudit(argv, io);
-  const { values: f, positionals: [, ...rest] } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
+  // У `audit` в `--json` имя файла, у остальных это вид ответа
+  const json = { type: cmd === 'audit' ? 'string' : 'boolean' } as const;
+  const { values: f, positionals: [, ...rest] } = parseArgs({ args: argv, options: { ...OPTIONS, json }, allowPositionals: true, strict: true });
   if (f.version) {
     io.out(`${SDK_VERSION}\n`);
     return 0;
@@ -183,20 +170,24 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     return f.help ? 0 : EXIT.usage;
   }
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
-  if (f.json && cmd !== 'ship' && cmd !== 'schedules') throw new CliError('--json только для ship, schedules и audit', EXIT.usage);
-  if (f.html !== undefined && cmd !== 'ship') throw new CliError('--html только для ship и audit', EXIT.usage);
-  if (f.html !== undefined) reportFile(io.cwd, f.html, 'html', 'consent.html');
+  if (f.json && cmd !== 'ship' && cmd !== 'schedules' && cmd !== 'audit') throw new CliError('--json только для ship, schedules и audit', EXIT.usage);
+  if (f.html !== undefined && cmd !== 'ship' && cmd !== 'audit') throw new CliError('--html только для ship и audit', EXIT.usage);
+  if (f.html !== undefined) reportFile(io.cwd, f.html, 'html', cmd === 'audit' ? 'audit.html' : 'consent.html');
   const mode = modeFlag(f.mode);
   const auth = { profile: f.profile };
   const t = { mode, app: f.app };
 
-  if (cmd === 'check' || cmd === 'build' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
+  if (cmd === 'check' || cmd === 'build' || cmd === 'audit' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
       return (await exclusive(io.cwd, () => runCheck(io, mode, auth))) ? 0 : EXIT.check;
     case 'build':
       await exclusive(io.cwd, () => runBuild(io, mode, auth));
       return 0;
+    case 'audit': {
+      const files = { json: typeof f.json === 'string' ? f.json : undefined, html: f.html };
+      return (await exclusive(io.cwd, () => audit(io, { ...t, ...auth, ...files }))) ? 0 : EXIT.check;
+    }
     case 'preview':
       try {
         return await preview(io, { ...auth, mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port, spaceColor: f['space-color'] });
@@ -206,7 +197,7 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
         return EXIT.usage;
       }
     case 'ship': {
-      const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force), json: f.json, html: f.html };
+      const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force), json: Boolean(f.json), html: f.html };
       return (f.json ? shipJson : runShip)(io, auth, opts, argv);
     }
     case 'pull': {

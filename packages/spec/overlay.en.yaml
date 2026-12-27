@@ -6779,6 +6779,24 @@ actions:
   - target: $.components.schemas.AppLogEntry.properties.reason
     update:
       description: "Reason of the refusal, response code, file size in bytes or the beginning of an error response"
+  - target: $.components.schemas.AppLogEntry.properties.actor
+    update:
+      description: "Identifier of who performed the action: the user or the bot whose rights the platform checked. Absent if there was nobody or the record was made before the platform started to write it down."
+  - target: $.components.schemas.AppLogEntry.properties.actor_name
+    update:
+      description: "Name of who performed the action, if it is a user of the workspace"
+  - target: $.components.schemas.AppLogEntry.properties.via
+    update:
+      description: "Identifier of the app the call came through. Absent for a direct call."
+  - target: $.components.schemas.AppLogEntry.properties.via_name
+    update:
+      description: "Title of the app the call came through"
+  - target: $.components.schemas.AppLogEntry.properties.initiator
+    update:
+      description: "Identifier of the user whose action started it all. Rights are still checked for the one who performs the action. Absent if it was not started by a user."
+  - target: $.components.schemas.AppLogEntry.properties.initiator_name
+    update:
+      description: "Name of the user whose action started it all"
   - target: $.components.schemas.AppSecret
     update:
       description: "App secret without its value"
@@ -6819,6 +6837,8 @@ actions:
         platform: "A version upload or its refusal (the refusal code is in `reason`), a platform warning about the version"
         api: "A call of a function through the external API"
         access: "Access reset after an audience or role change: the number of employees and closed connections"
+        widget: "A widget was not built or its button got a refusal, the reason is in `reason`"
+        schedule: "A schedule was stopped, resumed or canceled in the app settings or through the API"
   - target: $.paths['/apps/{id}/access'].get
     update:
       description: |-

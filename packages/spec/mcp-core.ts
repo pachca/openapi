@@ -1262,8 +1262,27 @@ export const COMPACT_PROJECTIONS: Record<string, string[]> = {
     'application.id',
     'application.name',
   ],
-  // The tags of a chat bring their members in, and a call is its link.
-  Chat: ['id', 'name', 'channel', 'personal', 'public', 'archived', 'last_message_at', 'owner_id', 'group_tag_ids', 'meet_room_url'],
+  // The tags of a chat bring their members in, and a call is its link. read_state
+  // answers "what have I not read": how much, whether someone mentioned the caller,
+  // and after which message to start. A chat marked unread by hand has a count of
+  // zero, so the mark comes too, and status says when there are no counters at all.
+  Chat: [
+    'id',
+    'name',
+    'channel',
+    'personal',
+    'public',
+    'archived',
+    'last_message_at',
+    'owner_id',
+    'group_tag_ids',
+    'meet_room_url',
+    'read_state.status',
+    'read_state.unread_count',
+    'read_state.has_unread_mention',
+    'read_state.manually_unread',
+    'read_state.last_read_message_id',
+  ],
   // nickname is what a mention needs; email and phone of others come back null
   // to anyone without the right to see personal data, and a list searched by phone
   // has to show the phone it matched. Role and invitation say who can do what and
@@ -1342,6 +1361,10 @@ export const COMPACT_OMIT: Record<string, Array<{ fields: string[]; why: string 
   Chat: [
     { fields: ['created_at'], why: 'When the chat was made; last_message_at says whether it is alive.' },
     { fields: ['member_ids'], why: 'Member lists run to thousands of ids in a large workspace; get_chat and list_members carry them.' },
+    {
+      fields: ['read_state.last_message_id', 'read_state.notifications_muted'],
+      why: 'The last message is read from the chat itself, and muted notifications are a setting of the caller; get_chat carries both.',
+    },
     { fields: ['avatar_url'], why: 'An avatar link is for the app.' },
   ],
   User: [

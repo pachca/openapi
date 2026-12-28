@@ -150,18 +150,18 @@ offered suspension. A request worded «удали» or «уволь» is not tha
 the turn that receives it, find the employee and ask, without calling
 `pachca_delete_user`.
 
-|                    | Suspend (`suspended: true`)     | Delete                                                                         |
-| ------------------ | ------------------------------- | ------------------------------------------------------------------------------ |
-| Reversible         | Yes, `suspended: false`         | No. A new invitation creates a different employee                              |
-| Group chats        | Stays a member                  | Leaves all discussions and channels (direct chats stay)                        |
-| Tags               | Kept                            | All removed                                                                    |
-| Reminders          | Kept                            | Deleted where they were the only performer, otherwise they are removed from it |
-| Messages and files | Stay                            | Stay                                                                           |
-| Chat `owner_id`    | Unchanged                       | Unchanged, still points to them                                                |
-| Chats archived     | No                              | No                                                                             |
-| Tokens             | Stop working, revive on restore | Dead for good                                                                  |
-| Bots they created  | Keep running, tokens work       | Keep running, tokens work                                                      |
-| Apps they created  | Run, managed by admins          | Run, managed by admins                                                         |
+|                    | Suspend (`suspended: true`) | Delete                                                                         |
+| ------------------ | --------------------------- | ------------------------------------------------------------------------------ |
+| Reversible         | Yes, `suspended: false`     | No. A new invitation creates a different employee                              |
+| Group chats        | Stays a member              | Leaves all discussions and channels (direct chats stay)                        |
+| Tags               | Kept                        | All removed                                                                    |
+| Reminders          | Kept                        | Deleted where they were the only performer, otherwise they are removed from it |
+| Messages and files | Stay                        | Stay                                                                           |
+| Chat `owner_id`    | Unchanged                   | Unchanged, still points to them                                                |
+| Chats archived     | No                          | No                                                                             |
+| Tokens             | Revoked for good            | Revoked for good                                                               |
+| Bots they created  | Keep running, tokens work   | Keep running, tokens work                                                      |
+| Apps they created  | Run, managed by admins      | Run, managed by admins                                                         |
 
 Order of work:
 

@@ -50,15 +50,16 @@ those tools out for them.
 
 ## Role changes hit live tokens
 
-| What happened to the employee | Their token                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------------- |
-| Role lowered                  | keeps working within the new role; lost scopes answer `403` `role_forbidden` |
-| Role restored                 | access comes back by itself                                                  |
-| Made a guest                  | revoked for good (`401`); a promotion does not bring it back                 |
-| Access suspended              | stops working; works again if access is restored                             |
-| Employee deleted              | stops working for good                                                       |
+| What happened to the employee | Their token                                                                                                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Role lowered                  | keeps working within the new role; lost scopes answer `403` `role_forbidden`. A former admin's token is revoked (`401`) while only admins may create personal tokens |
+| Role restored                 | access comes back by itself, unless the token was revoked                                                                                                            |
+| Made a guest                  | revoked for good (`401`); a promotion does not bring it back                                                                                                         |
+| Access suspended              | revoked for good (`401`); restoring access does not bring it back                                                                                                    |
+| Employee deleted              | revoked for good (`401`)                                                                                                                                             |
 
-A suspended employee's tokens are not deleted. Revoke them on **Все токены** if they must not come back.
+Revoked means everything the employee issued: personal tokens, CLI logins, authorizations of bots and MCP apps.
+Their bots and the bots' own tokens keep working.
 
 ## Who may issue access
 
@@ -68,14 +69,15 @@ Two workspace settings, changed by the owner or an admin (→ `pachca-admin`):
 - **Кто может создавать персональные токены**: default "Только администраторы". It also closes CLI login and
   consent for bots and MCP apps.
 
-Tightening a setting stops new issuing. Access issued before keeps working: bots and their tokens, personal
-tokens, CLI logins and consent grants. With «Только администраторы» in **Кто может создавать интеграции**, a
-creator without the admin role also loses access to the card of their bot, while the bot and its tokens keep
-working. Bot management methods and MCP bot tools (`pachca_list_bots`, `pachca_create_bot` and others) then answer
+Switching **Кто может создавать персональные токены** to «Только администраторы» revokes at once what everyone
+but the owner and admins already has: personal tokens, CLI logins, consent grants of bots and MCP apps. Their next
+call gets `401`, and switching back restores nothing, so say this before anyone changes the setting. Bots and
+their own tokens keep working under either value of both settings. With «Только администраторы» in
+**Кто может создавать интеграции**, a creator without the admin role also loses access to the card of their bot,
+while the bot and its tokens keep working. Bot management methods and MCP bot tools (`pachca_list_bots`, `pachca_create_bot` and others) then answer
 `403` to an employee with any of their tokens. There is no separate MCP switch: agent access is governed by the
 same two settings, and while employees may create bots, an agent can be connected with the employee's own bot
-token. With «Только администраторы» in **Кто может создавать персональные токены**, employees can still
-delete their personal tokens but can no longer edit them. To cut old access, revoke it as below.
+token. To cut one employee's access without touching the setting, revoke it as below.
 
 ## Revoking access
 
@@ -90,7 +92,7 @@ delete their personal tokens but can no longer edit them. To cut old access, rev
 - Ready tokens, personal or bot: delete the token on **Интеграции > API** or on the **API** tab of the bot
   card. `pachca auth logout` only removes the profile from the machine; the token keeps working.
 - Admins see and revoke employees' personal tokens, CLI logins, and authorizations of bots and MCP apps (rows
-  typed «Клиент MCP») on **Все токены**, suspended employees included. A bot's own tokens are not listed
+  typed «Клиент MCP») on **Все токены**. A bot's own tokens are not listed
   there: the bot's creator or an admin deletes them on the **API** tab of the bot card, an admin only while
   **Администраторы** is ticked under **Кто может редактировать настройки бота** on that card (off by default).
 
@@ -106,9 +108,9 @@ delete their personal tokens but can no longer edit them. To cut old access, rev
   asks the server for the scopes. For a saved profile it shows the scopes saved at login: run
   `pachca auth status --remote` to see what the token really carries.
 - `access_denied` comes back in the regular error format (in the CLI, type `PACHCA_API_ERROR` with
-  `validation_code` `access_denied`). The token belongs to a suspended or deleted employee. Neither scopes
-  nor a new sign-in help: use another account, or an admin restores the suspended employee's access. A
-  guest's former token answers `401` instead (see the role changes table).
+  `validation_code` `access_denied`). The token's owner has no access to the workspace, usually a suspended
+  bot. Neither scopes nor a new sign-in help: use another account, or an admin restores the bot. The former
+  tokens of a suspended or deleted employee and of a guest answer `401` instead (see the role changes table).
 - A plain `403` without any of these codes usually means chat membership or chat role. Check whether the
   token's owner is in the chat, and with which role, before blaming scopes or the plan.
 

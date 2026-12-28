@@ -69,9 +69,9 @@ Decide with these questions:
 - **The token does not expire.** The exchange response has no `expires_in`. It carries a
   `refresh_token`, but there is nothing to refresh: the token works until it is revoked (by the
   employee in **Авторизации**, by an admin on **Все токены**, or by the bot itself), OAuth on
-  the bot is disabled or the bot is deleted. Once the employee is suspended or deleted, calls
-  return `403` `access_denied`. A suspended employee's token works again once access is
-  restored. Making the employee a guest revokes all their tokens: calls return `401`.
+  the bot is disabled or the bot is deleted. Suspending or deleting the employee, making them a
+  guest, or limiting personal tokens to admins revokes all their tokens: calls return `401`, and
+  undoing the change does not bring the tokens back.
 - **Re-authorization returns the same token** when the scope set has not changed. After a
   change it issues a new token, and the old one keeps working with the old set until revoked. A
   confidential client re-authorizing with the same set skips the consent screen: the browser
@@ -140,11 +140,10 @@ Check this setting with the workspace admin before building anything for regular
    logs, messages or the repo. It gives access to everything the employee sees within the
    granted scopes.
 9. Treat `401` on an employee token as "access ended": delete the token and send the button
-   again next time the employee talks to the bot. `403` `access_denied` (in `errors[].code`, not
-   in `error`) means the employee was suspended or deleted: stop calling with that token and do
-   not send the button. To tell the cases apart, get the employee with the bot token (scope
-   `users:read`): `suspended: true` means keep the token, it works again once access is
-   restored; `404` means they were deleted, so delete the token.
+   again next time the employee talks to the bot. A suspended employee's token is revoked too and
+   does not come back with their access. `403` `access_denied` (in `errors[].code`, not in
+   `error`) means the token's owner has no access to the workspace: delete the token and do not
+   send the button.
 10. Next to the button, say why the bot needs access and what it will do, and ask the employee
     not to forward the link.
 
@@ -163,9 +162,9 @@ token, CLI login or MCP sign-in can carry it, a bot token never does):
   creation, with the `oauth_client` object. The consent set is `oauth_client.scopes`; the
   top-level `scopes` are the rights of the bot's own token. Lists are replaced whole.
 - A confidential client's `client_secret` comes in the response when OAuth is enabled or
-  re-enabled and when the client is switched to confidential. Re-enabling and switching return
-  the secret the client already had. A new secret comes from rotation
-  (`pachca_rotate_bot_client_secret`): rotate it if it may have leaked. Hand it to the user in
+  re-enabled and when the client is switched to confidential. Each time it is a new secret, and
+  the previous one stops working. To change it at another moment, for example after a leak, use
+  rotation (`pachca_rotate_bot_client_secret`). Hand it to the user in
   your reply only, or, when they ask, write it to a gitignored `.env` without echoing it.
 
 Redirect URI rules:
@@ -202,8 +201,8 @@ Redirect URI rules:
 - **Disabling** (**Удаление OAuth-клиента**, or `oauth_client: null`): every employee
   authorization is revoked and their tokens return `401`, the bot leaves the showcase and its
   description and screenshots are deleted for good, new authorizations with that `client_id`
-  fail. The bot's own tokens keep working. Re-enabling keeps the old `client_id` and
-  `client_secret` (unless rotated), and the showcase needs a new publication. It ends every
+  fail. The bot's own tokens keep working. Re-enabling keeps the old `client_id` but
+  issues a new `client_secret`, and the showcase needs a new publication. It ends every
   employee's authorization at once, so ask first.
 - **Deleting the bot** also ends every employee token issued to it.
 
@@ -213,8 +212,8 @@ Redirect URI rules:
   revoke it there: all tokens of that bot for that employee stop at once.
 - The bot can revoke an employee token itself, for example when the employee disconnects the
   integration in your service. See the flow reference.
-- Switching **Кто может создавать персональные токены** back to **Только администраторы** only
-  closes new consents. An admin finds and revokes existing ones on the **Все токены** tab.
+- Switching **Кто может создавать персональные токены** back to **Только администраторы** closes
+  new consents and revokes the existing ones of everyone but the owner and admins.
 - The bot editor sees how many employees authorized the bot on the **Управление** tab; the
   employee sees **Подключено** on the bot in the showcase.
 - On the **Корпорация** plan every grant and revocation goes into the audit log.

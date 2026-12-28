@@ -230,6 +230,13 @@ export const chatFields: INodeProperties[] = [
 				default: false,
 				description: 'Whether to filter by direct and group chats. If not specified, all chats are returned.',
 			},
+			{
+				displayName: 'Unread',
+				name: 'unread',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to return only the token owner\'s unread chats. The filter is not available to a bot, the response is `403` with the `permission_denied` code.',
+			},
 		],
 	},
 	{

@@ -189,6 +189,8 @@ actions:
         Threads never come in this list; for them there is [List threads](GET /threads).
 
         `archived=true` does not switch the results to the archive, it adds archived chats to the active ones.
+
+        `unread=true` keeps only unread chats: with new messages or with the manual "Unread" mark. The results contain the chats the token owner belongs to, even with `availability=public`, and hidden conversations and channels do not come. The request itself marks nothing as read. The number of unread messages comes in `read_state`. When there are more than 50,000 unread chats and threads in total, the method responds `422` with the `general_limit` code, and while the counters are unavailable, `503` with the `service_unavailable` code.
   - target: $.paths['/chats'].get.parameters[?(@.name=='sort')]
     update:
       description: Sort field
@@ -212,6 +214,9 @@ actions:
   - target: $.paths['/chats'].get.parameters[?(@.name=='personal')]
     update:
       description: Filter by direct and group chats. If not specified, all chats are returned.
+  - target: $.paths['/chats'].get.parameters[?(@.name=='unread')]
+    update:
+      description: "Return only the token owner's unread chats. The filter is not available to a bot, the response is `403` with the `permission_denied` code."
   - target: $.paths['/chats'].get.parameters[?(@.name=='limit')]
     update:
       description: Number of records to return per request. An integer outside the allowed range is replaced with the nearest bound.
@@ -330,7 +335,7 @@ actions:
       description: |-
         Chat info
 
-        The chat's details together with the list of members and the linked tags. What is written in the chat is returned by the [List chat messages](GET /messages) method.
+        The chat's details together with the list of members and the linked tags. How many messages in the chat the token owner has not read comes in `read_state`. What is written in the chat is returned by the [List chat messages](GET /messages) method.
 
         A private conversation of your own workspace the caller does not belong to responds `403`. A chat of another workspace responds `404`, like one that does not exist. A public channel of your own workspace is returned even to someone who has not joined it. The method does not open other people's private chats to the workspace owner either — the full list of those is returned by [List workspace chats](GET /company/chats).
   - target: $.paths['/chats/{id}'].get.parameters[?(@.name=='id')]
@@ -1046,7 +1051,7 @@ actions:
 
         Sets or replaces the avatar of the token owner. The file is sent in `multipart/form-data` format, and the response contains only a link to the new image.
 
-        `jpg`, `jpeg`, `png`, and `gif` are accepted, and any `gif`, animated or not, must be no larger than 2 MB. The image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
+        `jpg`, `jpeg`, `png`, and `gif` are accepted, and any `gif`, animated or not, must be no larger than 2 MB. The image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB. A file that does not open as an image, a side over 16,384 pixels, more than 64 million pixels in total, and a `gif` longer than 200 frames respond `400`.
 
         Another employee's avatar is set by [Upload employee avatar](PUT /users/{user_id}/avatar), and that is available only to the workspace owner and an administrator.
   - target: $.paths['/profile/avatar'].put.requestBody.content['multipart/form-data'].schema.properties.image
@@ -1271,7 +1276,7 @@ actions:
 
         The identifiers of the thread and of the message it hangs under. The thread's `id` is used to write to it with the [New message](POST /messages) method with `entity_type: "thread"`, and its `chat_id` to read its messages. For a standalone thread `message_id` and `message_chat_id` come back as `null`.
 
-        The response carries identifiers only: a thread has no name and no message counter, and what it is about can be seen from the messages inside. The messages of a thread are read with the [List chat messages](GET /messages) method, and its members with the [List chat members](GET /chats/{id}/members) method, both by the `chat_id` of the thread.
+        Besides the identifiers, the response carries the read state in `read_state`. A thread has no name and no total message count, and what it is about can be seen from the messages inside. The messages of a thread are read with the [List chat messages](GET /messages) method, and its members with the [List chat members](GET /chats/{id}/members) method, both by the `chat_id` of the thread.
 
         Access to a thread is broader than the results of [List threads](GET /threads): a thread that opens by `id` may well not appear in the list.
 
@@ -1300,13 +1305,18 @@ actions:
 
         Sorted by the time of the last message in the thread, descending.
 
-        A list item carries neither a title nor any text: only the identifiers of the thread, its chat, and the parent message. To find out what a thread is about, read its messages with [List chat messages](GET /messages) by `chat_id`, and a thread known by its topic is found with [Search messages](GET /search/messages).
+        `unread=true` keeps only the unread threads you belong to yourself: belonging to the chat the thread was started in is not enough. The request itself marks nothing as read. When there are more than 50,000 unread chats and threads in total, the method responds `422` with the `general_limit` code, and while the counters are unavailable, `503` with the `service_unavailable` code.
+
+        A list item carries neither a title nor any text: only the identifiers of the thread, its chat, and the parent message, and the read state in `read_state`. To find out what a thread is about, read its messages with [List chat messages](GET /messages) by `chat_id`, and a thread known by its topic is found with [Search messages](GET /search/messages).
   - target: $.paths['/threads'].get.parameters[?(@.name=='last_message_at_after')]
     update:
       description: "Filter by the time of the last message in the thread: threads where it is later than the specified one are returned. The value is in ISO-8601, an offset such as `+03:00` is taken into account, and a time without an offset is treated as UTC."
   - target: $.paths['/threads'].get.parameters[?(@.name=='last_message_at_before')]
     update:
       description: "Filter by the time of the last message in the thread: threads where it is earlier than the specified one are returned. The value is in ISO-8601, an offset such as `+03:00` is taken into account, and a time without an offset is treated as UTC."
+  - target: $.paths['/threads'].get.parameters[?(@.name=='unread')]
+    update:
+      description: "Return only the unread threads the token owner belongs to. The filter is not available to a bot, the response is `403` with the `permission_denied` code."
   - target: $.paths['/threads'].get.parameters[?(@.name=='limit')]
     update:
       description: Number of records to return per request. An integer outside the allowed range is replaced with the nearest bound.
@@ -1396,7 +1406,7 @@ actions:
 
         The `list_tags` field replaces the whole set of tags, so send the tags that are being kept along with the new one. A removed tag takes the employee out of the chats this tag brought them into, and a name that does not exist in the workspace yet creates a new tag together with the assignment.
 
-        `suspended: true` suspends the employee: they lose access but remain in chats, tags, and reminders, while `suspended: false` brings them back. An employee is removed for good by [Delete employee](DELETE /users/{id}).
+        `suspended: true` suspends the employee: they lose access but remain in chats, tags, and reminders, while `suspended: false` brings them back. Suspension revokes all of the employee's tokens for good. An employee is removed for good by [Delete employee](DELETE /users/{id}).
 
         The workspace owner can be edited only by themselves, and their role can be changed only to administrator, otherwise the response is `403`.
 
@@ -1415,11 +1425,11 @@ actions:
 
         Removes an employee from the workspace. This cannot be undone: they can be brought back only with a new invitation, and that will already be a different employee.
 
-        What happens: they leave all conversations and channels except direct messages, all tags are taken off them, the reminders where they were the only assignee are deleted, and they are removed from the remaining ones. The messages and files they wrote stay in place.
+        What happens: they leave all conversations and channels except direct messages, all tags are taken off them, the reminders where they were the only assignee are deleted, and they are removed from the remaining ones. All of their tokens are revoked. The messages and files they wrote stay in place.
 
         The workspace owner cannot be deleted — the method responds `403`. A repeated call responds `404`: the method no longer finds a deleted employee.
 
-        If the employee is going on vacation or the dismissal is not final yet, use [Edit employee](PUT /users/{id}) with `suspended: true`. Suspension is reversible and keeps chats, tags, and reminders.
+        If the employee is going on vacation or the dismissal is not final yet, use [Edit employee](PUT /users/{id}) with `suspended: true`. Suspension is reversible and keeps chats, tags, and reminders, but not tokens.
   - target: $.paths['/users/{id}'].delete.parameters[?(@.name=='id')]
     update:
       description: User ID
@@ -1468,7 +1478,7 @@ actions:
 
         Sets or replaces the avatar of another employee. Available to the workspace owner and an administrator; not to a bot. The workspace owner's avatar can be changed only by themselves.
 
-        The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
+        The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB. A file that does not open as an image, a side over 16,384 pixels, more than 64 million pixels in total, and a `gif` longer than 200 frames respond `400`.
 
         Your own avatar is set by the [Upload own avatar](PUT /profile/avatar) method — it is available to all roles and to bots.
   - target: $.paths['/users/{user_id}/avatar'].put.parameters[?(@.name=='user_id')]
@@ -2159,7 +2169,7 @@ actions:
       description: "Actor ID. For the Company actor type, this is the workspace ID. For user_role_changed, user_chat_join, user_chat_leave, user_added_to_tag and user_removed_from_tag it is the employee the change affected, and who made it comes in `details`: in `initiator_id` or `inviter_id`."
   - target: $.components.schemas.AuditEvent.properties.actor_type
     update:
-      description: "Actor type. For encryption key migration events, User identifies a start by the workspace owner. Company identifies a system start or completion."
+      description: "Actor type. For encryption key migration events, User identifies a start by the workspace owner. Company identifies a system start or completion. Automatic token revocation also has Company."
   - target: $.components.schemas.AuditEvent.properties.details
     update:
       description: "Additional event details. Structure depends on the event_key value — see event_key field value descriptions. For events without details, an empty object is returned."
@@ -2690,6 +2700,8 @@ actions:
         The new token is returned in the response only once — save it right away. Its permissions are the same: the scopes are carried over from the previous token. If the bot has no token, the new main token gets the default set of scopes. In `webhook` the response carries the incoming webhook address `url`, the signing secret `secret_token`, and the body of the last request to the incoming webhook `last_request_body`.
 
         Rotation is available to the bot's creator, and a workspace administrator if the bot's settings grant administrators edit access. The owner of a chat the bot belongs to cannot rotate the token, even when the rest of the bot's settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app bot's token and scopes are changed only by uploading an app version: the method responds `400` with the `invalid` code.
   - target: $.paths['/bots/{id}/recreate_token'].post.parameters[?(@.name=='id')]
     update:
       description: Bot ID
@@ -2703,6 +2715,8 @@ actions:
         The bot's main token is reissued — the one without a name, or the oldest one if there is none — and it is invalidated immediately. The new main token is created with a new ID and no name. If the bot works with an additional token, that token stays as it was.
 
         The new token is returned in the response once — be sure to save it, otherwise the bot loses access to the API. The scopes are carried over from the previous token.
+
+        An app bot's token and scopes are changed only by uploading an app version: the method responds `400` with the `invalid` code.
   - target: $.components.schemas.BotCreateResponse
     update:
       description: Created bot parameters
@@ -2867,6 +2881,9 @@ actions:
   - target: $.components.schemas.Chat.properties.avatar_url
     update:
       description: "Chat avatar link. `null` if no avatar is set."
+  - target: $.components.schemas.Chat.properties.read_state
+    update:
+      description: "What the token owner has read in the chat. `null` if they are not a member of the chat. Comes only in [List chats](GET /chats) and [Chat info](GET /chats/{id})."
   - target: $.components.schemas.ChatActivity
     update:
       description: Activity state of the chats in the selection
@@ -3778,10 +3795,10 @@ actions:
       description: "App widget under the text. `null` if there is no widget. Sent in the `widget` field when the message is created."
   - target: $.components.schemas.MessageCreateRequest.properties.message.properties.widget
     update:
-      description: "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. See the [Widgets in messages](/guides/apps/widgets) page for details."
+      description: "App widget under the message text. Both an employee and a bot can send it, access to the app is not required: the function runs on behalf of the viewer, and those without access to the app see a placeholder. The text in `content` is visible to everyone, including in notifications and search. If the apps platform did not respond, the message is not sent, and the method responds `502`. See the [Widgets in messages](/guides/apps/widgets) page for details."
   - target: $.components.schemas.MessageUpdateRequest.properties.message.properties.widget
     update:
-      description: "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays."
+      description: "App widget under the message text. Replaces the previous one, `null` removes it, and without the field the widget stays. If the apps platform did not respond, the message does not change, and the method responds `502`."
   - target: $.components.schemas.Message.properties.buttons
     update:
       description: "Array of rows, each represented as an array of buttons. `null` if the `buttons` field was not passed when sending, and for a deleted message. Empty `buttons` sent with a message or an edit come back as `[]`: a message without buttons is recognized by both `null` and an empty array."
@@ -4446,6 +4463,41 @@ actions:
   - target: $.components.schemas.Thread.properties.updated_at
     update:
       description: Thread update date and time (ISO-8601, UTC+0) in YYYY-MM-DDThh:mm:ss.sssZ format
+  - target: $.components.schemas.Thread.properties.read_state
+    update:
+      description: "What the token owner has read in the thread. `null` if they are not a member of the thread itself. Comes only in [List threads](GET /threads) and [Thread info](GET /threads/{id})."
+  - target: $.components.schemas.ReadStateStatus
+    update:
+      description: Availability of the unread data
+  - target: $.components.schemas.ReadStateStatus
+    update:
+      x-enum-descriptions:
+        available: The data is available, the other fields come too
+        unavailable: The counters are temporarily unavailable, the other fields are absent
+  - target: $.components.schemas.ReadState
+    update:
+      description: What the token owner has read in a chat or a thread
+  - target: $.components.schemas.ReadState.properties.status
+    update:
+      description: "Availability of the data. On `unavailable` repeat the request later."
+  - target: $.components.schemas.ReadState.properties.last_read_message_id
+    update:
+      description: "ID of the last read message. `null` if no message has been read."
+  - target: $.components.schemas.ReadState.properties.last_message_id
+    update:
+      description: "ID of the last message. `null` if there are no messages."
+  - target: $.components.schemas.ReadState.properties.unread_count
+    update:
+      description: Number of unread messages
+  - target: $.components.schemas.ReadState.properties.manually_unread
+    update:
+      description: Whether the chat is manually marked as unread
+  - target: $.components.schemas.ReadState.properties.has_unread_mention
+    update:
+      description: Whether there is an unread mention
+  - target: $.components.schemas.ReadState.properties.notifications_muted
+    update:
+      description: Whether notifications are muted
   - target: $.components.schemas.UpdateMemberRoleRequest
     update:
       description: Member role update request
@@ -4749,7 +4801,7 @@ actions:
       description: "The chat the employee keeps when made a guest (`role: \"guest\"`): exactly one active conversation or channel where the token may add members. Without such a chat the response is `400` on this field, and nothing changes. With other roles, and for someone already a guest, the field is ignored. When made a guest, an employee with an email on file gets an email about the role change with a link to this chat, even if they have not signed in to Pachca yet or are suspended. It does not count towards the daily limit of invitation emails."
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.suspended
     update:
-      description: "Whether the user is deactivated. Nobody can suspend the workspace owner, the owner themselves included: the response is `403`."
+      description: "Whether the user is deactivated. Nobody can suspend the workspace owner, the owner themselves included: the response is `403`. The employee's tokens are revoked, and `false` does not bring them back. A bot keeps its tokens, and while it is suspended, requests with them respond `403` with the `access_denied` code."
   - target: $.components.schemas.UserUpdateRequest.properties.user.properties.list_tags
     update:
       description: "Array of tag names to assign to the employee. The list replaces the previous one as a whole, an empty one removes all tags. A value that is not an array of non-empty strings is ignored: the employee's tags do not change. A new name is checked as in the [New tag](POST /group_tags) method, but the error comes with the `422` status. A name with `@` gets the `invalid` code, `here` and `all` in any letter case get `use_of_system_words`, and a name longer than 255 characters gets `too_long`. Nothing changes then. Only a bot that any employee can add to a chat and that has the \"Restrict to a single chat\" setting turned off can be added to a tag. If the bot does not meet these conditions and the list contains a tag it does not have yet, the method responds `422` on the `group_tags` field and changes nothing: with the `single_chat_bot_tag_denied` code when the bot is restricted to a single chat, and `restricted_bot_tag_denied` when the \"Who can add the bot to chats\" setting is \"Creator\" or \"Creator and Administrators\". More in the [Bot in tags](/guides/bots/settings#bot-v-tegah) section."
@@ -4789,7 +4841,7 @@ actions:
         licenses_limit: Active employee limit exceeded. No longer returned
         user_limit: User reaction limit exceeded (20 unique reactions)
         unique_limit: Unique reaction limit per message exceeded (30 unique reactions)
-        general_limit: Reaction limit per message exceeded (1000 reactions)
+        general_limit: "Reaction limit per message exceeded (1000 reactions), or the limit of unread chats and threads for the `unread` filter (50,000)"
         unhandled: "The request failed: a server error or a value the server could not parse, and the message text is always generic"
         trigger_not_found: Event identifier not found
         trigger_expired: Event identifier has expired
@@ -5731,7 +5783,7 @@ actions:
       description: "New token scopes. The list is replaced as a whole and takes effect immediately, there is no need to reissue the token."
   - target: $.components.schemas.BotUpdateRequest.properties.oauth_client
     update:
-      description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, `client_secret` carries the server-side client's existing secret. A new secret is issued by [Client secret rotation](POST /bots/{id}/rotate_client_secret). For an app's bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code."
+      description: "Settings of authorization on behalf of an employee. If authorization is disabled, the object enables it, and `null` disables it: authorizations granted by employees are revoked, the catalog page is deleted, and the bot's own tokens keep working. When the object enables authorization, again included, or makes the client server-side, a new secret is issued for a server-side client. It comes in `client_secret`, and the previous one stops working. To change the secret without that, use [Client secret rotation](POST /bots/{id}/rotate_client_secret). For an app's bot the object is changed only by uploading an app version: a change responds `400` with the `invalid` code."
   - target: $.components.schemas.BotUpdateRequest.properties.promo
     update:
       description: "The bot's catalog page. Available only while authorization is enabled for the bot."
@@ -5802,6 +5854,8 @@ actions:
         The new secret comes in `client_secret` once. The method works only for a bot with authorization enabled and a server-side client (`confidential: true`), otherwise it responds `400` with the `invalid` code. In `webhook` the response carries the incoming webhook address `url`, the signing secret `secret_token`, and the body of the last request to the incoming webhook `last_request_body`.
 
         Rotation is available to the bot's creator, and to a workspace administrator if the bot's settings give administrators edit access. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The method does not change the client secret of an app's bot and responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/rotate_client_secret'].post.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5845,6 +5899,8 @@ actions:
         Scopes are chosen from those that can be granted to a bot: they are listed by [Bot scope catalog](GET /bots/{id}/scopes). For a scope that is not in the catalog the method responds `400`. Without `scopes` the token is issued without scopes.
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app bot's token and scopes are changed only by uploading an app version: the method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens'].post.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5856,6 +5912,8 @@ actions:
         Deletes the token: requests with it stop passing at once. The bot's other tokens keep working.
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        The main token of an app's bot cannot be deleted: the method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens/{token_id}'].delete.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5870,6 +5928,8 @@ actions:
         Changes the token's name or scopes. New scopes take effect immediately: there is no need to reissue the token, and its value stays the same. Scopes are replaced by the passed list as a whole.
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app bot's token and scopes are changed only by uploading an app version: the method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens/{token_id}'].put.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5886,6 +5946,8 @@ actions:
         The method is needed when a token has leaked or is changed on schedule. The bot's main token can also be reissued with [Bot token rotation](POST /bots/{id}/recreate_token).
 
         Only the bot's creator and a workspace administrator, if the bot's settings give administrators edit access, can work with the bot's tokens. For the owner of a chat with the bot the method responds `403`, even when the bot's other settings are open to them. When creating integrations is limited to administrators, an employee without that role gets `403` from this method, for their own bots too.
+
+        An app bot's token and scopes are changed only by uploading an app version: the method responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/tokens/{token_id}/reissue'].post.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -5958,6 +6020,9 @@ actions:
   - target: $.components.schemas.AuditDetailsToken.properties.reason
     update:
       description: "Reason for the revocation. `guest_downgrade` means the token was revoked automatically when the employee was made a guest. Present only in such records."
+  - target: $.components.schemas.AuditDetailsToken.properties.automatic
+    update:
+      description: "`true` if the token was revoked automatically because the employee lost access to the API: the workspace setting was changed, the role was lowered, access was suspended, the employee was deleted, or the new plan has no API. Present only in such records."
   - target: $.components.schemas.AuditDetailsToken.properties.access_token_id
     update:
       description: "Token ID"
@@ -5987,7 +6052,7 @@ actions:
       description: "ID of the bot's webhook. Present for bot token events."
   - target: $.components.schemas.AuditDetailsToken.properties.user_id
     update:
-      description: "ID of the employee whose token was revoked. Present when an administrator revoked the token or the employee was moved to guests."
+      description: "ID of the employee whose token was revoked. Present when an administrator revoked the token, the employee was moved to guests, or the token was revoked automatically."
   - target: $.components.schemas.AuditDetailsToken.properties.source
     update:
       description: "Revocation source: `oauth_client` — the application revoked the token itself. Present only for oauth_token_revoked."
@@ -6064,7 +6129,7 @@ actions:
 
         Sets or replaces the avatar of a conversation or a channel. It can be changed by anyone who has access to [Edit chat](PUT /chats/{id}). A direct chat and a thread have no avatar of their own, and for them the method responds `403`. The same response comes for an archived chat: first bring it back from the archive with the [Unarchive chat](PUT /chats/{id}/unarchive) method.
 
-        The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
+        The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB. A file that does not open as an image, a side over 16,384 pixels, more than 64 million pixels in total, and a `gif` longer than 200 frames respond `422`.
 
         The same link comes in the chat's `avatar_url` field, for example in the [Chat info](GET /chats/{id}) method.
   - target: "$.paths['/chats/{id}/avatar'].put.parameters[?(@.name=='id')]"
@@ -6091,9 +6156,11 @@ actions:
 
         Sets or replaces the bot's avatar. It can be changed by anyone who has access to [Edit bot](PUT /bots/{id}).
 
-        The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB.
+        The file is sent in `multipart/form-data` format, and the response contains only a link to the new image. `jpg`, `jpeg`, `png`, and `gif` are accepted, any `gif`, animated or not, must be no larger than 2 MB, the image is scaled down to 1024 by 1024 pixels, and a `png` is stored as `jpg` on a white background. Only a small `png` stays transparent: up to 100 KB and no more than 256 pixels on each side, or lighter than 10 KB. A file that does not open as an image, a side over 16,384 pixels, more than 64 million pixels in total, and a `gif` longer than 200 frames respond `400`.
 
         A scaled-down copy comes in the bot's `avatar_url` field, for example in the [Bot info](GET /bots/{id}) method.
+
+        The method does not change the avatar of an app's bot and responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/avatar'].put.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"
@@ -6108,6 +6175,8 @@ actions:
         Removes the bot's avatar. Available to the same people who have access to [Upload bot avatar](PUT /bots/{id}/avatar).
 
         If there was no avatar, the response is still `204`.
+
+        The method does not remove the avatar of an app's bot and responds `400` with the `invalid` code.
   - target: "$.paths['/bots/{id}/avatar'].delete.parameters[?(@.name=='id')]"
     update:
       description: "Bot ID"

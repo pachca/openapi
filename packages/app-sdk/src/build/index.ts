@@ -16,7 +16,7 @@ import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
 import { problemText, type Problem } from '../problems.js';
 import { limitHints, resolveLimits, type KnownLimits, type LoadLimits } from './limits.js';
-import { lintSources, missingScopes, usageWarnings } from './lint.js';
+import { lintSources, lintUnbundled, missingScopes, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { transitionReport, type Flow } from './transitions.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
@@ -275,6 +275,13 @@ async function strayModules(dir: string, inputs: string[]): Promise<string[]> {
   return out;
 }
 
+/** Файлы сервера, когда сборка не удалась и списка исходников нет: `server/` и файлы, где esbuild нашёл ошибку. */
+function serverFiles(dir: string, e: unknown): string[] {
+  const failed = ((e as { errors?: { location?: { file: string } | null }[] }).errors ?? []).flatMap((m) => (m.location ? [m.location.file] : []));
+  const own = existsSync(join(dir, 'server')) ? walk(join(dir, 'server')).map((f) => `server/${f}`) : [];
+  return [...new Set([...own, ...failed])].filter((f) => /\.(c|m)?tsx?$/.test(f) && !/\.d\.ts$|\.test\.ts$|(^|\/)node_modules\/|^_generated\/|^\.\./.test(f));
+}
+
 function publicProblems(dir: string): string[] {
   const pub = join(dir, 'public');
   if (!existsSync(pub)) return [];
@@ -332,9 +339,9 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
   const hidden = new Map<string, string>();
   try {
     problems.push(...pairProblems(dir), ...publicProblems(dir));
-    const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(
-      (e: unknown) => void problems.push(bundleError(e))
-    );
+    const bundled = await esbuild({ ...serverBundle(dir, define, problems), write: false, metafile: true }).catch(async (e: unknown) => {
+      problems.push(bundleError(e), ...(await lintUnbundled(dir, serverFiles(dir, e), limits.values)));
+    });
     if (bundled) {
       const inputs = Object.keys(bundled.metafile.inputs);
       problems.push(...(await strayModules(dir, inputs)));
@@ -343,6 +350,7 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
       ({ dynamic, flows } = lint);
       for (const [at, { escaped }] of lint.usage) if (escaped) hidden.set(at, escaped);
       problems.push(...lint.problems);
+      warnings.push(...lint.warnings);
       await analyze(dir, tmp, define, contracts)
         .then((a) => {
           app = a.app;

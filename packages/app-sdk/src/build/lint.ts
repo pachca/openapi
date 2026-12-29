@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';
 import ops from '../generated/ops.json' with { type: 'json' };
 import { handlersOf, stepPlace, type BuiltApp, type BuiltConnector, type BuiltFunction } from '../app.js';
+import { ADDRESSINGS } from '../events.js';
 import { DEFAULT_LIMITS, type Limits } from '../limits.js';
 import { Places, type Problem } from '../problems.js';
 import { bare, chain, children, isLiteral, keyName, walk, type Node } from './ast.js';
@@ -21,6 +22,15 @@ const scopeOf: Readonly<Record<string, string>> = Object.fromEntries(Object.entr
 const FILE_SCOPES: Readonly<Record<string, string>> = { uploadFile: 'uploads:write', saveFile: 'files:read' };
 /** Скоуп метода Пачки по пути после стороны: `messages.createMessage` или `uploadFile`. */
 const methodScope = ([section = '', method]: readonly string[]): string | undefined => FILE_SCOPES[section] ?? (method ? scopeOf[`${section}.${method}`] : undefined);
+
+/** Прежние имена из импортов сервера и чем они заменены. */
+const REPLACED: Readonly<Record<string, string>> = {
+  AppError: 'ожидаемый отказ возвращают: return err({ code, message, status }), err из @pachca/app-sdk/server. Вспомогательная функция тоже возвращает Result, а вызывающий передаёт отказ дальше',
+  internalQuery: 'пишите query без callers',
+  internalMutation: 'пишите mutation без callers, а для запуска по времени внутренний job с type: "mutation"',
+  internalAction: 'пишите внутренний job с type: "action" и без callers: его запускает ctx.schedules.create или ctx.job.call',
+};
+const REPLACED_FROM = /^@pachca\/app-sdk\/server$|(^|\/)_generated\/server(\.\w+)?$/;
 
 /** Что функция использует из `ctx`, как видно из кода её обработчика. */
 export interface Usage {
@@ -49,6 +59,7 @@ export interface Usage {
 
 export interface LintResult {
   problems: string[];
+  warnings: string[];
   usage: Map<string, Usage>;
   /** Файл и строка объявлений, их полей и элементов списков. */
   places: Places;
@@ -61,7 +72,8 @@ export interface LintResult {
 let parser: ((file: string, code: string, o: { lang: 'ts' }) => { program: Node; errors: unknown[] }) | undefined;
 async function loadParser() {
   parser ??= ((await import('vite')) as unknown as { parseSync: typeof parser }).parseSync;
-  return parser!;
+  const parse = parser!;
+  return (rel: string, code: string) => parse(rel, code, { lang: rel.endsWith('x') ? ('tsx' as 'ts') : 'ts' });
 }
 
 /** Хост из адреса литералом или шаблоном с постоянным началом `https://host/`. */
@@ -187,6 +199,7 @@ interface Imported {
 
 interface FileLint {
   problems: string[];
+  warnings: string[];
   usage: Map<string, Usage>;
   /** Подключения с коннекторами и аудитории, объявленные в файле (`const x = connection(…)`). */
   declared: { connection: Set<string>; audience: Set<string> };
@@ -220,6 +233,7 @@ const EXPORT_PLACES: Readonly<Record<string, (name: string, fields: ReadonlyMap<
 
 function lintFile(rel: string, program: Node, code: string, limits: Limits): FileLint {
   const problems: string[] = [];
+  const warnings: string[] = [];
   const usage = new Map<string, Usage>();
   const places = new Places();
   const flows = new Map<string, Flow>();
@@ -264,6 +278,7 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
         problems.push(`${at(sp)}: строители импортируйте по имени (import { query } from "…/_generated/server") и вызывайте query({…}) прямо: так сборка читает объявление`);
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
+      if (REPLACED_FROM.test(from) && Object.hasOwn(REPLACED, imported)) problems.push(`${at(sp)}: ${imported} больше нет: ${REPLACED[imported]}`);
       if (['@pachca/app-sdk','@pachca/app-sdk/server'].includes(from) && imported === 'err') errFns.add(sp.local.name);
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
       if (GENERATED_API.test(from)) refVars.add(sp.local.name);
@@ -443,6 +458,11 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
         if (module) places.add({ at: `${module}.${own}` }, at(n));
       }
     }
+    if (n.type === 'ThrowStatement' && thrownCode(n.argument))
+      warnings.push(`${at(n)}: отказ с code брошен через throw: сотрудник увидит общий сбой. Верните его: return err({ code, message })`);
+    const scheduler = n.type === 'CallExpression' ? chain(n.callee)?.slice(-2) : undefined;
+    if (scheduler?.[0] === 'scheduler' && ['runAt', 'runAfter', 'cancel'].includes(scheduler[1]!))
+      problems.push(`${at(n)}: ctx.scheduler больше нет: ${scheduler[1] === 'cancel' ? 'отменяйте через ctx.schedules.cancel(id), от имени сотрудника доступны только его личные расписания' : `пишите ctx.schedules.create({ name, as: "bot", ${scheduler[1] === 'runAt' ? 'at' : 'delay'}, handler: internal.модуль.задание, args }), задание объявите в schedules. Следующую часть уже идущего задания запускает return ctx.job.next(…)`}`);
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
     if (errFns.has(n.callee.name)) {
       const input = bare(n.arguments[0]);
@@ -471,7 +491,7 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
     if (!kind) return;
     const def = bare(n.arguments[0]);
     if (def?.type !== 'ObjectExpression') {
-      const event = kind === 'pachcaEvent' && def?.type === 'Literal' ? `: тип события пишут в match, pachcaEvent({ docs, match: { event: ${JSON.stringify(def.value)} }, handler })` : '';
+      const event = kind === 'pachcaEvent' && def?.type === 'Literal' ? `: тип события пишут в match, pachcaEvent({ docs, match: { event: ${JSON.stringify(def.value)}${def.value === 'message.new' ? `, addressing: ${JSON.stringify(ADDRESSINGS).replaceAll(',', ', ')}` : ''} }, handler })` : '';
       problems.push(`${at(n)}: объявление ${kind}({...}) пишется объектом прямо в вызове${event || ': сборка и отчёт читают его из кода'}`);
       return;
     }
@@ -569,7 +589,14 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
       if (values.dynamic) dynamic.push(at(call));
     });
   }
-  return { problems, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, bots: botVars, helpers, widgets, refs, places, flows, dynamic };
+  return { problems, warnings, usage, declared: { connection: new Set([...connectionVars, ...connectorVars]), audience: audienceVars }, imported, bots: botVars, helpers, widgets, refs, places, flows, dynamic };
+}
+
+/** `throw { code }` или `throw Object.assign(new Error(…), { code })`: так бросали ожидаемый отказ. */
+function thrownCode(raw: Node | null | undefined): boolean {
+  const n = bare(raw);
+  if (n?.type === 'CallExpression' && chain(n.callee)?.join('.') === 'Object.assign') return n.arguments.some(thrownCode);
+  return n?.type === 'ObjectExpression' && n.properties.some((p: Node) => p.type === 'Property' && keyName(p) === 'code');
 }
 
 /** Родитель узла внутри `root` (линтер не хранит родителей, а дерево у функции небольшое). */
@@ -682,6 +709,7 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
 export async function lintSources(dir: string, inputs: string[], limits: Limits = DEFAULT_LIMITS): Promise<LintResult> {
   const parse = await loadParser();
   const problems: string[] = [];
+  const warnings: string[] = [];
   const usage = new Map<string, Usage>();
   const places = new Places();
   const flows = new Map<string, Flow>();
@@ -696,9 +724,10 @@ export async function lintSources(dir: string, inputs: string[], limits: Limits 
   for (const rel of inputs) {
     if (!/\.(c|m)?tsx?$/.test(rel) || /(^|\/)node_modules\/|^_generated\//.test(rel) || rel.startsWith('..') || rel.startsWith('/')) continue;
     const code = readFileSync(join(dir, rel), 'utf8');
-    const { program } = parse(rel, code, { lang: rel.endsWith('x') ? ('tsx' as 'ts') : 'ts' });
+    const { program } = parse(rel, code);
     const r = lintFile(rel, program, code, limits);
     problems.push(...r.problems);
+    warnings.push(...r.warnings);
     const file = rel.replace(/\.(c|m)?tsx?$/, '');
     for (const [k, v] of r.usage) {
       usage.set(k, v);
@@ -754,7 +783,14 @@ export async function lintSources(dir: string, inputs: string[], limits: Limits 
         : `${i.at}: ${i.local} не аудитория: в audiences только audience({...}), объявленные в server/`
     );
   }
-  return { problems, usage, places, flows, dynamic };
+  return { problems, warnings, usage, places, flows, dynamic };
+}
+
+/** Проверки исходников, которые не собрались: импорт прежнего имени роняет сборку, а чем оно заменено, знает линтер. Код с ошибкой синтаксиса не разбирает. */
+export async function lintUnbundled(dir: string, files: string[], limits?: Limits): Promise<string[]> {
+  const parse = await loadParser();
+  if (files.some((rel) => parse(rel, readFileSync(join(dir, rel), 'utf8')).errors.length)) return [];
+  return (await lintSources(dir, files, limits)).problems;
 }
 
 /** Методы Пачки без права в объявлении: место вызова и готовая строка объявления. */

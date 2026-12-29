@@ -165,6 +165,12 @@ describe('принимает', () => {
   });
 });
 
+test('отказ с code через throw: предупреждение, сбой без code не трогает', async () => {
+  const r = await lint('export const q = query({ docs: "x", args: {}, handler: async () => {\n  if (1) throw { code: "taken", message: "Занято" };\n  if (2) throw Object.assign(new Error("Занято"), { code: "taken" });\n  throw new Error("сбой");\n} });');
+  expect(r.warnings.map((w) => w.split(':')[1])).toEqual(['5', '6']);
+  expect(r.warnings[0]).toContain('return err({ code, message })');
+});
+
 describe('предупреждает о лишнем в объявлении', () => {
   const warn = async (code: string, fn: BuiltFunction) => warningsOf((await lint(code)).usage, { 'm.f': fn });
   test('таблица, скоуп, вызов, хост и файлы не используются', async () => {

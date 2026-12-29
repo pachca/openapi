@@ -286,6 +286,28 @@ export const steps = job({
     expect(problems).not.toContain('returns');
   });
 
+  test('прежние имена: сборка не прошла, а замена каждого названа с файлом и строкой', async () => {
+    const dir = copy('reference', 'check-replaced');
+    writeFileSync(
+      join(dir, 'server/old.ts'),
+      `import { AppError } from "@pachca/app-sdk/server";
+import { internalQuery, internalMutation, internalAction, mutation, pachcaEvent } from "../_generated/server";
+export const later = mutation({ docs: "x", args: {}, handler: async (ctx) => { await ctx.scheduler.runAfter(0, "old.send", {}); throw new AppError("Нет", { code: "no" }); } });
+export const onMessage = pachcaEvent("message.new", { docs: "x", handler: async () => {} });
+void [internalQuery, internalMutation, internalAction];
+`
+    );
+    const problems = (await check(dir)).problems.join('\n');
+    for (const text of [
+      '1: AppError больше нет: ожидаемый отказ возвращают: return err({ code, message, status })',
+      '2: internalQuery больше нет: пишите query без callers',
+      '2: internalMutation больше нет: пишите mutation без callers',
+      '2: internalAction больше нет: пишите внутренний job с type: "action"',
+      '3: ctx.scheduler больше нет: пишите ctx.schedules.create({ name, as: "bot", delay,',
+      '4: объявление pachcaEvent({...}) пишется объектом прямо в вызове: тип события пишут в match, pachcaEvent({ docs, match: { event: "message.new", addressing: ["direct", "mention", "none", "reply"] }, handler })',
+    ]) expect(problems).toContain(`server/old.ts:${text}`);
+  });
+
   test('manifest.ts остался: отказ с подсказкой, куда перенести', async () => {
     const dir = copy('reference', 'check-old-manifest');
     writeFileSync(join(dir, 'manifest.ts'), 'export default {};\n');

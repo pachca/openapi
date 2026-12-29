@@ -3,7 +3,7 @@ import { API, SignatureKind, SymbolFlags, TypeFlags, type Checker, type Type } f
 import {
   isCallExpression, isIdentifier, isObjectLiteralExpression, isPropertyAssignment,
   isMethodDeclaration, isShorthandPropertyAssignment,
-  isExpressionStatement, isVoidExpression, isVariableDeclaration, type Identifier, type Expression, type Node,
+  isAssignmentOperator, isAwaitExpression, isBinaryExpression, isExpressionStatement, isVoidExpression, isVariableDeclaration, type Identifier, type Expression, type Node,
 } from 'typescript/unstable/ast';
 
 /** Берём только тип ошибки, покидающей обработчик. Перехваченный err в теле или в хелпере в контракт не попадает. */
@@ -75,12 +75,14 @@ export function exportedErrors(dir: string, entries: string[]) {
   }
 }
 
-function resultType(checker: Checker, type: Type | undefined): boolean {
+/** `awaited`: значение дождались, и массив `Result` это исходы `Promise.all`. Другой массив бывает итогом `sort` или `splice`, его отбросить можно. */
+function resultType(checker: Checker, type: Type | undefined, awaited: boolean): boolean {
   if (!type) return false;
-  if (type.isUnionType()) return type.getTypes()?.some((t) => resultType(checker, t)) ?? false;
+  if (type.isUnionType()) return type.getTypes()?.some((t) => resultType(checker, t, awaited)) ?? false;
   if (!type.isTypeReference()) return false;
   const name = type.getSymbol()?.name;
-  if (name === 'Promise' || name === 'PromiseLike') return resultType(checker, checker.getTypeArguments(type)[0]);
+  if (name === 'Promise' || name === 'PromiseLike') return resultType(checker, checker.getTypeArguments(type)[0], true);
+  if (awaited && (name === 'Array' || type.getTarget().isTupleType())) return checker.getTypeArguments(type).some((t) => resultType(checker, t, false));
   return name === 'Ok' || name === 'Err' || name === 'ResultAsync';
 }
 
@@ -139,7 +141,9 @@ export function unusedResults(dir: string): string[] {
       if (!source) continue;
       const candidates: { node: Node; name?: Identifier }[] = [];
       const visit = (n: Node) => {
-        if (isExpressionStatement(n) && !isVoidExpression(n.expression)) candidates.push({ node: n.expression });
+        // Присвоенное читают через саму переменную: `sent = await send()` в цикле или по веткам
+        const assigned = isExpressionStatement(n) && isBinaryExpression(n.expression) && isAssignmentOperator(n.expression.operatorToken.kind);
+        if (isExpressionStatement(n) && !isVoidExpression(n.expression) && !assigned) candidates.push({ node: n.expression });
         if (isVoidExpression(n)) candidates.push({ node: n.expression });
         if (isVariableDeclaration(n) && n.initializer && isIdentifier(n.name) && n.parent.parent.parent !== source) {
           candidates.push({ node: n.initializer, name: n.name });
@@ -150,7 +154,7 @@ export function unusedResults(dir: string): string[] {
       if (!candidates.length) continue;
       const types = checker.getTypeAtLocation(candidates.map(({ node }) => node));
       candidates.forEach(({ node, name }, i) => {
-        if (!resultType(checker, types[i])) return;
+        if (!resultType(checker, types[i], isAwaitExpression(node))) return;
         if (name) {
           const symbol = checker.getSymbolAtLocation(name);
           if (!symbol || checker.getReferencesToSymbolInFile(file, symbol).length > 1) return;

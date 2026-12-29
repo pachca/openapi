@@ -95,7 +95,7 @@ test('подсказки ошибок из типов обработчика, п
   }
 });
 
-test('check видит пропущенные Result, await, map и локальную переменную, но не спорит с разбором и возвратом', () => {
+test('check видит пропущенные Result, await, map, Promise.all и локальную переменную, но не спорит с разбором, присваиванием и возвратом', () => {
   const dir = mkdtempSync(fileURLToPath(new URL('./.unused-', import.meta.url)));
   try {
     mkdirSync(join(dir, 'src'));
@@ -111,9 +111,16 @@ test('check видит пропущенные Result, await, map и локаль
         const lost = await save();
         const used = await save();
         if (used.isErr()) return used;
+        let again = await save();
+        while (again.isErr()) again = await save();
+        if (again.value) again = await save(); else again = ok(1);
+        const many = await Promise.all([save(), save()]);
+        many.reverse();
+        await Promise.all([1, 2].map(() => save()));
+        await Promise.all([save(), 1]);
         return save();
       }`);
-    expect(unusedResults(dir).map((text) => text.split(':')[1])).toEqual(['4', '5', '6', '7', '8']);
+    expect(unusedResults(dir).map((text) => text.split(':')[1])).toEqual(['4', '5', '6', '7', '8', '16', '17']);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

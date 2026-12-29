@@ -66,7 +66,7 @@ The default audience decides who opens the app. Inside it every function is open
 - «Открой ещё отделу», «убери Анну»: the default audience. Read the rules with `pachca_get_app_access`, change them and send the whole list back with `pachca_update_app_access`. The person can do it themselves on the tab **Доступ** of the app in **Интеграции** > **Приложения**. Whoever leaves it loses the app, their records stay. Rules by `tags`, `chats` and `roles` follow the workspace by themselves: a new member of the department's chat gets the app without you.
 - «Пусть согласовывают только бухгалтеры»: the audience of a function, if the code declares one: `pachca_list_app_audiences`, then `pachca_update_app_audience`, no upload. Every member's open app asks for a restart. No such audience in the code: it is a change of the code and of the list of rights, the way above.
 - «Сделай Анну администратором приложения»: an app has no administrators of its own. Uploads, secrets, the log and access belong to the owner and administrators of the workspace (→ `pachca-admin` for a role there); roles inside the app are its code and its audiences.
-- A refusal with the code `not_in_audience`: the employee is in none of the function's audiences, or nobody has filled it after the upload.
+- A refusal with the code `platform_not_in_audience`: the employee is in none of the function's audiences, or nobody has filled it after the upload.
 - What each change gives and takes away, and whose open app restarts: «Что даёт и отнимает доступ» at <https://dev.pachca.com/guides/apps/access.md>.
 
 ## A wrong screen or wrong data
@@ -88,7 +88,7 @@ The default audience decides who opens the app. Inside it every function is open
 
 - Save the evidence first: `npx pachca-app logs -n 200` (or `pachca_list_app_logs`). The log keeps the last 200 records and is empty after the platform restarts.
 - Choose with the person: a repair as the next version, or the previous code from git as a new version.
-- A leak: offer to remove everyone from the default audience while it is repaired: save the rules from `pachca_get_app_access`, then `pachca_update_app_access` with `rules: []` (`pachca apps update-access <id> --rules '[]'`; in Pachca, tab **Доступ**: in the window **Кому открыто приложение** (**Изменить**, or **Только перечисленные** first) uncheck everyone and press **Закрыть всем**). The screen shuts for everyone removed, their access is reset, the bot stops hearing them, and the jobs and schedules they started no longer run. The data stay, a `cron` from the code and webhooks go on (pause a schedule on the tab **Расписания** or with `pachca apps pause-schedule`), and administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: pausing schedules, revoking consents, disconnecting a bot on the tab **Связи**, removing the bot from a chat.
+- A leak: offer to remove everyone from the default audience while it is repaired: save the rules from `pachca_get_app_access`, then `pachca_update_app_access` with `rules: []` (`pachca apps update-access <id> --rules '[]'`; in Pachca, tab **Доступ**: in the window **Кому открыто приложение** (**Изменить**, or **Только перечисленные** first) uncheck everyone and press **Закрыть всем**). The screen shuts for everyone removed, their access is reset, the bot stops hearing them, and their personal schedules (`as: "user"`) no longer run. The data stay. Webhooks and every schedule of the bot go on, those an employee started from a screen included, and in the ready apps that is almost all of them: pause them on the tab **Расписания** or with `pachca apps pause-schedule`. Administrators still manage the app and add people back. `--no-listed` only hides it from «Обзор» and closes nothing. Other brakes: pausing schedules, revoking consents, disconnecting a bot on the tab **Связи**, removing the bot from a chat.
 
 ## What apps the workspace has
 
@@ -100,7 +100,7 @@ The default audience decides who opens the app. Inside it every function is open
 
 ## The author leaves
 
-- An app cannot be handed over, and need not be: the owner and administrators manage it whatever happens to the author. Before demoting, suspending, making a guest or deleting an administrator find their apps by `created_by_id` in `pachca_list_apps`: the bots of these apps are added to chats only by the author, an app whose default audience is only the author opens for nobody else, and the schedules the author turned on stop when the author loses the app: somebody else turns them on again.
+- An app cannot be handed over, and need not be: the owner and administrators manage it whatever happens to the author. Before demoting, suspending, making a guest or deleting an administrator find their apps by `created_by_id` in `pachca_list_apps`: the bots of these apps are added to chats only by the author, an app whose default audience is only the author opens for nobody else, and the author's personal schedules stop when the author loses the app. The schedules of the bot go on, whoever created them.
 - What the author does while they are here and what is left when it is too late: «Если автор уйдёт» at <https://dev.pachca.com/guides/apps/access.md>. Make the list of apps, of chats their bots are in and of names of secrets.
 
 ## Close or delete

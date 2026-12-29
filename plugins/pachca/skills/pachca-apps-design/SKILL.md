@@ -117,8 +117,8 @@ Feedback:
 | What waits for attention in a section: a call without an answer, a request to swap, a record waiting for a decision | `Notifications` last in `actions` of the header, at its right edge: a bell with a dot when there is something new opens the list, an item opens its record. A screen with a filter row holds only the header, the filter row and its content (calendar, table, board, list): no `Banner` above or under the filter row |
 | Something that stays on the screen: a limit, a warning | `Banner`: looks like a calendar event, the tone fill, the text and the tone icon in its colour; `icon` your own, `icon={false}` none |
 | No records yet | `Empty` that says what to do first, with its action |
-| Loading | `undefined` into the component as it is; the panel of a record shows `Loading` inside; own markup `Skeleton`, inline `Spinner` |
-| The screen failed | `ErrorScreen` in `defaultErrorComponent` of the router; the text of a refusal in own markup: `errorText` |
+| Loading | `rows?.value` into the component as it is, `undefined` included; the panel of a record shows `Loading` inside; own markup `Skeleton`, inline `Spinner` |
+| A query was refused, the screen failed | `ErrorScreen`: `if (rows && rows.isErr()) return …` with `rows.error` after the hooks, and in `defaultErrorComponent` of the router for a failure of the code; the text of a refusal in own markup: `errorText` |
 
 Navigation and actions:
 
@@ -278,7 +278,7 @@ Read the screens by code, then by snapshots:
 
 - Screens import from `@pachca/app-react/ui` only. No `src/ui` folder, no `src/errors.ts`, no rule on a tag (`button`, `a`, `input`, `main`) in `src/styles.css`, whose first line stays `@import "@pachca/app-react/ui.css";`.
 - Every screen has its four states, the width of the table above, one main button.
-- Icon buttons are `IconButton` with `label`. A list or a table that grows is read in parts: `hasMore` and `onLoadMore`, `LoadMore` after a grid of cards. `List` and `Table` keep their rows while `useQuery` with the new `limit` loads, so pass its rows as they are; a grid before `LoadMore` is drawn by the screen, which keeps the previous part through `shown` (the `LoadMore` example of the docs).
+- Icon buttons are `IconButton` with `label`. A list or a table that grows is read in parts: `hasMore` and `onLoadMore`, `LoadMore` after a grid of cards. `List` and `Table` keep their rows while `useQuery` with the new `limit` loads, so pass `rows?.value` as it is; a grid before `LoadMore` is drawn by the screen, which keeps the previous part through `shown` (the `LoadMore` example of the docs).
 - Nothing the employee needs lives only in a `Tooltip`, a hint, a hover, a right click, a drag or a shortcut.
 - Own markup only where no component fits, with own classes and colours by `--pachca-*`.
 

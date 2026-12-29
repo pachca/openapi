@@ -28,7 +28,7 @@ declare const noFiles: Sides<Api, "uploads:write" | "files:read" | "profile_avat
 declare const readFiles: Sides<Api, "files:read", never, "read">;
 
 export async function scopes() {
-  const file: PachcaUploadedFile = await full.bot.uploadFile("3f2a4c1e-0b6d-4f10-9a52-6f6a3a0f1c11");
+  const file: PachcaUploadedFile = (await full.bot.uploadFile("3f2a4c1e-0b6d-4f10-9a52-6f6a3a0f1c11"))._unsafeUnwrap();
   await full.bot.messages.createMessage({ body: { content: file.name } });
   await full.bot.messages.addLinkPreviews({ path: { id: 1 } });
   await full.user.messages.createMessage({ body: { content: "x" } });
@@ -63,14 +63,14 @@ type Hint<F> = F extends (hint: infer H) => never ? H : never;
 export const hint: Hint<typeof bare.bot.uploadFile> = 'добавьте "uploads:write" в pachca.bot объявления функции';
 
 export async function files(id: FileId, stream: ReadableStream<Uint8Array>) {
-  const f: PachcaDownload = await full.bot.files.downloadFile({ path: { id: 7 } });
+  const f: PachcaDownload = (await full.bot.files.downloadFile({ path: { id: 7 } }))._unsafeUnwrap();
   const bytes: ArrayBuffer = await f.arrayBuffer();
   const size: number | null = f.size;
   await full.bot.profile.updateProfileAvatar({ body: { image: id } });
   await full.bot.profile.updateProfileAvatar({ body: { image: { data: stream, name: "a.png", contentType: "image/png" } } });
   // @ts-expect-error у байтов нужно имя
   await full.bot.profile.updateProfileAvatar({ body: { image: { data: bytes } } });
-  const saved: PachcaSavedFile = await full.bot.saveFile({ id: 7, target: "thumb" });
+  const saved: PachcaSavedFile = (await full.bot.saveFile({ id: 7, target: "thumb" }))._unsafeUnwrap();
   const fileId: FileId = saved.id;
   // @ts-expect-error неизвестный вариант target
   await full.bot.saveFile({ id: 7, target: "raw" });

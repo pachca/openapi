@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Segments, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Badge, Button, Card, EmojiIcon, Empty, FormDialog, Icon, Input, List, ListItem, Loading, Page, SettingsRow, Switch, Text, Segments, useForm } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { EMOJIS, LIMITS, routeLine } from "../../shared/requests";
 import { saved } from "../saved";
@@ -19,7 +19,9 @@ function NewType({ onClose }: { onClose: () => void }) {
       submit="Создать"
       onClose={onClose}
       onSubmit={async () => {
-        const id = await create(form.values);
+        const idResult = await create(form.values);
+        if (idResult.isErr()) return idResult;
+        const id = idResult.value;
         // Согласующих и поля назначают на экране типа: до этого сотрудники его не видят
         await navigate({ to: "/settings/types/$id", params: { id: String(id) } });
       }}
@@ -32,14 +34,20 @@ function NewType({ onClose }: { onClose: () => void }) {
 
 /** Настройки приложения: строка `SettingsRow` на каждую настройку, изменение сохраняется сразу, и об этом говорит уведомление. */
 export function SettingsScreen() {
-  const me = useQuery(api.people.me);
-  const types = useQuery(api.types.list, me?.manager ? { manage: true } : "skip");
-  const settings = useQuery(api.settings.get);
+  const meResult = useQuery(api.people.me);
+  const me = meResult?.isOk() ? meResult.value : undefined;
+  const typesResult = useQuery(api.types.list, me?.manager ? { manage: true } : "skip");
+  const types = typesResult?.isOk() ? typesResult.value : undefined;
+  const settingsResult = useQuery(api.settings.get);
+  const settings = settingsResult?.isOk() ? settingsResult.value : undefined;
   const seed = useMutation(api.types.seed);
   const setCustom = useMutation(api.settings.setCustom);
   const [adding, setAdding] = useState(false);
 
   // Экран настроек под разделом: стрелка «Назад» ведёт к заявкам, открывает его кнопка «Настройки» у аудитории «Ведут заявки»
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  if (typesResult && typesResult.isErr()) return <ErrorScreen error={typesResult.error} />;
+  if (settingsResult && settingsResult.isErr()) return <ErrorScreen error={settingsResult.error} />;
   const page = (children: ReactNode) => (
     <Page width="narrow" title="Настройки" back={<Link to="/requests" />}>
       {children}

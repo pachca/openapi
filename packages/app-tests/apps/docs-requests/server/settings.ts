@@ -1,4 +1,4 @@
-import { v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { managers } from "./audiences";
 import { employee } from "./lib/access";
@@ -10,8 +10,9 @@ export const get = query({
   db: { read: ["settings"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
-    return { custom: await customAllowed(ctx) };
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    return ok({ custom: await customAllowed(ctx) });
   },
 });
 
@@ -22,10 +23,17 @@ export const setCustom = mutation({
   audiences: [managers],
   db: { write: ["settings"] },
   args: { on: v.boolean() },
-  handler: async (ctx, { on }): Promise<void> => {
-    employee(ctx.actor);
-    const settings = await ctx.db.query("settings").first();
-    if (settings) await ctx.db.patch("settings", settings._id, { custom: on });
-    else await ctx.db.insert("settings", { custom: on });
+  handler: async (ctx, { on }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const settings = await ctx.db.query("settings").first().unwrapOr(null);
+    if (settings) {
+      const patchResult = await ctx.db.patch("settings", settings._id, { custom: on });
+      if (patchResult.isErr()) return err(patchResult.error);
+    } else {
+      const insertResult = await ctx.db.insert("settings", { custom: on });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });

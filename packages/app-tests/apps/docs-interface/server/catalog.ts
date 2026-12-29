@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { action, job } from "../_generated/server";
 
 export const search = action({
@@ -8,11 +8,13 @@ export const search = action({
   args: { text: v.string() },
   returns: v.array(v.object({ id: v.string(), name: v.string() })),
   handler: async (ctx, { text }) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    const res = await ctx.fetch(`https://api.example.com/items?query=${encodeURIComponent(text)}`);
-    if (!res.ok) throw new AppError("Каталог не ответил, попробуйте ещё раз", { code: "catalog_unavailable" });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    const resResult = await ctx.fetch(`https://api.example.com/items?query=${encodeURIComponent(text)}`);
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "catalog_unavailable", message: "Каталог не ответил, попробуйте ещё раз" });
     const items = (await res.json()) as { id: string; name: string }[];
-    return items.slice(0, 20).map(({ id, name }) => ({ id, name }));
+    return ok(items.slice(0, 20).map(({ id, name }) => ({ id, name })));
   },
 });
 
@@ -24,13 +26,15 @@ export const ask = job({
   args: { text: v.string() },
   returns: v.object({ number: v.string() }),
   handler: async (ctx, { text }) => {
-    const res = await ctx.fetch("https://api.example.com/questions", {
+    const resResult = await ctx.fetch("https://api.example.com/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
     });
-    if (!res.ok) throw new AppError("Поставщик не принял вопрос", { code: "question_rejected" });
-    return { number: ((await res.json()) as { number: string }).number };
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "question_rejected", message: "Поставщик не принял вопрос" });
+    return ok({ number: ((await res.json()) as { number: string }).number });
   },
 });
 
@@ -40,11 +44,14 @@ export const order = job({
   fetch: ["api.example.com"],
   args: { title: v.string() },
   handler: async (ctx, { title }) => {
-    const res = await ctx.fetch("https://api.example.com/orders", {
+    const resResult = await ctx.fetch("https://api.example.com/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title }),
     });
-    if (!res.ok) throw new AppError("Поставщик не принял заказ", { code: "order_rejected" });
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "order_rejected", message: "Поставщик не принял заказ" });
+    return ok();
   },
 });

@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
@@ -107,9 +108,11 @@ export function PaginationExample() {
 
 export function ListMoreExample() {
   const [limit, setLimit] = useState(20);
-  const page = useQuery(api.requests.page, { limit });
+  const pageResult = useQuery(api.requests.page, { limit });
 
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
+  if (pageResult && pageResult.isErr()) return <ErrorScreen error={pageResult.error} />;
+  const page = pageResult?.value;
   return (
     <>
       <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
@@ -124,9 +127,11 @@ export function ListMoreExample() {
 
 export function LoadMoreExample() {
   const [limit, setLimit] = useState(12);
-  const page = useQuery(api.requests.page, { limit });
+  const pageResult = useQuery(api.requests.page, { limit });
+  const page = pageResult?.isOk() ? pageResult.value : undefined;
   // Сетку рисует экран: пока грузится следующая часть, в ней прежняя, иначе экран станет короче и прокрутка уедет вверх
   const [shown, setShown] = useState(page);
+  if (pageResult && pageResult.isErr()) return <ErrorScreen error={pageResult.error} />;
   if (page && page !== shown) setShown(page);
 
   return (
@@ -195,9 +200,11 @@ export function TableSelectExample() {
 
 export function TableMoreExample() {
   const [limit, setLimit] = useState(30);
-  const page = useQuery(api.requests.page, { limit });
+  const pageResult = useQuery(api.requests.page, { limit });
 
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
+  if (pageResult && pageResult.isErr()) return <ErrorScreen error={pageResult.error} />;
+  const page = pageResult?.value;
   return (
     <Table
       ariaLabel="Заявки"

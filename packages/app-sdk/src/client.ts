@@ -1,3 +1,6 @@
+import { fetchArgs, operation, outcome, stepArgs, nextArgs } from "./outcomes.js";
+import { http, type FetchRequest } from "./http.js";
+import type { FieldsDef } from "./values.js";
 import type { PachcaDecl } from "./rights.js";
 import table from "./generated/ops.json" with { type: "json" };
 import { appsByName, appsOf, jobTargetOf, type AppsTransport, type BuiltAppsDecl } from "./apps.js";
@@ -34,11 +37,14 @@ export interface TransportCall {
 export interface TransportReply {
   status: number;
   data?: unknown;
+  retryAfter?: number;
   download?: PachcaDownload;
 }
 
 /** Одна сторона `ctx.pachca` от платформы: запрос с токеном этой стороны и файловые методы платформы. */
-export interface PachcaTransport extends PachcaFileMethods {
+export interface PachcaTransport {
+  uploadFile(file: PachcaFileInput): Promise<import("./pachca.js").PachcaUploadedFile>;
+  saveFile(args: Parameters<PachcaFileMethods["saveFile"]>[0]): Promise<import("./pachca.js").PachcaSavedFile>;
   request(call: TransportCall): Promise<TransportReply>;
 }
 
@@ -58,15 +64,15 @@ function convert(value: unknown, key: (k: string) => string, toApi: boolean, rec
   return out;
 }
 
-function errorOf(status: number, body: unknown): PachcaError {
+function errorOf(status: number, body: unknown, retryAfter?: number): PachcaError {
   const b = (body ?? {}) as { errors?: { code?: unknown; message?: unknown }[]; error?: unknown; error_description?: unknown };
   const first = Array.isArray(b.errors) ? b.errors[0] : undefined;
   const code = first?.code ?? b.error ?? `http_${status}`;
   const message = first?.message ?? b.error_description ?? `Пачка ответила ${status}`;
-  return new PachcaError(status, String(code), String(message), body);
+  return new PachcaError(status, String(code), String(message), body, retryAfter);
 }
 
-const refusal = (code: string, message: string) => Object.assign(new Error(message), { code });
+const refusal = (code: string, message: string) => Object.assign(new Error(message), { code: "platform_" + code });
 
 type Args = { path?: Record<string, unknown>; query?: Record<string, unknown>; body?: Record<string, unknown> };
 
@@ -105,7 +111,7 @@ async function call(t: PachcaTransport, row: PachcaOpRow, name: string, args: Ar
   const { body: input, file } = fileOf(row, name, args.body, files);
   const body = input === undefined ? undefined : convert(input, toSnake, true, row.bodyRecords);
   const r = await t.request({ method: row.method, path, ...(query ? { query } : {}), ...(body === undefined ? {} : { body }), ...(file ? { file } : {}) });
-  if (r.status >= 400) throw errorOf(r.status, r.data);
+  if (r.status >= 400) throw errorOf(r.status, r.data, r.retryAfter);
   if (row.binary) return r.download;
   if (r.data === "" || r.data == null) return undefined;
   return convert(r.data, toCamel, false, row.resultRecords);
@@ -121,7 +127,7 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
   for (const [name, row] of Object.entries(ops)) {
     const [section, method] = name.split(".") as [string, string];
     const label = `ctx.pachca.${side}.${name}`;
-    (sections[section] ??= {})[method] = async (args?: Args) => {
+    const invoke = async (args?: Args) => {
       if (side === "user" && row.botOnly) throw refusal("bot_only", `${label}: метод доступен только боту, вызывайте ctx.pachca.bot.${name}`);
       if (!granted(row.scope)) throw refusal("scope_missing", `${label}: добавьте "${row.scope}" в pachca.${side} объявления функции`);
       return call(t, row, label, args, files).catch((e: unknown) => {
@@ -131,6 +137,7 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
         throw e;
       });
     };
+    (sections[section] ??= {})[method] = (args?: Args) => operation(invoke(args), "pachca");
   }
   const viaPlatform =
     <A, R>(fn: (a: A) => Promise<R>) =>
@@ -142,7 +149,7 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
   const scoped =
     <A, R>(method: string, scope: string, fn: (a: A) => Promise<R>) =>
     (a: A) =>
-      granted(scope) ? fn(a) : Promise.reject(refusal("scope_missing", `ctx.pachca.${side}.${method}: добавьте "${scope}" в pachca.${side} объявления функции`));
+      granted(scope) ? operation(fn(a), "pachca") : operation(Promise.reject(refusal("scope_missing", `ctx.pachca.${side}.${method}: добавьте "${scope}" в pachca.${side} объявления функции`)));
   // Файл приложения: uuid в uploadFile читает его, saveFile пишет новый. Без files в объявлении отказ, как у ctx.files
   const upload = viaPlatform(t.uploadFile);
   const save = viaPlatform(t.saveFile);
@@ -180,6 +187,8 @@ type RawCtx = Record<string, any> & {
 };
 /** Обработчик записан методом: точка входа сборки передаёт функции, у которых `ctx` каждого вида свой. */
 interface WithHandler {
+  args?: FieldsDef;
+  verify?(req: never): unknown;
   handler(ctx: RawCtx, args: unknown): unknown;
 }
 /** Объявления, как их написал автор: в `calls`, `schedules` и `apps` ссылки. */
@@ -232,17 +241,32 @@ function schedulesOf(name: string, def: Declared, s: Record<string, (...args: an
   };
   const read = <A extends unknown[]>(run: (...args: A) => unknown) => (...args: A) => {
     if (!def.schedules?.list) throw undeclared(name, "чтения расписаний", "schedules: { list: true }");
-    return run(...args);
+    return operation(run(...args));
   };
   const manage = SCHEDULE_KINDS.has(def.kind ?? "");
   return {
     list: read(() => s.list!()),
     get: read((id: string, handler?: unknown) => s.get!(id, handler === undefined ? undefined : refName(handler))),
-    ...(manage || def.kind === "job" ? { pause: (id: string) => s.pause!(id), cancel: (id: string) => s.cancel!(id) } : {}),
+    ...(manage || def.kind === "job" ? { pause: (id: string) => operation(s.pause!(id)), cancel: (id: string) => operation(s.cancel!(id)) } : {}),
     ...(manage
-      ? { create: (input: Input) => s.create!(checked(input)), update: (id: string, input: Input) => s.update!(id, checked(input)), resume: (id: string) => s.resume!(id) }
+      ? { create: (input: Input, options?: unknown) => operation(s.create!(checked(input), options)),
+          update: (id: string, input: Input) => operation(s.update!(id, checked(input))),
+          resume: (id: string) => operation(s.resume!(id)) }
       : {}),
   };
+}
+
+interface FileTarget {
+  service: "pachca";
+  fn: "pachca.uploadFile" | "pachca.saveFile";
+  side: "bot" | "user" | "as";
+  bot?: string;
+}
+
+const transitions = new WeakSet<object>();
+function transition(description: object) {
+  if (typeof description === "object" && description !== null) transitions.add(description);
+  return description;
 }
 
 const JOB_FIELDS = ["id", "scheduleId", "step", "stepId", "attempt", "scheduledAt", "startedAt", "deadline"] as const;
@@ -251,7 +275,7 @@ const JOB_FIELDS = ["id", "scheduleId", "step", "stepId", "attempt", "scheduledA
  * `ctx.job`: поля запуска и описания следующей работы. Описания создаёт и проверяет платформа, здесь только имена: шаг из
  * `steps`, своё задание из `calls`, чужое из `apps`.
  */
-function jobOf(name: string, def: Declared, job: Record<string, any>): Record<string, unknown> {
+function jobOf(name: string, def: Declared, job: Record<string, any>, files: WeakMap<object, FileTarget>): Record<string, unknown> {
   const delay = (options: { delay?: unknown } | undefined) => ({ delay: options?.delay ?? 0 });
   const target = (ref: unknown) => {
     const other = jobTargetOf(ref);
@@ -265,9 +289,22 @@ function jobOf(name: string, def: Declared, job: Record<string, any>): Record<st
     next: (step: unknown, args: unknown, options?: { delay?: unknown }) => {
       const to = String(step);
       if (!def.steps?.includes(to)) throw refusal("invalid_transition", `${name}: шага ${to} у этого задания нет, есть ${def.steps?.join(", ") || "только вход"}`);
-      return job.next(to, args, delay(options));
+      return transition(job.next(to, nextArgs(args), delay(options)));
     },
-    call: (ref: unknown, args: unknown, options?: { delay?: unknown }) => job.call(target(ref), args, delay(options)),
+    call: (ref: unknown, args: unknown, options?: { delay?: unknown }) => {
+      if (ref === http.fetch) {
+        const input = fetchArgs(args as FetchRequest);
+        const host = fetchHost(input.url);
+        if (!host || def.type !== "action" || !hostsOf(def.fetch).includes(host)) throw undeclared(name, "хоста для http.fetch", "fetch у шага action");
+        return transition(job.call({ service: "http", fn: "http.fetch" }, input, delay(options)));
+      }
+      const file = typeof ref === "function" && files.get(ref);
+      if (file) {
+        if (file.fn === "pachca.uploadFile" && typeof args !== "string") throw new Error("Отложенный uploadFile принимает только uuid файла приложения");
+        return transition(job.call(file, file.fn === "pachca.uploadFile" ? { uuid: args } : args, delay(options)));
+      }
+      return transition(job.call(target(ref), args, delay(options)));
+    },
   });
 }
 
@@ -291,14 +328,21 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
       if (!write.has(n)) throw undeclared(name, `записи в таблицу ${n}`, `db: { write: ["${n}"] }`);
       return n;
     };
+    const query = (q: any): Record<string, unknown> => ({
+      ...(q.withIndex ? { withIndex: (...args: unknown[]) => query(q.withIndex(...args)) } : {}),
+      order: (order: string) => query(q.order(order)),
+      collect: () => operation(q.collect()),
+      take: (n: number) => operation(q.take(n)),
+      first: () => operation(q.first()),
+    });
     ctx.db = {
-      query: (t: unknown) => db.query(r(t)),
-      get: (t: unknown, id: unknown) => db.get(r(t), id),
+      query: (t: unknown) => query(db.query(r(t))),
+      get: (t: unknown, id: unknown) => operation(db.get(r(t), id)),
       ...(write.size && db.insert
         ? {
-            insert: (t: unknown, doc: unknown) => db.insert(w(t), doc),
-            patch: (t: unknown, id: unknown, f: unknown) => db.patch(w(t), id, f),
-            delete: (t: unknown, id: unknown) => db.delete(w(t), id),
+            insert: (t: unknown, doc: unknown, options?: unknown) => operation(db.insert(w(t), doc, options)),
+            patch: (t: unknown, id: unknown, f: unknown, options?: unknown) => operation(db.patch(w(t), id, f, options)),
+            delete: (t: unknown, id: unknown, options?: unknown) => operation(db.delete(w(t), id, options)),
           }
         : {}),
     };
@@ -306,10 +350,10 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
   if (raw.files && def.files) {
     const f = raw.files;
     ctx.files = {
-      url: (id: unknown, o: unknown) => f.url(id, o),
-      metadata: (id: unknown) => f.metadata(id),
+      url: (id: unknown, o: unknown) => operation(f.url(id, o)),
+      metadata: (id: unknown) => operation(f.metadata(id)),
       ...(def.files === "write" && f.generateUploadUrl
-        ? { generateUploadUrl: (i: unknown) => f.generateUploadUrl(i), delete: (id: unknown) => f.delete(id) }
+        ? { generateUploadUrl: (i: unknown) => operation(f.generateUploadUrl(i)), delete: (id: unknown) => operation(f.delete(id)) }
         : {}),
     };
   }
@@ -317,7 +361,8 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     const schedules = schedulesOf(name, def, raw.schedules);
     if (def.schedules?.list || schedules.cancel) ctx.schedules = schedules;
   }
-  if (def.kind === "job" && raw.job) ctx.job = jobOf(name, def, raw.job);
+  const files = new WeakMap<object, FileTarget>();
+  if (def.kind === "job" && raw.job) ctx.job = jobOf(name, def, raw.job, files);
   const calls = new Set(def.calls ?? []);
   // Имя читается один раз, платформе уходит новая ссылка с ним: геттер не подменит имя после проверки
   const named = (ref: unknown) => {
@@ -326,8 +371,8 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
     return Object.freeze({ _name: n });
   };
   if (calls.size && RUN_KINDS.has(def.kind ?? "") && def.type !== "mutation") {
-    if (raw.runQuery) ctx.runQuery = (ref: unknown, a: unknown) => raw.runQuery(named(ref), a);
-    if (raw.runMutation) ctx.runMutation = (ref: unknown, a: unknown) => raw.runMutation(named(ref), a);
+    if (raw.runQuery) ctx.runQuery = (ref: unknown, a: unknown) => operation(raw.runQuery(named(ref), a), "function");
+    if (raw.runMutation) ctx.runMutation = (ref: unknown, a: unknown) => operation(raw.runMutation(named(ref), a), "function");
   }
   const hosts = new Set(hostsOf(def.fetch));
   if (raw.fetch && hosts.size) {
@@ -336,24 +381,30 @@ export function declaredCtx(name: string, def: Declared, raw: RawCtx): Record<st
       const host = fetchHost(u);
       if (host === null) throw refusal("bad_url", `${name}: ctx.fetch ходит только по https://<хост>/…, адрес ${u}`);
       if (!hosts.has(host)) throw undeclared(name, `хоста ${host}`, `fetch: ["${host}"]`);
-      if (init?.signal?.aborted) return Promise.reject(init.signal.reason);
-      return raw.fetch(u, init);
+      return operation(raw.fetch(u, init));
     };
   }
   if (raw.pachca) {
     const p = raw.pachca;
+    const client = (transport: PachcaTransport, side: "bot" | "user", scopes: readonly string[], bot?: string) => {
+      const c = pachcaClient(transport, side, scopes, def.files);
+      const actor = bot ? { side: "as" as const, bot } : { side };
+      if (def.files === "write" && scopes.includes("files:read")) files.set(c.saveFile as object, { ...actor, service: "pachca", fn: "pachca.saveFile" });
+      if (def.files && scopes.includes("uploads:write")) files.set(c.uploadFile as object, { ...actor, service: "pachca", fn: "pachca.uploadFile" });
+      return c;
+    };
     const sides: Record<string, unknown> = {};
     const pachca: Record<string, unknown> = {};
     const bot = def.pachca?.bot ?? [];
     const user = def.pachca?.user ?? [];
-    if (bot.length) Object.defineProperty(pachca, "bot", { enumerable: true, get: () => (sides.bot ??= pachcaClient(p.bot, "bot", bot, def.files)) });
+    if (bot.length) Object.defineProperty(pachca, "bot", { enumerable: true, get: () => (sides.bot ??= client(p.bot, "bot", bot)) });
     if (user.length)
-      Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= pachcaClient(p.user, "user", user, def.files)) });
+      Object.defineProperty(pachca, "user", { enumerable: true, get: () => (sides.user ??= client(p.user, "user", user)) });
     if (def.pachca?.as) pachca.as = (ref: { name: string }) => {
       const key = ref.name;
       const rights = def.pachca?.as?.[key];
       if (!Array.isArray(rights) || !p.as) throw undeclared(name, `бота ${key}`, `pachca.as.${key}`);
-      return pachcaClient(p.as(key), "bot", rights, def.files);
+      return client(p.as(key), "bot", rights, key);
     };
     if (bot.length || user.length || def.pachca?.as) ctx.pachca = pachca;
   }
@@ -382,9 +433,13 @@ export function withDeclarations(name: string, { steps, ...def }: Def) {
   const wrap = (handlerName: string, { handler, ...written }: Written) => {
     const rights = declaredRights(handlerName, { ...written, handler });
     const declared = { ...rights, kind: def.kind, steps: names };
-    return { ...rights, handler: (ctx: RawCtx, args: unknown) => handler(declaredCtx(handlerName, declared, ctx) as RawCtx, args) };
+    return { ...rights, handler: async (ctx: RawCtx, args: unknown) => {
+      const input = handlerName === name ? args : stepArgs(written.args, args);
+      const result = await handler(declaredCtx(handlerName, declared, ctx) as RawCtx, input);
+      return result && typeof result === "object" && transitions.has(result) ? result : outcome(result);
+    } };
   };
-  return { ...def, ...wrap(name, def), ...(steps ? { steps: Object.fromEntries(names.map((step) => [step, wrap(`${name}, шаг ${step}`, steps[step]!)])) } : {}) };
+  return { ...def, ...wrap(name, def), ...(def.verify ? { verify: (req: never) => outcome(def.verify!(req)) } : {}), ...(steps ? { steps: Object.fromEntries(names.map((step) => [step, wrap(`${name}, шаг ${step}`, steps[step]!)])) } : {}) };
 }
 
 export { bindApps, registerContracts } from "./apps.js";

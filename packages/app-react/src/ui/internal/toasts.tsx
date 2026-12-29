@@ -4,6 +4,7 @@ import { errorText } from "../errorText.js";
 import type { IconName } from "../icons.js";
 import type { ToastOptions } from "../toast.js";
 import { cx } from "./cx.js";
+import { checkResult } from "./result.js";
 import { mountPart } from "./host.js";
 
 interface ToastData {
@@ -169,6 +170,7 @@ function Toast({ toast }: { toast: ToastData }) {
               close(toast.id);
               Promise.resolve()
                 .then(onClick)
+                .then(checkResult)
                 .catch(reportError);
             }}
           >

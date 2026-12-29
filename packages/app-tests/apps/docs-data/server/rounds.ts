@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query } from "../_generated/server";
 
@@ -12,9 +12,12 @@ export const start = mutation({
   args: {},
   handler: async (ctx) => {
     const endsAt = Date.now() + ROUND_MS;
-    const id = await ctx.db.insert("rounds", { endsAt, answers: 0, done: false });
-    await ctx.schedules.create({ name: "Закрыть раунд", as: "bot", handler: internal.rounds.finish, args: { id }, at: endsAt });
-    return id;
+    const idResult = await ctx.db.insert("rounds", { endsAt, answers: 0, done: false });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    const createResult = await ctx.schedules.create({ name: "Закрыть раунд", as: "bot", handler: internal.rounds.finish, args: { id }, at: endsAt });
+    if (createResult.isErr()) return err(createResult.error);
+    return ok(id);
   },
 });
 
@@ -24,8 +27,8 @@ export const current = query({
   db: { read: ["rounds"] },
   args: {},
   handler: async (ctx) => {
-    const round = await ctx.db.query("rounds").order("desc").first();
-    return round && { id: round._id, endsAt: round.endsAt, done: round.done, now: Date.now() };
+    const round = await ctx.db.query("rounds").order("desc").first().unwrapOr(null);
+    return ok(round && { id: round._id, endsAt: round.endsAt, done: round.done, now: Date.now() });
   },
 });
 
@@ -35,9 +38,11 @@ export const answer = mutation({
   db: { write: ["rounds"] },
   args: { id: v.id("rounds") },
   handler: async (ctx, { id }) => {
-    const round = await ctx.db.get("rounds", id);
-    if (!round || Date.now() > round.endsAt) throw new AppError("Время вышло", { code: "late", status: 409 });
-    await ctx.db.patch("rounds", id, { answers: round.answers + 1 });
+    const round = await ctx.db.get("rounds", id).unwrapOr(null);
+    if (!round || Date.now() > round.endsAt) return err({ code: "late", status: 409, message: "Время вышло" });
+    const patchResult = await ctx.db.patch("rounds", id, { answers: round.answers + 1 });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -46,7 +51,9 @@ export const finish = job({
   type: "mutation",
   db: { write: ["rounds"] },
   args: { id: v.id("rounds") },
-  handler: async (ctx, { id }): Promise<void> => {
-    await ctx.db.patch("rounds", id, { done: true });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const patchResult = await ctx.db.patch("rounds", id, { done: true });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });

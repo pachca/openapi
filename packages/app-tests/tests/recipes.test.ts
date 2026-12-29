@@ -448,7 +448,7 @@ describe('рассылка с согласованием', () => {
   test('связи нет долго: рассылка останавливается, неизвестны трое, исход записывает сотрудник', async () => {
     let down = true;
     const { app, id, to, states, state, approve } = await prepared(users(101, 130), () => {
-      if (down) throw new Error('соединение оборвалось');
+      if (down) throw Object.assign(new Error('соединение оборвалось'), { code: 'network' });
       return 201;
     });
     await approve();
@@ -471,7 +471,7 @@ describe('рассылка с согласованием', () => {
 
   test('остановленную продолжили, а связи всё нет: неизвестных ещё трое, дальше её возвращают автору или правят', async () => {
     const { app, id, states, state, mailing, approve } = await prepared(users(101, 130), () => {
-      throw new Error('соединение оборвалось');
+      throw Object.assign(new Error('соединение оборвалось'), { code: 'network' });
     });
     await approve();
     await app.pass(HOUR);

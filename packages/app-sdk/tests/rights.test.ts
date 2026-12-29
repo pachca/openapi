@@ -21,11 +21,11 @@ type Access =
   | { run: 'runQuery' | 'runMutation' | 'create' | 'cancel' | 'list' | 'get'; target: string; owner?: string }
   | { caller: 'ui' | 'api' | 'event'; audiences: string[]; visible?: boolean };
 type FetchDecl = string | { connection: string } | { connector: string };
-type Code = 'undeclared' | 'bad_url' | 'scope_missing' | 'bot_only' | 'absent' | CallerCode;
+type Code = 'platform_undeclared' | 'platform_bad_url' | 'platform_scope_missing' | 'platform_bot_only' | 'platform_absent' | CallerCode;
 /** Отказы вызова: их применяет шлюз платформы (Go), SDK их не видит. */
-type CallerCode = 'caller_forbidden' | 'not_in_audience' | 'unknown_function';
-const SDK_CODES = new Set(['undeclared', 'bad_url', 'scope_missing', 'bot_only', 'absent']);
-const CALLER_CODES = new Set<string>(['caller_forbidden', 'not_in_audience', 'unknown_function']);
+type CallerCode = 'platform_caller_forbidden' | 'platform_not_in_audience' | 'platform_unknown_function';
+const SDK_CODES = new Set(['platform_undeclared', 'platform_bad_url', 'platform_scope_missing', 'platform_bot_only', 'platform_absent']);
+const CALLER_CODES = new Set<string>(['platform_caller_forbidden', 'platform_not_in_audience', 'platform_unknown_function']);
 type Case = { name: string; function: Omit<BuiltFunction, 'fetch'> & { fetch?: FetchDecl[] }; access: Access; allow: boolean; code?: Code; answer?: unknown; sdk?: false };
 
 const cases = rights.cases as unknown as Case[];
@@ -86,9 +86,9 @@ test('каталог: у каждого отказа вызова и каждо�
 });
 
 test('отказы обёртки ctx и вызова: коды из errors.json и pachca-transport.json', () => {
-  expect([errors.client.undeclared, errors.client.bad_url, errors.pachca.scope_missing]).toEqual([0, 0, 403]);
-  expect(transport.refusals.map((r) => r.code)).toContain('bot_only');
-  expect([errors.function.caller_forbidden, errors.function.not_in_audience, errors.function.unknown_function]).toEqual([403, 403, 404]);
+  expect([errors.client.platform_undeclared, errors.client.platform_bad_url, errors.pachca.platform_scope_missing]).toEqual([0, 0, 403]);
+  expect(transport.refusals.map((r) => r.code)).toContain('platform_bot_only');
+  expect([errors.function.platform_caller_forbidden, errors.function.platform_not_in_audience, errors.function.platform_unknown_function]).toEqual([403, 403, 404]);
 });
 
 // Обёртка ctx: сырой ctx платформы с каждым методом, обращение по объявлению
@@ -175,12 +175,12 @@ describe('обёртка ctx (rights.json)', () => {
         () => 'allow',
         (e: unknown) => {
           // TypeError это обращение к части ctx, которой нет: только для absent, и части правда нет
-          if (e instanceof TypeError) return missing(ctx, partOf(c.access)) ? 'absent' : `TypeError: ${e.message}`;
+          if (e instanceof TypeError) return missing(ctx, partOf(c.access)) ? 'platform_absent' : `TypeError: ${e.message}`;
           return String((e as { code?: string }).code ?? e);
         }
       );
     expect(result, c.name).toBe(c.allow ? 'allow' : c.code);
-    if (c.code === 'absent') expect(missing(ctx, partOf(c.access)), `${c.name}: части ${partOf(c.access).join('.')} нет`).toBe(true);
+    if (c.code === 'platform_absent') expect(missing(ctx, partOf(c.access)), `${c.name}: части ${partOf(c.access).join('.')} нет`).toBe(true);
     expect(seen.length > 0, `${c.name}: обращение дошло до платформы`).toBe(c.allow);
   });
 });
@@ -203,10 +203,13 @@ describe('обёртка ctx: проверенное значение уходи
   test('ctx.fetch: сигнал отмены уходит платформе, с отменённым запроса нет', async () => {
     const { raw, args } = rawCtx();
     const ctx: any = declaredCtx('c.f', fn({ kind: 'action', fetch: ['api.example.com'] }), raw);
+    const send = raw.fetch;
+    raw.fetch = (url, init: any) => init.signal.aborted
+      ? Promise.reject({ code: 'platform_canceled', message: 'Операция отменена' }) : send(url, init);
     const { signal } = new AbortController();
     await ctx.fetch('https://api.example.com/x', { signal });
     expect(args[0]![1]).toMatchObject({ signal });
-    await expect(ctx.fetch('https://api.example.com/x', { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
+    expect((await ctx.fetch('https://api.example.com/x', { signal: AbortSignal.abort() })).error.code).toBe('platform_canceled');
     expect(args).toHaveLength(1);
   });
 
@@ -292,7 +295,7 @@ function tsAccess(a: Access): string {
 describe('типы ctx (rights.json)', () => {
   const typed = cases.filter(inSdk);
   const header = [
-    'import { audience, connection, connector, createFunctions, defineSchema, defineTable, v, type FunctionRef, type Id } from "../../src/server.ts";',
+    'import { ok, audience, connection, connector, createFunctions, defineSchema, defineTable, v, type FunctionRef, type Id } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${rights.tables.map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `type Names = ${Object.keys(rights.targets).map((n) => JSON.stringify(n)).join(' | ')};`,
@@ -307,7 +310,7 @@ describe('типы ctx (rights.json)', () => {
     'void [query, mutation, action, job, webhook, pachcaEvent];',
   ];
   const t = typecheck('rights', header, typed.map((c, i) => {
-    const [head, tail] = declaration(c, 'async (ctx) => { ACCESS }', '{}').split('ACCESS') as [string, string];
+    const [head, tail] = declaration(c, 'async (ctx) => { ACCESS return ok(); }', 'ok()').split('ACCESS') as [string, string];
     return [`export const case${i} = ${head}`, `  ${tsAccess(c.access)};`, `${tail};`];
   }));
 
@@ -318,7 +321,7 @@ describe('типы ctx (rights.json)', () => {
   // Сценарии вызова применяет только платформа, но их объявления пишутся в коде и компилируются
   const callers = cases.filter((c) => 'caller' in c.access);
   const d = typecheck('rights-callers', header, callers.map((c, i) => {
-    const result = c.function.returns ? '1' : '{}';
+    const result = c.function.returns ? 'ok(1)' : 'ok()';
     return [`export const case${i} = ${declaration(c, `async () => ${result}`, result)};`];
   }));
   test.each(callers.map((c, i) => [c.name, i] as const))('объявление вызова компилируется: %s', (_, i) => {

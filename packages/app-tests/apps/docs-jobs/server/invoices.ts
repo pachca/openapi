@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { ok, err, v } from "@pachca/app-sdk/server";
 import { job, query } from "../_generated/server";
 import { exampleApi } from "./lib/api";
 
@@ -8,7 +8,7 @@ export const list = query({
   db: { read: ["invoices"] },
   args: {},
   handler: async (ctx) => {
-    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return [];
+    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return ok([]);
     return ctx.db.query("invoices").order("desc").take(100);
   },
 });
@@ -22,11 +22,11 @@ export const pay = job({
   returns: v.null(),
   handler: async (ctx, args) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
-      throw new AppError("Оплачивать счета может администратор", { code: "forbidden", status: 403 });
+      return err({ code: "forbidden", status: 403, message: "Оплачивать счета может администратор" });
     }
-    const invoice = await ctx.db.get("invoices", args.invoice);
-    if (!invoice) throw new AppError("Счёта нет", { code: "not_found", status: 404 });
-    if (invoice.paid) throw new AppError("Счёт уже оплачен", { code: "paid", status: 409 });
+    const invoice = await ctx.db.get("invoices", args.invoice).unwrapOr(null);
+    if (!invoice) return err({ code: "not_found", status: 404, message: "Счёта нет" });
+    if (invoice.paid) return err({ code: "paid", status: 409, message: "Счёт уже оплачен" });
     return ctx.job.next("charge", { invoice: args.invoice, sum: invoice.sum });
   },
   steps: {
@@ -36,7 +36,7 @@ export const pay = job({
       fetch: [exampleApi],
       args: { invoice: v.id("invoices"), sum: v.number() },
       handler: async (ctx, args) => {
-        const res = await ctx.fetch("https://api.example.com/payments", {
+        const resResult = await ctx.fetch("https://api.example.com/payments", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -45,7 +45,9 @@ export const pay = job({
           },
           body: JSON.stringify({ sum: args.sum }),
         });
-        if (!res.ok) throw new AppError("Платёж не прошёл", { code: "payment_rejected" });
+        if (resResult.isErr()) return err(resResult.error);
+        const res = resResult.value;
+        if (!res.ok) return err({ code: "payment_rejected", message: "Платёж не прошёл" });
         return ctx.job.next("save", { invoice: args.invoice });
       },
     },
@@ -55,8 +57,9 @@ export const pay = job({
       db: { write: ["invoices"] },
       args: { invoice: v.id("invoices") },
       handler: async (ctx, args) => {
-        await ctx.db.patch("invoices", args.invoice, { paid: true });
-        return null;
+        const patchResult = await ctx.db.patch("invoices", args.invoice, { paid: true });
+        if (patchResult.isErr()) return err(patchResult.error);
+        return ok(null);
       },
     },
   },

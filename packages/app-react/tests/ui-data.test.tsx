@@ -7,6 +7,7 @@ import { Avatar } from "../src/ui/Avatar.tsx";
 import { AvatarGroup } from "../src/ui/AvatarGroup.tsx";
 import { Counter } from "../src/ui/Counter.tsx";
 import { Banner } from "../src/ui/Banner.tsx";
+import { err } from "@pachca/app-sdk";
 import { Board } from "../src/ui/Board.tsx";
 import { BoardCard } from "../src/ui/BoardCard.tsx";
 import { Dot } from "../src/ui/Dot.tsx";
@@ -454,10 +455,10 @@ test("ErrorScreen: отказ своим текстом и без повтора
   expect(said()).toEqual(["Раздел доступен только руководителям", null]);
   await render(<ErrorScreen error={new FunctionError(404, "not_found", "Заявки нет")} onRetry={onRetry} />);
   expect(said()).toEqual(["Заявки нет", null]);
-  await render(<ErrorScreen error={new FunctionError(409, "version_changed", "outdated")} onRetry={onRetry} />);
+  await render(<ErrorScreen error={new FunctionError(409, "platform_version_changed", "outdated")} onRetry={onRetry} />);
   expect(said()).toEqual(["Вышла новая версия. Перезагрузите приложение", null]);
   // Частота и сбой проходят со второго раза
-  await render(<ErrorScreen error={new FunctionError(429, "rate_limited", "Too many")} onRetry={onRetry} />);
+  await render(<ErrorScreen error={new FunctionError(429, "platform_rate_limited", "Too many")} onRetry={onRetry} />);
   expect(said()).toEqual(["Слишком часто. Повторите через несколько секунд", "Попробовать снова"]);
   await render(<ErrorScreen error={new FunctionError(500, "function_error", "boom at line 3")} onRetry={onRetry} />);
   expect(said()).toEqual(["Откройте приложение заново или попробуйте позже", "Попробовать снова"]);
@@ -761,6 +762,14 @@ test("Board: отказ возвращает карточку и показыв�
   await moving.reject();
   expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
   expect(toasts()).toEqual(["Не получилось. Повторите"]);
+  expect(said()).toBe("");
+});
+
+test("Board: err из onMove откатывает перенос и показывает причину отказа", async () => {
+  await render(<Desk onMove={async () => err({ code: "locked", message: "Карточка заблокирована" })} />);
+  await drag("Кофе", "Готово");
+  expect(where()).toEqual(["Новые Ноутбуки Кофе", "В работе", "Готово Стулья"]);
+  expect(toasts()).toEqual(["Карточка заблокирована"]);
   expect(said()).toBe("");
 });
 

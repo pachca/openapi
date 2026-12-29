@@ -271,7 +271,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `callers: { ui: true, api: true }`, понятный `docs`, `args` с пояснениями и обязательный `returns`. Токену вызывающего нужно право
   `app_functions:read` для `query` или `app_functions:use` для остальных. Подробно: https://dev.pachca.com/guides/apps/external-api.md.
 - `audiences`: аудитории, экспорты `export const admins = audience({ name: "Администраторы", docs: "Кто…" })` в `server/` (не больше 10), состав задают владелец и администраторы: `pachca apps update-audience <id> <имя> --rules '[{"roles":["admin"]}]'`, смотрят `pachca apps list-audiences <id>`.
-  Бывает у открытых функций, `widget` и `pachcaEvent`, без поля функция открыта всем, кому открыто приложение, иначе отказ `not_in_audience`.
+  Бывает у открытых функций, `widget` и `pachcaEvent`, без поля функция открыта всем, кому открыто приложение, иначе отказ `platform_not_in_audience`.
   Функция зовёт только функции, открытые всем её вызывающим (аудитории вызывающей входят в аудитории вызываемой), `check`
   подскажет исправление. Проверки по данным («только автор») аудитории не заменяют. В `ctx.actor.audiences` имена экспортов (`"admins"`), запрос
   отдаёт по ним экрану, что показать. Состав новой аудитории пуст и для автора: задайте его сразу после первой загрузки, до проверки.
@@ -302,18 +302,22 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   предупреждением. Уберите его: лишнее право человек всё равно подтверждает. Прав «на всякий случай» не объявляйте.
 
 - Вызов, `ctx.runMutation` и задание платформа проверяет до обработчика: неверный тип, нет обязательного поля или лишнее поле дают
-  `invalid_args` с путём к полю (`text: ожидается string, получено number`). Задан `returns`: проверит и результат, несовпадение это
-  ошибка автора (`invalid_result`, 500, мутация откатывается). Тот же код у результата запроса, мутации и действия
-  больше 1 МБ: большой список отдавайте частями. У `job` это `result_too_large`: запишите данные в базу и верните id.
-- Ограничения по значению (длина, диапазон, набор значений) в типах пока не выразить: проверяйте в обработчике и бросайте `AppError`.
+  `platform_invalid_args` с путём к полю (`text: ожидается string, получено number`). Задан `returns`: проверит и результат, несовпадение это
+  ошибка автора (`platform_invalid_result`, 500, мутация откатывается). Тот же код у результата запроса, мутации и действия
+  больше 2 МиБ: большой список отдавайте частями. У `job` это `platform_result_too_large`: запишите данные в базу и верните id.
+- Обработчик возвращает `Result` из `@pachca/app-sdk/server`. Успех — `return ok(value)`, без значения — `return ok()` (результат `null`). В задании возможен и переход `ctx.job.next` или `ctx.job.call`.
+  Операции базы, файлов и расписаний, `ctx.fetch`, `ctx.pachca`, вызовы функций и других приложений возвращают `ResultAsync`. Прямой результат можно вернуть как есть.
+  Когда он нужен в коде, проверьте `const row = await ctx.db.get("notes", id)`, затем `if (row.isErr()) return err(row.error)`. Документ или `null` в `row.value`.
+  Отказ из вспомогательной функции тоже передайте вызывающему. Учитывайте его до изменения состояния экрана или следующего действия.
+- Ограничения по значению (длина, диапазон, набор значений) в типах пока не выразить: проверяйте в обработчике и возвращайте `err({ code, message })`.
 - `query`: только чтение, `ctx.db.query(table).withIndex(name, q => q.eq(field, v)).order("desc").collect()|take(n)|first()`,
   `ctx.db.get(table, id)`. Фронт держит его живым (`useQuery`), платформа перезапускает при изменении данных. `Date.now()` в запросе это
   текущее время, но само его ход запрос не перезапускает: для таймера отдайте `{ endsAt, now: Date.now() }`, секунды считает экран. Списку, который
   растёт, ставьте предел: `take(100)`, а не `collect()`. Перед `q.eq` убедитесь, что значение есть: сначала
-  `if (!ctx.actor) throw new AppError(…)`, потом `q.eq("owner", ctx.actor.id)`, без `ctx.actor?.id` и `?? ""`.
-- `mutation`: одна транзакция, не дольше 2 секунд. `ctx.db.insert`, `patch`, `delete` и чтение. Ошибка откатывает всё. Мутации идут
+  `if (!ctx.actor) return err({ code: "unauthorized", message: "Войдите в Пачку", status: 401 })`, потом `q.eq("owner", ctx.actor.id)`, без `ctx.actor?.id` и `?? ""`.
+- `mutation`: одна транзакция, не дольше 2 секунд. `ctx.db.insert`, `patch`, `delete` и чтение. Возврат `err` и сбой откатывают всё. Даже если вернуть `ok`, отказ записи или постановки откатит транзакцию с `platform_transaction_rolled_back`. Только для необязательной записи передайте последним аргументом `{ rollback: false }` и обработайте её отказ. Мутации идут
   параллельно: если за время мутации данные поменяла другая, платформа откатывает её и выполняет заново (до 8 попыток, потом
-  клиент получит `conflict`). Поэтому мутация зависит только от аргументов и базы: `Date.now()` и `new Date()` дают время начала
+  клиент получит `platform_conflict`). Поэтому мутация зависит только от аргументов и базы: `Date.now()` и `new Date()` дают время начала
   попытки (одно на мутацию, с ним же пишется `_creationTime`), `Math.random()` годится для простых случайных значений, а
   `crypto.getRandomValues` и `crypto.randomUUID` бросают `nondeterministic`: ключ или токен создайте в действии и передайте
   аргументом. Ловить ошибку конфликта незачем: попытка всё равно перезапустится.
@@ -324,33 +328,37 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   (по `pachca` функции, см. ниже), `ctx.runQuery` и `ctx.runMutation` (с `calls`). Глобальный `fetch` наружу не ходит.
   Тело `ctx.fetch` это строка, байты, `Blob`, `FormData` или `URLSearchParams`, ответ приходит целиком: `text()`, `json()`,
   `arrayBuffer()`, `blob()`. Модели зовите через AI SDK (`ai`, `@ai-sdk/openai-compatible`): в `createOpenAICompatible` передайте
-  `fetch: (url, init) => ctx.fetch(…)`, ключ добавит подключение, `generateText` работает, `streamText` нет.
+  адаптер `fetch`, который проверяет результат `ctx.fetch` и возвращает `Response`, ключ добавит подключение, `generateText` работает, `streamText` нет.
 - `ctx.pachca.bot` от бота приложения, `ctx.pachca.user` от имени сотрудника после его согласия. Методы с типами и JSDoc (описание,
   скоуп) в установленном `@pachca/app-sdk`: `ctx.pachca.<раздел>.<метод>`, имена как в `@pachca/sdk`. Аргументы как в API, один
   объект `{ path, query, body }` в camelCase (SDK переводит в snake_case и обратно). Ответ как в API, целиком: `{ data }`, у списков
   `{ data, meta }` (курсор в `meta.paginate.nextPage`), пустой это `undefined`.
   ```ts
-  const { data: message } = await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: chatId, content: "Готово" } } });
-  const { data } = await ctx.pachca.user.chats.listChats({ query: { personal: false, limit: 50 } }); // без личных чатов: у них пустое название
+  const sent = await ctx.pachca.bot.messages.createMessage({ body: { message: { entityId: chatId, content: "Готово" } } });
+  if (sent.isErr()) return err(sent.error);
+  const message = sent.value.data;
+  const chats = await ctx.pachca.user.chats.listChats({ query: { personal: false, limit: 50 } }); // без личных чатов: у них пустое название
+  if (chats.isErr()) return err(chats.error);
+  const { data } = chats.value;
   ```
   Метод без скоупа в `pachca.<сторона>` функции не компилируется, ошибка скажет, что добавить. Обход типов не поможет: вызов
-  откажет до запроса кодом `scope_missing`, права токена проверяет Пачка. Методов только для бота (`roles: bot`) у `user` нет. Метод,
+  откажет до запроса кодом `platform_scope_missing`, права токена проверяет Пачка. Методов только для бота (`roles: bot`) у `user` нет. Метод,
   который роль сотрудника не позволяет (`ctx.actor.role`, роли в JSDoc), Пачка отклонит: `PachcaError` с `role_forbidden`. Отказ Пачки это `PachcaError` из `@pachca/app-sdk/server`
   (`e.status`, `e.code`: `insufficient_scope`, `not_found`…). Ответ больше 5 МБ не приходит, вызов откажет с кодом
-  `response_too_large`: запрашивайте страницами (`limit`, `cursor`).
+  `platform_response_too_large`: запрашивайте страницами (`limit`, `cursor`).
   Файлы: поле формы (`image` у загрузки аватара) принимает uuid файла приложения или `{ data, name, contentType? }` (байты, `Blob`,
   поток), `files.downloadFile` отдаёт `{ name, contentType, size, body, arrayBuffer(), text() }` потоком. Без методов API:
   `ctx.pachca.<сторона>.uploadFile(файл)` (скоуп `uploads:write`, для uuid файла приложения ещё `files: "read"`) загружает файл в
   Пачку и даёт `{ key, name, size, fileType }` для `files` сообщения, `ctx.pachca.<сторона>.saveFile({ id, target? })` (скоуп
   `files:read` и `files: "write"`) кладёт вложение Пачки сразу в файлы
-  приложения и даёт `{ id, name, size, contentType }` (`id` для `v.file()`). Файл через `ctx.pachca` до 32 МБ, отказ это `file_too_large`.
+  приложения и даёт `{ id, name, size, contentType }` (`id` для `v.file()`). Файл через `ctx.pachca` до 32 МБ, отказ это `platform_file_too_large`.
 - `job`: долгая работа и внешний вызов, который что-то меняет (письмо, платёж, запись в CRM). Мутация при обрыве связи выполняется
-  ровно один раз и по порядку, действие не больше одного раза (клиент получит `connection_lost`, не узнав исхода): `action` для поиска
+  ровно один раз и по порядку, действие не больше одного раза (клиент получит `platform_connection_lost`, не узнав исхода): `action` для поиска
   и других вызовов, чей повтор безвреден, в остальных случаях и когда нужен исход `job`. Клиент сразу получает номер запуска, упавшее
   задание само не повторяется (повтор это новый запуск). `type: "action"` ходит в сеть и API Пачки, с базой работает через `calls`,
   `type: "mutation"` это транзакция с `db` без сети. `ctx.actor` это сотрудник, который запустил задание или поставил его от своего
-  имени, у заданий бота `null`. `throw new AppError("текст", { code })` доходит до клиента кодом и текстом, другая ошибка получает
-  `job_failed` без подробностей (они в журнале).
+  имени, у заданий бота `null`. `return err({ code, message: "текст" })` доходит до клиента кодом и текстом, другая ошибка получает
+  `platform_job_failed` без подробностей (они в журнале).
   ```ts
   export const send = job({
     docs: "Отправляет письмо в офис и запоминает его номер",
@@ -360,8 +368,10 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     args: { text: v.string() },
     returns: v.null(),
     handler: async (ctx, { text }) => {
-      const res = await ctx.fetch("https://api.mail.example/send", { method: "POST", body: JSON.stringify({ to: "office@mail.example", text }) });
-      if (!res.ok) throw new AppError("Почта не приняла письмо", { code: "mail_rejected" });
+      const response = await ctx.fetch("https://api.mail.example/send", { method: "POST", body: JSON.stringify({ to: "office@mail.example", text }) });
+      if (response.isErr()) return err(response.error);
+      const res = response.value;
+      if (!res.ok) return err({ code: "mail_rejected", message: "Почта не приняла письмо" });
       return ctx.job.next("save", { text, mail: ((await res.json()) as { id: string }).id });
     },
     steps: {
@@ -371,8 +381,9 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
         db: { write: ["letters"] },
         args: { text: v.string(), mail: v.string() },
         handler: async (ctx, letter) => {
-          await ctx.db.insert("letters", letter);
-          return null;
+          const saved = await ctx.db.insert("letters", letter);
+          if (saved.isErr()) return err(saved.error);
+          return ok();
         },
       },
     },
@@ -382,11 +393,14 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   всё задание. `return ctx.job.next("шаг", args, { delay })` переходит к шагу, без `return` ничего не произойдёт. На вход вернуться
   нельзя, а шаг может вернуть сам себя: так читают страницы (`{ cursor }`) и обходят таблицу порциями.
   `return ctx.job.call(internal.reports.collect, args)` выполняет другое задание из `calls` и отдаёт его итог как свой, а в одном поле
-  аргументов `next` отдаёт итог шагу: `ctx.job.next("save", { month, total: ctx.job.call(internal.reports.collect, { month }) })`. Весь
+  аргументов `next` отдаёт итог шагу: `ctx.job.next("save", { month, total: ctx.job.call(internal.reports.collect, { month }) })`. Для этого поля объявите `total: v.result(v.number())` и проверьте `total.isErr()` перед чтением `total.value`. Весь
   запуск с шагами, задержками и вложенными заданиями укладывается в 10 минут, крайний срок в `ctx.job.deadline`, ещё в `ctx.job` есть
   `id`, `step`, `attempt` и `scheduledAt`. Подробно: https://dev.pachca.com/guides/apps/jobs.md.
+- Каждый обработчик, включая шаг задания, работает до пяти секунд. Для долгого HTTP в `job` верните `ctx.job.next("receive", { reply: ctx.job.call(http.fetch, request) })`.
+  Импортируйте `http` из `@pachca/app-sdk/server`. Отправляющий шаг объявляет хост в `fetch`, принимающий задаёт `reply: v.result(v.fetchResponse())`. Проверьте `reply.isErr()`, затем `reply.value.ok`.
+  Запрос и ответ до 2 МиБ каждый. Срок по умолчанию равен остатку запуска, его можно сократить через `request.timeout` в миллисекундах.
 - Фронт запускает задание хуком `useJob(api.mail.send)`: `start(args)`, живой `state` (`starting`, `pending`, `running`, `success`,
-  `failed`, `canceled`), `step` и `phase` (`running`, `ready`, `waiting`), `result`, `error` (`{ code, message }`) и `cancel()`. Видит и
+  `failed`, `canceled`, `missing` для отсутствующей записи), `step` и `phase` (`running`, `ready`, `waiting`), `result`, `error` (`{ code, message }`) и `cancel()`. Видит и
   отменяет задание только запустивший: следующий шаг уже не начнётся, сделанное остаётся. Номер хук помнит в `localStorage`: после
   перезагрузки статус и результат видны до `reset()` или нового `start` (мест запуска несколько: `useJob(ref, { key: "send:" + id })`).
   Запуски всех сотрудников лежат в таблице `_scheduled` вместе с аргументами и результатами: запрос с `db: { read: ["_scheduled"] }`
@@ -430,8 +444,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   других приложений). Вход начинает фронт: `useConnector("sentry")` из
   `@pachca/app-react` (`status`: `loading`, `unconfigured`, `disconnected`, `connected`, `error`; `prepare()` готовит адрес
   входа, `url` показывают кнопкой `<Button href={url}>`, из кода окно не открыть; `disconnect()`). Без входа
-  `ctx.fetch` к хосту коннектора бросает ошибку с `code` `connector_consent_required`: поймайте её и верните экрану своим
-  `AppError`, чтобы он показал вход. Личный коннектор доступен в `action` и `job` с правами сотрудника.
+  `ctx.fetch` к хосту коннектора возвращает `err` с кодом `platform_connector_consent_required`. Верните экрану свой отказ через `err`, чтобы он показал вход. Личный коннектор доступен в `action` и `job` с правами сотрудника.
 - Регулярная работа, одна на приложение, это экспорт в `server/`, она начинает идти с загрузкой версии:
   `export const morning = cron({ name: "Утренняя сводка", as: "bot", handler: internal.digest.post, args: {}, cron: "0 6 * * 1-5" })`
   (`cron` из `@pachca/app-sdk/server`, вместо `cron` бывает `interval` в миллисекундах). Время всегда в UTC: 06:00 это 09:00 по Москве.
@@ -446,17 +459,17 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   чем менять общее. Личное другого сотрудника отвечает как отсутствующее, `null` у `get` и `false` у остальных. `initiatorId` это сотрудник,
   чьё действие создало расписание (как `ctx.actor.id`, `null` у `cron` и вебхука), чужая правка его не меняет, «мои» отбирайте по нему
   сами. `list()` отдаёт сводку без аргументов, `get(id)` ещё и `args` (`unknown`), `get(id, internal.remind.send)` с типом задания. Если
-  расписание запускает другое задание или аргументы не подходят, `get` бросает ошибку с кодом `incompatible`.
+  расписание запускает другое задание или аргументы не подходят, `get` возвращает `err` с кодом `platform_incompatible`.
 - Расписание помнит имя функции, которая его поставила, и имя задания. Загрузка версии очередь не трогает: если к сроку одной из функций
-  нет или аргументы не подходят, запуск получит `incompatible`, а расписание отменится. До срока это исправляет загрузка с прежним именем
+  нет или аргументы не подходят, запуск получит `platform_incompatible`, а расписание отменится. До срока это исправляет загрузка с прежним именем
   или аргументами. `cron`, убранный из кода, прекращается сразу. Когда сотрудник отзывает доступ приложения или токен, его личные
   расписания отменяются навсегда, новое согласие их не вернёт. Если заданию не хватает новых прав, расписание ждёт согласия.
 - Из `job` новую независимую работу не поставить ни прямо, ни через мутацию из `calls`: продолжение это `next` или `call`, а `pause` и
   `cancel` работают и там.
-- Ожидаемый отказ (не найдено, уже занято, нельзя) бросайте как `throw new AppError("текст", { code: "taken", status: 409 })`
+- Ожидаемый отказ (не найдено, уже занято, нельзя) возвращайте как `return err({ code: "taken", message: "Время занято", status: 409 })`
   из `@pachca/app-sdk/server`: клиент получает 4xx с `code` и `message`, мутация откатывается. Текст читает сотрудник: что случилось
-  и что делать дальше. `status` только 400-499 (по умолчанию 400). Обычный `throw new Error(...)` это сбой: клиент получает
-  `function_error`, 500 и текст как есть, тайное в него не кладите. Компоненты покажут вместо него общую фразу.
+  и что делать дальше. Префикс `platform_` зарезервирован, для своих кодов его не используйте. `status` только 400-499 (по умолчанию 400). Обычный `throw new Error(...)` это сбой: клиент получает
+  `platform_function_error` и статус 500. Подробности оставьте в журнале. Компоненты покажут вместо него общую фразу.
 - Данные и действия другого приложения Пачки берите вызовом его функции, а не копией и не `ctx.fetch`. Его автор открывает функцию
   полем `callers: { api: true }`. В корне проекта создайте `apps.ts` с id из ссылки на приложение.
   ```ts
@@ -467,16 +480,18 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   ```ts
   import { reportsApp } from "../apps";
   // apps: { user: [reportsApp.sales.month], bot: [reportsApp.sales.refresh] } в объявлении функции
-  const { total } = await ctx.apps(reportsApp).user.sales.month({ month });
-  await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
+  const sales = await ctx.apps(reportsApp).user.sales.month({ month });
+  if (sales.isErr()) return err(sales.error);
+  const { total } = sales.value;
+  const refresh = await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
+  if (refresh.isErr()) return err(refresh.error);
   ```
   `user` от имени сотрудника, который вызвал функцию, `bot` от бота вашего приложения. Права проверяет то приложение на каждом вызове:
   сотруднику или боту должны быть открыты оно само и аудитории функции. Боту доступ дают поимённо: объявите вызов и выполните
   `npx pachca-app check`, он печатает для функций бота готовые команды `pachca apps update-access` и `update-audience`. Выполняйте их
   только с согласия человека и до первой публикации. Бот появляется при создании приложения.
   Задание другого приложения из `job` ждут вложенным вызовом, `return ctx.job.call(ctx.apps(reportsApp).bot.reports.build, { day })`, и
-  получают его результат. Вне `job` бот только запускает его и получает номер. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), непойманный станет
-  `function_error`. При расширении прав запросите согласие в исходном приложении. Если результат внешнего вызова неизвестен, повтор
+  получают его результат. Вне `job` бот только запускает его и получает номер. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), его код доступен в `result.error.code`. При расширении прав запросите согласие в исходном приложении. Если результат внешнего вызова неизвестен, повтор
   делайте с тем же `idempotencyKey`, он действует 10 минут, а «раз в день» обеспечивает само вызываемое приложение своей записью.
   Расписание держите в одном из двух приложений. Вызов длится до 5 секунд, вернуться по кругу в функцию, которая ещё ждёт ответа, нельзя (`call_cycle`), адреса
   файлов другого приложения на вашем экране не откроются.
@@ -506,8 +521,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - Загрузка в два шага. Сессию открывает функция загрузки приложения, встроенной нет: `action` или `mutation` с `files: "write"`,
   своими `callers` и `audiences`, `args: { filename: v.string(), size: v.number(), contentType: v.string() }`. Она проверяет
   `ctx.actor`, размер и тип (это логика приложения, платформа ограничивает только лимит файла и квоту) и возвращает
-  `ctx.files.generateUploadUrl(args)`. Фронт: `const id = await pachca.files.upload(api.<модуль>.upload, file, { signal, onProgress })`,
-  затем мутация с `id`. Байты идут мимо функции, размер и тип подписаны в адресе загрузки, тип заявляет браузер. Право записать
+  `ctx.files.generateUploadUrl(args)`. Фронт: `const upload = await pachca.files.upload(api.<модуль>.upload, file, { signal, onProgress })`,
+  при `upload.isErr()` верните отказ, иначе запустите мутацию с `upload.value`. Байты идут мимо функции, размер и тип подписаны в адресе загрузки, тип заявляет браузер. Право записать
   файл в документ проверяет мутация, которая пишет документ.
 - Показ: запрос отдаёт `await ctx.files.url(id)`, адрес `/_files/…` на 10–20 минут. В документе храните uuid, а не адрес. Экран
   берёт адрес из `useQuery` (платформа сама присылает новый до истечения старого) и показывает `<FileImage src={item.imageUrl} />`
@@ -526,7 +541,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   Сборка вырастет примерно на 2 МБ из 10.
 - `ctx.files.url`, `metadata` и `delete` владельца не проверяют: сначала найдите документ с файлом и проверьте право.
 - Удаляя документ, зовите `ctx.files.delete(id)`: ссылки платформа не считает, а файлы занимают квоту пространства. Файл до 10 МБ.
-- Ошибки: `file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.
+- Ошибки: `platform_file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.
 
 ## Фронт (`src/`)
 
@@ -534,7 +549,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 под ними подставляет платформа), экраны из компонентов, см. «Вид и тема»:
 
 ```tsx
-import { isFunctionError, useAction, useJob, useMutation, usePachca, useQuery } from "@pachca/app-react";
+import { useAction, useJob, useMutation, usePachca, useQuery } from "@pachca/app-react";
 import { api } from "../_generated/api";
 
 const tasks = useQuery(api.tasks.list);                 // живое значение, undefined пока грузится
@@ -543,17 +558,21 @@ const add = useMutation(api.tasks.add).withOptimisticUpdate((store, { text }) =>
   const list = store.getQuery(api.tasks.list, {});      // ожидаемый результат сразу, сервер подтвердит или откатит
   if (list) store.setQuery(api.tasks.list, {}, [{ _id: -Date.now(), _creationTime: Date.now(), text, owner: "" } as (typeof list)[number], ...list]);
 });
-const url = await pachca.query(api.tasks.fileUrl, { id }); // один раз, без подписки
-<Form submit="Добавить" onSubmit={() => add({ text })}> // отказ покажет форма, код отказа: isFunctionError(e) и e.code
 const search = useAction(api.tasks.search);             // повтор безвреден: поиск, чтение
 const send = useJob(api.mail.send);                     // нельзя повторять: письмо, платёж
+const { theme } = usePachca();
+if (tasks === undefined) return <Loading />;
+if (tasks.isErr()) return <ErrorScreen error={tasks.error} />;
+const rows = tasks.value;
+
+<Form submit="Добавить" onSubmit={() => add({ text })}>…</Form>
 <Button busy={send.isRunning} onClick={() => send.start({ text })}>Отправить</Button>
 {send.state === "success" && send.result?.id} {send.error && <Banner tone="red">{send.error.message}</Banner>}
-const { theme } = usePachca();                          // "light" | "dark", меняется на лету
 ```
 
-- Ошибка `useQuery` бросается при рендере, её показывает `defaultErrorComponent` роутера. `start` у `useJob` не бросает: отказ запуска и
-  падение задания приходят в `error`. Текст отказа для сотрудника, если он нужен коду, даёт `errorText` из `@pachca/app-react/ui`.
+- `useQuery` возвращает `Result` или `undefined`. `useSuspenseQuery` ждёт первого ответа с помощью Suspense и тоже возвращает `Result`. Ожидаемые отказы проверяйте после всех хуков.
+- `pachca.query`, вызовы мутаций, действий, `start` и `cancel` у задания дают `ResultAsync`. Передавайте его прямо в `Button` или `Form`. Для своего поведения проверьте `result.isErr()`, код в `result.error.code`, текст для человека даёт `errorText(result.error)` из `@pachca/app-react/ui`.
+  Только принятый запуск возвращает `ok(id)`, дальнейший отказ задания появляется в `send.error`.
 - Экраны меняет только роутер (`<Link to="/tasks/$id">`, `useNavigate`, параметры поиска `validateSearch`, поля в нём
   необязательные: `(s): { month?: string } => …`, иначе `check` потребует `search` у каждой ссылки и `redirect`). `<a href="/tasks/2">`
   без роутера или `location.href` на свой адрес Пачка отменит, документ во фрейме один.
@@ -562,8 +581,8 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `<Button icon="message-circle" href="https://app.pachca.com/chats/<id>">`, значком `<IconButton href="…">`. Открывает их только клик: `location.href = …`, `window.open`, `a.click()` из
   скрипта, `<meta refresh>` и отправка формы на другой адрес отменяются.
 - Кто сотрудник и что ему можно, решает сервер по `ctx.actor`: на фронте сотрудника нет, и проверка там ничего не защищает.
-- После загрузки новой версии открытый документ устаревает: подписка в статусе `outdated`, вызовы падают с `version_changed`, Пачка
-  предлагает перезагрузить приложение. Так же при смене доступа сотрудника (аудитории, роль): вызовы падают с `access_changed`,
+- После загрузки новой версии открытый документ устаревает: подписка в статусе `outdated`, вызовы падают с `platform_version_changed`, Пачка
+  предлагает перезагрузить приложение. Так же при смене доступа сотрудника (аудитории, роль): вызовы падают с `platform_access_changed`,
   Пачка предлагает перезапуск. Введённое, которое жалко потерять, держите в `localStorage`.
 
 ## Вид и тема
@@ -952,7 +971,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   не склеятся). Идентификатор в теле подписан, заголовок только с `{id}` в `signed`. У `github` и `telegram` номер уже задан, своё
   `id` его заменит. У `gitlab` и `standard-webhooks` номер входит в подпись, своё `id` у них не задают. У `app-store-connect` и
   `pachca` номер не задан, и повтор узнаётся по телу. Если номер есть в теле, задайте `id` с путём к нему. Эхо при подключении сервиса отдаёт `verify: (req) => …`: синхронная
-  чистая функция (без ctx, базы и сети, две секунды), вернула `{ status?, body }`, платформа так и ответит, вернула `undefined`,
+  чистая функция (без ctx, базы и сети, две секунды), вернула `ok({ status, body })`, платформа так и ответит, вернула `ok()`,
   запрос обычный. Ответ на принятый запрос и повтор по умолчанию 200 и `{"ok":true}`; если сервис ждёт свой, например текст `OK`,
   задайте `reply: { status?: 200 | 201 | 202 | 204, type?: "text" | "json" | "xml", body? }`, тело до 1 КБ. Ответ статичный,
   результат обработчика сервис не получает.
@@ -1053,7 +1072,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   снимков проверяют в загруженном приложении.
 - `preview.ts` в корне папки: `export default definePreview(api, { actor?, data, shots?, widgets? })` из `@pachca/app-sdk/preview`. `data`
   повторяет `api.<модуль>.<функция>`: значение, функция `(args, { actor }) => …`, `pending` (загрузка, кнопка занята),
-  `fail(code, message, status)` (отказ, как `AppError`), у задания ещё `queued` и `running({ step, phase })`. Ответ мутации может менять массивы файла, запросы после неё считаются заново.
+  `fail(code, message, status)` (отказ, как `err`), у задания ещё `queued` и `running({ step, phase })`. Ответ мутации может менять массивы файла, запросы после неё считаются заново.
   Запрос без ответа показывает «Нет примера…» и даёт `✖`. `check` проверяет и `preview.ts`: поменяли функцию или форму её ответа,
   поправьте примеры, иначе не пройдут ни `build`, ни `ship`. Имена придуманные (файл уходит с исходниками версии), номер записи
   числом, даты вокруг сегодня через `day(сдвиг)`, файлы через `file("Договор.pdf")`. Данные берите из `shared/`, код из `server/`
@@ -1064,7 +1083,7 @@ const { theme } = usePachca();                          // "light" | "dark", м�
   `Select` это `label` (`click: ["Вид", "Ноутбуки"]` открывает список и выбирает).
   У событий календаря подпись в широком и узком виде разная: запись открывайте её адресом в `path`. Экраны копии (кнопка, которую
   рисуют только вне рабочего приложения) снимает `--mode staging`. Аудитории сотрудника снимка задаёт `actor.audiences` (`["admins"]`):
-  функция с `audiences` вне них отказывает `not_in_audience`, виджет снимается заглушкой той же высоты, как в чате, отчёт отмечает
+  функция с `audiences` вне них отказывает `platform_not_in_audience`, виджет снимается заглушкой той же высоты, как в чате, отчёт отмечает
   такой снимок строкой `!`. Если у функций есть `audiences`, сделайте по снимку на аудиторию и снимок сотрудника вне их: в отчёте
   строка снимка называет аудитории сотрудника («· аудитории: editors») или «· вне аудиторий», в `report.json` это поле `audiences`. Пример для заметок:
 

@@ -1,17 +1,19 @@
 import { useMutation, useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
-import { Avatar, Button, confirm, IconButton, List, ListItem, Page, Row } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Button, confirm, IconButton, List, ListItem, Page, Row } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 import { download, exportTitles } from "./download";
 import { UploadForm } from "./UploadForm";
 
 export function Documents() {
-  const documents = useQuery(api.documents.list);
+  const documentsResult = useQuery(api.documents.list);
+  const documents = documentsResult?.isOk() ? documentsResult.value : undefined;
   const remove = useMutation(api.documents.remove);
 
+  if (documentsResult && documentsResult.isErr()) return <ErrorScreen error={documentsResult.error} />;
   const drop = async (id: Id<"documents">, title: string) => {
     if (!(await confirm({ title: "Удаление документа", text: `«${title}» пропадёт у всех.`, confirm: "Удалить", danger: true }))) return;
-    await remove({ id });
+    return remove({ id });
   };
 
   return (

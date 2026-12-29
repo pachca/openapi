@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Avatar, Board, BoardCard, Button, Empty, Loading, Page, Badge, SearchInput, Segments, Toolbar } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Board, BoardCard, Button, Empty, Loading, Page, Badge, SearchInput, Segments, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { CATEGORIES, type Stage } from "../../shared/board";
 import { rubles } from "../money";
@@ -11,10 +11,11 @@ import { NewRequest } from "./RequestForm";
 import { StageForm, SettingsDialog, useStageMenu } from "./Stages";
 
 export function BoardScreen() {
-  const me = useMe();
+  const meResult = useMe();
   const [author, setAuthor] = useState("all");
   const [search, setSearch] = useState("");
-  const board = useQuery(api.requests.board);
+  const boardResult = useQuery(api.requests.board);
+  const board = boardResult?.isOk() ? boardResult.value : undefined;
   const requests = board?.requests;
   const editor = board?.editor ?? false; // в аудитории «Редакторы этапов»: ему кнопка «Настройки» и меню колонок
   // Карточка переезжает сразу. Если сервер откажет, она вернётся на место сама
@@ -28,6 +29,9 @@ export function BoardScreen() {
   const stageMenu = useStageMenu((stage) => setEditing(stage));
   const { id: openId } = useParams({ strict: false });
   const navigate = useNavigate();
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  const me = meResult?.value;
+  if (boardResult && boardResult.isErr()) return <ErrorScreen error={boardResult.error} />;
   const close = () => navigate({ to: "/" });
 
   if (me === undefined) return <Page><Loading /></Page>;

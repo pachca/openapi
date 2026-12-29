@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { addDays, Banner, DateRangeInput, FormDialog, Select, Textarea, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, addDays, Banner, DateRangeInput, FormDialog, Select, Textarea, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { KINDS } from "../../shared/kinds";
@@ -28,12 +28,16 @@ type Props = {
 
 /** Поля записи: для окна новой и для редактирования в панели. Подсказывают, кто согласует отпуск и кого в эти дни не будет. */
 export function VacationFields({ form, me, except }: Props) {
-  const rules = useQuery(api.settings.get);
+  const rulesResult = useQuery(api.settings.get);
   const { kind, from, to } = form.values;
   const vacation = kind === "vacation";
   // Запрос берёт до 42 дней: для предупреждения хватит начала периода
   const period = from && to ? { from, to: to < addDays(from, 41) ? to : addDays(from, 41) } : undefined;
-  const others = useQuery(api.vacations.inRange, period ?? "skip");
+  const othersResult = useQuery(api.vacations.inRange, period ?? "skip");
+  if (rulesResult && rulesResult.isErr()) return <ErrorScreen error={rulesResult.error} />;
+  const rules = rulesResult?.value;
+  if (othersResult && othersResult.isErr()) return <ErrorScreen error={othersResult.error} />;
+  const others = othersResult?.value;
   const names = [...new Set(others?.filter((x) => x.owner !== me && x._id !== except).map((x) => x.ownerName))];
 
   return (
@@ -66,7 +70,8 @@ export function NewVacation({ me, onClose }: { me: string; onClose: (from?: stri
   const added = useRef<string>(undefined);
 
   const submit = async () => {
-    await add({ ...form.values, offset: new Date().getTimezoneOffset() });
+    const addResult = await add({ ...form.values, offset: new Date().getTimezoneOffset() });
+    if (addResult.isErr()) return addResult;
     added.current = form.values.from;
   };
 

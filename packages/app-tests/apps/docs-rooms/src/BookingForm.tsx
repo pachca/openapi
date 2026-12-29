@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { DateInput, FormDialog, Input, PeopleMultiSelect, Row, Select, TimeInput, today, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, DateInput, FormDialog, Input, PeopleMultiSelect, Row, Select, TimeInput, today, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { minutes, timeAt } from "../shared/time";
@@ -20,8 +20,12 @@ export const argsOf = ({ room, ...rest }: BookingValues) => ({ ...rest, room: Nu
 
 /** Поля брони: в окне новой и при правке в панели. */
 export function BookingFields({ form, rooms }: { form: ReturnType<typeof useForm<BookingValues>>; rooms: readonly Room[] }) {
-  const me = useQuery(api.people.me);
-  const people = useQuery(api.team.list);
+  const meResult = useQuery(api.people.me);
+  const peopleResult = useQuery(api.team.list);
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  const me = meResult?.value;
+  if (peopleResult && peopleResult.isErr()) return <ErrorScreen error={peopleResult.error} />;
+  const people = peopleResult?.value;
   const room = rooms.find((r) => String(r._id) === form.values.room);
   const { start, end } = form.values;
   return (
@@ -49,7 +53,8 @@ export function NewBooking({ initial, rooms, onClose }: { initial: BookingValues
       title="Новая бронь"
       submit="Забронировать"
       onSubmit={async () => {
-        await add(argsOf(form.values));
+        const addResult = await add(argsOf(form.values));
+        if (addResult.isErr()) return addResult;
         added.current = form.values;
       }}
       onClose={() => onClose(added.current)}

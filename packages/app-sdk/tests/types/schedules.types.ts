@@ -1,3 +1,4 @@
+import { ok as success } from "../../src/server.ts";
 // Расписания: правило времени, исполнитель и задание из `schedules`, `cron` из кода, подключённый бот. Проверяет tsc --noEmit.
 import type { PachcaApi } from "../../src/generated/pachca.ts";
 import {
@@ -7,14 +8,14 @@ import {
 
 const schema = defineSchema({ notes: defineTable({ text: v.string() }) });
 const { action, job, mutation, query, webhook, widget } = createFunctions<typeof schema, PachcaApi, Names>();
-const daily = job({ docs: "Читает чаты сотрудника", type: "action", args: { days: v.number() }, pachca: { user: ["chats:read"] }, handler: async (_, a) => a.days });
+const daily = job({ docs: "Читает чаты сотрудника", type: "action", args: { days: v.number() }, pachca: { user: ["chats:read"] }, handler: async (_, a) => success(a.days) });
 const batch = job({
-  docs: "Собирает отчёт", type: "action", args: {}, returns: v.null(), handler: async () => null,
-  steps: { send: { docs: "Отправляет сотруднику", type: "action", args: {}, pachca: { user: ["messages:create"] }, handler: async () => null } },
+  docs: "Собирает отчёт", type: "action", args: {}, returns: v.null(), handler: async () => success(null),
+  steps: { send: { docs: "Отправляет сотруднику", type: "action", args: {}, pachca: { user: ["messages:create"] }, handler: async () => success(null) } },
 });
-const refresh = job({ docs: "Обновляет показатели", type: "mutation", args: { days: v.number() }, db: { write: ["notes"] }, handler: async () => null });
-const open = job({ docs: "Открытое задание", type: "action", callers: { ui: true }, args: {}, handler: async () => null });
-const save = mutation({ docs: "Записывает", args: {}, handler: async () => 1 });
+const refresh = job({ docs: "Обновляет показатели", type: "mutation", args: { days: v.number() }, db: { write: ["notes"] }, handler: async () => success(null) });
+const open = job({ docs: "Открытое задание", type: "action", callers: { ui: true }, args: {}, handler: async () => success(null) });
+const save = mutation({ docs: "Записывает", args: {}, handler: async () => success(1) });
 type Modules = { reports: { daily: typeof daily; batch: typeof batch; refresh: typeof refresh; open: typeof open; save: typeof save } };
 type Names = FunctionNames<Modules>;
 declare const internal: InternalFromModules<Modules>;
@@ -48,24 +49,24 @@ export const start = mutation({
   schedules: { list: true, user: [internal.reports.daily], bot: [internal.reports.refresh, "reports.open"] },
   handler: async (ctx, { id }) => {
     const rule = { name: "День", args: { days: 1 } };
-    const created: string = await ctx.schedules.create({ ...rule, as: "user", handler: internal.reports.daily, delay: 5000, expiresAt: Date.now() + 60_000, idempotencyKey: "k-1" });
+    const created: string = (await ctx.schedules.create({ ...rule, as: "user", handler: internal.reports.daily, delay: 5000, expiresAt: Date.now() + 60_000, idempotencyKey: "k-1" }))._unsafeUnwrap();
     await ctx.schedules.create({ ...rule, as: "bot", handler: internal.reports.refresh, at: Date.now() });
     await ctx.schedules.create({ name: "Открытое", as: "bot", handler: "reports.open", args: {}, cron: "0 6 * * 1" });
-    const changed: boolean = await ctx.schedules.update(id, { ...rule, as: "user", handler: internal.reports.daily, interval: 60_000 });
-    const stopped: boolean[] = [await ctx.schedules.pause(id), await ctx.schedules.resume(id), await ctx.schedules.cancel(id)];
-    const rules: readonly ScheduleInfo[] = await ctx.schedules.list();
+    const changed: boolean = (await ctx.schedules.update(id, { ...rule, as: "user", handler: internal.reports.daily, interval: 60_000 }))._unsafeUnwrap();
+    const stopped: boolean[] = [(await ctx.schedules.pause(id))._unsafeUnwrap(), (await ctx.schedules.resume(id))._unsafeUnwrap(), (await ctx.schedules.cancel(id))._unsafeUnwrap()];
+    const rules: readonly ScheduleInfo[] = (await ctx.schedules.list())._unsafeUnwrap();
     void [created, changed, stopped, rules[0]?.run?.phase === "waiting"];
     // @ts-expect-error аргументов в списке нет
     void rules[0]?.args;
     // Ссылка на задание задаёт тип аргументов, без неё он неизвестен
-    const typed = await ctx.schedules.get(id, internal.reports.daily);
+    const typed = (await ctx.schedules.get(id, internal.reports.daily))._unsafeUnwrap();
     const days: number | undefined = typed?.args.days;
-    const plain: ScheduleDetails | null = await ctx.schedules.get(id);
+    const plain: ScheduleDetails | null = (await ctx.schedules.get(id))._unsafeUnwrap();
     // @ts-expect-error тип аргументов без ссылки неизвестен
     void plain?.args.days;
     // @ts-expect-error расписание запускает только задания
     await ctx.schedules.get(id, internal.reports.save);
-    void [days, (await ctx.schedules.get(id, api.reports.open))?.name];
+    void [days, ((await ctx.schedules.get(id, api.reports.open))._unsafeUnwrap())?.name];
     // @ts-expect-error задание сотрудника не объявлено боту
     await ctx.schedules.create({ ...rule, as: "bot", handler: internal.reports.daily, delay: 0 });
     // @ts-expect-error задание бота не объявлено сотруднику
@@ -84,7 +85,7 @@ export const start = mutation({
     await ctx.schedules.create({ ...rule, as: "user", handler: internal.reports.daily, interval: 60_000, expiresAt: 1 });
     // @ts-expect-error задания нет в объявлении
     await ctx.schedules.create({ name: "x", as: "bot", handler: internal.reports.batch, args: {}, delay: 0 });
-  },
+   return success(); },
 });
 
 export const noRights = mutation({
@@ -98,27 +99,27 @@ export const noRights = mutation({
   },
 });
 // @ts-expect-error по времени запускают только задания
-mutation({ docs: "x", args: {}, schedules: { bot: [internal.reports.save] }, handler: async () => {} });
+mutation({ docs: "x", args: {}, schedules: { bot: [internal.reports.save] }, handler: async () => { return success(); } });
 // @ts-expect-error чтение объявляют только включённым
-mutation({ docs: "x", args: {}, schedules: { list: false }, handler: async () => {} });
+mutation({ docs: "x", args: {}, schedules: { list: false }, handler: async () => { return success(); } });
 // @ts-expect-error у вебхука нет сотрудника
-webhook({ docs: "x", allow: ["10.0.0.1"], schedules: { user: [internal.reports.daily] }, handler: async () => {} });
+webhook({ docs: "x", allow: ["10.0.0.1"], schedules: { user: [internal.reports.daily] }, handler: async () => { return success(); } });
 export const onOrder = webhook({ docs: "Заказ", allow: ["10.0.0.1"], schedules: { bot: [internal.reports.refresh] },
   handler: (ctx) => ctx.schedules.create({ name: "Заказ", as: "bot", handler: internal.reports.refresh, args: { days: 1 }, delay: 0 }) });
 
 export const mine = query({ docs: "Мои расписания", callers: { ui: true }, args: {}, schedules: { list: true }, handler: async (ctx) => {
   // @ts-expect-error запрос не отменяет правила
   void ctx.schedules.cancel;
-  const own = (await ctx.schedules.list()).filter((s) => s.initiatorId === ctx.actor?.id);
+  const own = ((await ctx.schedules.list())._unsafeUnwrap()).filter((s) => s.initiatorId === ctx.actor?.id);
   // @ts-expect-error создателя может не быть
   own[0]?.initiatorId.length;
-  return own.map((s) => ({ name: s.name, state: s.state, next: s.nextAt }));
+  return success(own.map((s) => ({ name: s.name, state: s.state, next: s.nextAt })));
 } });
 // @ts-expect-error запрос не создаёт правила
-query({ docs: "x", args: {}, schedules: { bot: [internal.reports.refresh] }, handler: async () => 1 });
-export const card = widget({ docs: "Расписания", args: {}, schedules: { list: true }, handler: async (ctx) => ({ blocks: [{ type: "text", text: String((await ctx.schedules.list()).length) }] }) });
+query({ docs: "x", args: {}, schedules: { bot: [internal.reports.refresh] }, handler: async () => success(1) });
+export const card = widget({ docs: "Расписания", args: {}, schedules: { list: true }, handler: async (ctx) => success(({ blocks: [{ type: "text", text: String(((await ctx.schedules.list())._unsafeUnwrap()).length) }] })) });
 // @ts-expect-error виджет не создаёт правила
-widget({ docs: "x", args: {}, schedules: { user: [internal.reports.daily] }, handler: async () => ({ blocks: [] }) });
+widget({ docs: "x", args: {}, schedules: { user: [internal.reports.daily] }, handler: async () => success(({ blocks: [] })) });
 
 // Бот другого приложения: его права и права, объявленные функцией
 const quiz = bot({ name: "quiz", scopes: ["chats:read"] });
@@ -131,6 +132,6 @@ export const viaBot = action({
     ctx.pachca.as(bot({ name: "another", scopes: ["chats:read"] }));
     // @ts-expect-error право боту не объявлено
     await ctx.pachca.as(quiz).messages.createMessage({});
-    return (await ctx.pachca.as(quiz).chats.listChats({})).data.length;
+    return success(((await ctx.pachca.as(quiz).chats.listChats({}))._unsafeUnwrap()).data.length);
   },
 });

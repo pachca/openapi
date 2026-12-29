@@ -1,4 +1,4 @@
-import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, PachcaError, v } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action } from "../_generated/server";
 import { pollHeight } from "../shared/card";
@@ -13,9 +13,12 @@ export const chats = action({
   pachca: { user: ["chats:read"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
-    const { data } = await ctx.pachca.user.chats.listChats({ query: { personal: false, sort: "last_message_at", order: "desc", limit: 50 } });
-    return data.map((chat) => ({ value: String(chat.id), label: chat.name }));
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const listChatsResult = await ctx.pachca.user.chats.listChats({ query: { personal: false, sort: "last_message_at", order: "desc", limit: 50 } });
+    if (listChatsResult.isErr()) return err(listChatsResult.error);
+    const { data } = listChatsResult.value;
+    return ok(data.map((chat) => ({ value: String(chat.id), label: chat.name })));
   },
 });
 
@@ -28,23 +31,25 @@ export const members = action({
   callers: { ui: true },
   pachca: { user: ["chat_members:read"] },
   args: { chatId: v.string() },
-  handler: async (ctx, { chatId }): Promise<string[]> => {
-    employee(ctx.actor);
+  handler: async (ctx, { chatId }): Promise<Result<string[], AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const ids: string[] = [];
     let cursor: string | undefined;
-    try {
-      for (;;) {
-        const { data, meta } = await ctx.pachca.user.members.listMembers({ path: { id: Number(chatId) }, query: { limit: 50, cursor } });
-        for (const user of data) if (!user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest") ids.push(String(user.id));
-        cursor = meta.paginate.nextPage || undefined;
-        if (data.length === 0 || !cursor || ids.length > LIMITS.invited) break;
+    for (;;) {
+      const listMembersResult = await ctx.pachca.user.members.listMembers({ path: { id: Number(chatId) }, query: { limit: 50, cursor } });
+      if (listMembersResult.isErr()) {
+        const e = listMembersResult.error;
+        if (!denied(e)) return err(e);
+        return err({ code: "no_access", status: 409, message: "Участников этого чата прочитать не получилось: проверьте, что вы в нём состоите" });
       }
-    } catch (e) {
-      if (!denied(e)) throw e;
-      throw new AppError("Участников этого чата прочитать не получилось: проверьте, что вы в нём состоите", { code: "no_access", status: 409 });
+      const { data, meta } = listMembersResult.value;
+      for (const user of data) if (!user.bot && !user.suspended && user.role !== "guest" && user.role !== "multi_guest") ids.push(String(user.id));
+      cursor = meta.paginate.nextPage || undefined;
+      if (data.length === 0 || !cursor || ids.length > LIMITS.invited) break;
     }
-    if (ids.length > LIMITS.invited) throw new AppError(`В чате больше ${LIMITS.invited} участников: спросите всю команду`, { code: "bad_audience" });
-    return ids;
+    if (ids.length > LIMITS.invited) return err({ code: "bad_audience", message: `В чате больше ${LIMITS.invited} участников: спросите всю команду` });
+    return ok(ids);
   },
 });
 
@@ -58,25 +63,25 @@ export const send = action({
   pachca: { bot: ["messages:create"], user: ["messages:create"] },
   calls: [api.polls.get],
   args: { id: v.id("polls"), chatId: v.string() },
-  handler: async (ctx, { id, chatId }): Promise<"bot" | "user"> => {
-    employee(ctx.actor);
-    const poll = await ctx.runQuery(api.polls.get, { id });
+  handler: async (ctx, { id, chatId }): Promise<Result<"bot" | "user", AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const pollResult = await ctx.runQuery(api.polls.get, { id });
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
     const until = poll.closed ? "\nОпрос завершён" : poll.closesAt ? `\nОпрос открыт до ${when(poll.closesAt)}` : "";
     const content = `📊 **${poll.question}**${until}`;
     const widget = { appId: ctx.app.id, name: "card.poll", args: { id }, height: pollHeight(poll), path: `/polls/${id}` };
     const body = { message: { entityType: "discussion" as const, entityId: Number(chatId), content, widget, buttons: [[{ text: poll.closed ? "Посмотреть итоги" : "Проголосовать", url: poll.link }]] } };
-    try {
-      await ctx.pachca.bot.messages.createMessage({ body });
-      return "bot";
-    } catch (e) {
-      if (!denied(e)) throw e; // бота в чате нет: пишем от имени сотрудника
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({ body });
+    if (createMessageResult.isOk()) return ok("bot");
+    if (!denied(createMessageResult.error)) return err(createMessageResult.error); // бота в чате нет: пишем от имени сотрудника
+    const createMessageResult2 = await ctx.pachca.user.messages.createMessage({ body });
+    if (createMessageResult2.isErr()) {
+      const e = createMessageResult2.error;
+      if (!denied(e)) return err(e);
+      return err({ code: "no_access", status: 409, message: "В этот чат написать не получилось: проверьте, что вы в нём можете писать" });
     }
-    try {
-      await ctx.pachca.user.messages.createMessage({ body });
-      return "user";
-    } catch (e) {
-      if (!denied(e)) throw e;
-      throw new AppError("В этот чат написать не получилось: проверьте, что вы в нём можете писать", { code: "no_access", status: 409 });
-    }
+    return ok("user");
   },
 });

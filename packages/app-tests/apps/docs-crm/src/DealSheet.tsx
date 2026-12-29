@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
@@ -32,16 +33,20 @@ import { TONES, due, moment } from "./looks";
 
 /** Панель сделки: поля, комментарии и история. Править может ответственный и руководитель продаж. */
 export function DealSheet({ id, onClose }: { id: Id<"deals">; onClose: () => void }) {
-  const deal = useQuery(api.deals.get, { id });
+  const dealResult = useQuery(api.deals.get, { id });
+  const deal = dealResult?.isOk() ? dealResult.value : undefined;
   const move = useMutation(api.deals.move);
   const remove = useMutation(api.deals.remove);
-  const comments = useQuery(api.comments.list, { deal: id });
+  const commentsResult = useQuery(api.comments.list, { deal: id });
+  const comments = commentsResult?.isOk() ? commentsResult.value : undefined;
   const comment = useMutation(api.comments.add);
   const { form, save, restart } = useDealForm(deal ?? undefined);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState<"info" | "comments" | "history">("info");
   const [losing, setLosing] = useState(false);
 
+  if (dealResult && dealResult.isErr()) return <ErrorScreen error={dealResult.error} />;
+  if (commentsResult && commentsResult.isErr()) return <ErrorScreen error={commentsResult.error} />;
   if (deal === undefined) {
     return (
       <Sheet title="Сделка" onClose={onClose}>
@@ -60,7 +65,8 @@ export function DealSheet({ id, onClose }: { id: Id<"deals">; onClose: () => voi
   const ask = async () => {
     const yes = await confirm({ title: "Удаление сделки", text: `Сделка «${deal.company}» пропадёт у всех вместе с комментариями. Действие нельзя отменить.`, confirm: "Удалить", danger: true });
     if (!yes) return;
-    await remove({ id });
+    const removeResult = await remove({ id });
+    if (removeResult.isErr()) return removeResult;
     onClose();
   };
   const edit = () => {

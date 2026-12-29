@@ -1,4 +1,4 @@
-import { AppError, v, type Id } from "@pachca/app-sdk/server";
+import { ok, err, type Result, type AppFailure, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query, type Ctx } from "../_generated/server";
 import { requireAdmin } from "./lib/access";
@@ -19,26 +19,32 @@ export const run = job({
       db: { write: ["orders", "recounts"] },
       args: { id: v.id("recounts") },
       handler: async (ctx, { id }) => {
-        const recount = await ctx.db.get("recounts", id);
-        if (recount?.state !== "running") return null;
+        const recount = await ctx.db.get("recounts", id).unwrapOr(null);
+        if (recount?.state !== "running") return ok(null);
         // Номера растут, поэтому в индексе сначала заявки без номера, за ними с номерами прежних пересчётов, в конце с этим
-        const rows = await ctx.db.query("orders").withIndex("by_recount").take(PORTION);
+        const rows = await ctx.db.query("orders").withIndex("by_recount").take(PORTION).unwrapOr([]);
         const left = rows.filter((order) => order.recount !== id);
         for (const order of left) {
-          await ctx.db.patch("orders", order._id, { rub: Math.round(order.amount * recount.rate), recount: id });
+          const patchResult = await ctx.db.patch("orders", order._id, { rub: Math.round(order.amount * recount.rate), recount: id });
+          if (patchResult.isErr()) return err(patchResult.error);
         }
         const done = left.length < PORTION;
-        await ctx.db.patch("recounts", id, { count: recount.count + left.length, state: done ? "done" : "running" });
-        return done ? null : ctx.job.next("portion", { id });
+        const patchResult2 = await ctx.db.patch("recounts", id, { count: recount.count + left.length, state: done ? "done" : "running" });
+        if (patchResult2.isErr()) return err(patchResult2.error);
+        return done ? ok(null) : ctx.job.next("portion", { id });
       },
     },
   },
 });
 
 /** Ставит пересчёт в очередь и запоминает расписание: по нему видно, что работа не остановилась. */
-async function plan(ctx: Ctx<{ db: { write: ["recounts"] }; schedules: { bot: [typeof internal.recounts.run] } }>, id: Id<"recounts">): Promise<void> {
-  const schedule = await ctx.schedules.create({ name: "Пересчёт в рублях", as: "bot", handler: internal.recounts.run, args: { id }, delay: 0 });
-  await ctx.db.patch("recounts", id, { schedule });
+async function plan(ctx: Ctx<{ db: { write: ["recounts"] }; schedules: { bot: [typeof internal.recounts.run] } }>, id: Id<"recounts">): Promise<Result<null, AppFailure>> {
+  const scheduleResult = await ctx.schedules.create({ name: "Пересчёт в рублях", as: "bot", handler: internal.recounts.run, args: { id }, delay: 0 });
+  if (scheduleResult.isErr()) return err(scheduleResult.error);
+  const schedule = scheduleResult.value;
+  const patchResult = await ctx.db.patch("recounts", id, { schedule });
+  if (patchResult.isErr()) return err(patchResult.error);
+  return ok();
 }
 
 export const start = mutation({
@@ -47,13 +53,18 @@ export const start = mutation({
   db: { read: ["_scheduled"], write: ["recounts"] },
   schedules: { bot: [internal.recounts.run] },
   args: { rate: v.number() },
-  handler: async (ctx, { rate }): Promise<void> => {
-    requireAdmin(ctx);
-    if (!(rate > 0)) throw new AppError("Курс это число больше нуля", { code: "bad_rate" });
-    const last = await ctx.db.query("recounts").order("desc").first();
-    if (await isGoing(ctx, last?.schedule)) throw new AppError("Пересчёт уже идёт", { code: "going", status: 409 });
-    const id = await ctx.db.insert("recounts", { rate, count: 0, state: "running" });
-    await plan(ctx, id);
+  handler: async (ctx, { rate }): Promise<Result<null, AppFailure>> => {
+    const requireAdminResult = requireAdmin(ctx);
+    if (requireAdminResult.isErr()) return err(requireAdminResult.error);
+    if (!(rate > 0)) return err({ code: "bad_rate", message: "Курс это число больше нуля" });
+    const last = await ctx.db.query("recounts").order("desc").first().unwrapOr(null);
+    if (await isGoing(ctx, last?.schedule)) return err({ code: "going", status: 409, message: "Пересчёт уже идёт" });
+    const idResult = await ctx.db.insert("recounts", { rate, count: 0, state: "running" });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    const planResult = await plan(ctx, id);
+    if (planResult.isErr()) return err(planResult.error);
+    return ok();
   },
 });
 
@@ -63,12 +74,15 @@ export const resume = mutation({
   db: { read: ["_scheduled"], write: ["recounts"] },
   schedules: { bot: [internal.recounts.run] },
   args: {},
-  handler: async (ctx): Promise<void> => {
-    requireAdmin(ctx);
-    const last = await ctx.db.query("recounts").order("desc").first();
-    if (last?.state !== "running") throw new AppError("Продолжать нечего, начните пересчёт", { code: "nothing", status: 409 });
-    if (await isGoing(ctx, last.schedule)) throw new AppError("Пересчёт уже идёт", { code: "going", status: 409 });
-    await plan(ctx, last._id);
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const requireAdminResult = requireAdmin(ctx);
+    if (requireAdminResult.isErr()) return err(requireAdminResult.error);
+    const last = await ctx.db.query("recounts").order("desc").first().unwrapOr(null);
+    if (last?.state !== "running") return err({ code: "nothing", status: 409, message: "Продолжать нечего, начните пересчёт" });
+    if (await isGoing(ctx, last.schedule)) return err({ code: "going", status: 409, message: "Пересчёт уже идёт" });
+    const planResult = await plan(ctx, last._id);
+    if (planResult.isErr()) return err(planResult.error);
+    return ok();
   },
 });
 
@@ -78,8 +92,9 @@ export const progress = query({
   db: { read: ["recounts", "_scheduled"] },
   args: {},
   handler: async (ctx) => {
-    requireAdmin(ctx);
-    const last = await ctx.db.query("recounts").order("desc").first();
-    return last && { count: last.count, state: last.state, going: await isGoing(ctx, last.schedule) };
+    const requireAdminResult = requireAdmin(ctx);
+    if (requireAdminResult.isErr()) return err(requireAdminResult.error);
+    const last = await ctx.db.query("recounts").order("desc").first().unwrapOr(null);
+    return ok(last && { count: last.count, state: last.state, going: await isGoing(ctx, last.schedule) });
   },
 });

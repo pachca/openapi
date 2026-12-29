@@ -14,6 +14,7 @@ export interface ContractFunction {
   docs?: string;
   args: Schema;
   returns: Schema;
+  errors?: string[];
   /** Права сотрудника, которые функция требует от того, кто её вызывает. */
   scopes?: string[];
   /** Коннекторы, в которые сотруднику нужно войти, и приложения, которым они принадлежат. */
@@ -58,6 +59,7 @@ function contractProblem(file: unknown): string | null {
     if (!FUNCTION_NAME.test(fn)) return 'имя функции это модуль.функция латиницей';
     if (!isObject(f) || typeof f.kind !== 'string' || !isObject(f.args)) return `у функции ${fn} нет kind или args`;
     if (!isObject(f.returns)) return `у функции ${fn} нет returns`;
+    if (f.errors !== undefined && !isStrings(f.errors)) return `errors функции ${fn} это список кодов`;
     if (f.scopes !== undefined && !isStrings(f.scopes)) return `scopes функции ${fn} это список прав`;
     if (f.connectors !== undefined && !(Array.isArray(f.connectors) && f.connectors.every((c) => isObject(c) && typeof c.app_id === 'string' && typeof c.name === 'string' && isStrings(c.scopes)))) {
       return `connectors функции ${fn} это список коннекторов с app_id, name и scopes`;
@@ -76,6 +78,7 @@ const contractOf = (f: LiveFunction): ContractFunction => ({
   docs: plainText(f.docs),
   args: f.args ?? {},
   returns: f.returns ?? {},
+  ...(f.errors?.length ? { errors: f.errors } : {}),
   ...(f.scopes?.length ? { scopes: f.scopes } : {}),
   ...(f.connectors?.length ? { connectors: f.connectors.map(({ app_id, name, scopes }) => ({ app_id, name, scopes: scopes ?? [] })) } : {}),
   ...(f.requires_user ? { requires_user: true } : {}),
@@ -233,7 +236,7 @@ export function contractTypes(contracts: Contracts): string {
     for (const [name, f] of Object.entries(functions)) {
       const [module = '', fn] = name.split('.');
       const docs = comment(f.docs);
-      const type = `{ kind: ${JSON.stringify(f.kind)}; args: ${fieldTypes(f.args)}; returns: Validator<${tsType(f.returns)}, false>${needsUser(f) ? '; needsUser: true' : ''} }`;
+      const type = `{ kind: ${JSON.stringify(f.kind)}; args: ${fieldTypes(f.args)}; returns: Validator<${tsType(f.returns)}, false>${f.errors?.length ? '; errors: ' + f.errors.map((code) => JSON.stringify(code)).join(' | ') : ''}${needsUser(f) ? '; needsUser: true' : ''} }`;
       modules.set(module, [...(modules.get(module) ?? []), `${docs ? `        /** ${docs} */\n` : ''}        ${JSON.stringify(fn)}: ${type};\n`]);
     }
     return `    ${JSON.stringify(id)}: {\n${[...modules].map(([module, fns]) => `      ${JSON.stringify(module)}: {\n${fns.join('')}      };\n`).join('')}    };\n`;

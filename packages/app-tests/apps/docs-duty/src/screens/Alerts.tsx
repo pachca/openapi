@@ -4,8 +4,8 @@ import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { periodName } from "../../shared/shifts";
 
-export type Call = NonNullable<ReturnType<typeof useQuery<typeof api.calls.latest>>>;
-type Swap = NonNullable<ReturnType<typeof useQuery<typeof api.swaps.open>>>[number];
+export type Call = NonNullable<(typeof api.calls.latest)["_return"]>;
+type Swap = NonNullable<(typeof api.swaps.open)["_return"]>[number];
 
 /** 14:02 по часам сотрудника. */
 const time = (at: number) => new Date(at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });

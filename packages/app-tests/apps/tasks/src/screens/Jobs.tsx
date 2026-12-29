@@ -1,3 +1,4 @@
+import { Button, ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { useJob, useMutation, useQuery } from "@pachca/app-react";
 import { api } from "../../_generated/api";
@@ -5,10 +6,12 @@ import { api } from "../../_generated/api";
 export function JobsScreen() {
   const send = useJob(api.tasks.sendJob);
   const later = useMutation(api.tasks.sendJobLater);
-  const all = useQuery(api.tasks.jobs);
+  const allResult = useQuery(api.tasks.jobs);
   const [text, setText] = useState("Письмо клиенту");
   const [mode, setMode] = useState("ok");
 
+  if (allResult && allResult.isErr()) return <ErrorScreen error={allResult.error} />;
+  const all = allResult?.value;
   return (
     <section>
       <h1>Задания</h1>
@@ -16,18 +19,18 @@ export function JobsScreen() {
         <input value={text} onChange={(e) => setText(e.target.value)} />{" "}
         <select value={mode} onChange={(e) => setMode(e.target.value)}>
           <option value="ok">успех</option>
-          <option value="app">отказ AppError</option>
+          <option value="app">отказ err</option>
           <option value="crash">падение</option>
         </select>
       </p>
       <p>
-        <button disabled={send.isRunning} onClick={() => send.start({ text, mode, ms: 1500 })}>
+        <Button disabled={send.isRunning} onClick={() => send.start({ text, mode, ms: 1500 })}>
           Отправить
-        </button>
-        <button disabled={send.state !== "pending"} onClick={() => send.cancel()}>
+        </Button>
+        <Button disabled={send.state !== "pending"} onClick={() => send.cancel()}>
           Отменить
-        </button>
-        <button onClick={() => void later({ text, afterMs: 5000 })}>Отправить через 5 с</button>
+        </Button>
+        <Button onClick={() => later({ text, afterMs: 5000 })}>Отправить через 5 с</Button>
       </p>
       <p>
         Состояние: <b>{send.state ?? "не запускалось"}</b>

@@ -1,4 +1,4 @@
-import { v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, mutation, query, type Ctx } from "../_generated/server";
 import { employee } from "./lib/access";
@@ -9,7 +9,7 @@ type Db = Ctx<{ db: { read: ["tags"] } }>;
 export async function tagsOf(ctx: Db, userIds: string[]): Promise<Map<string, string[]>> {
   const tags = await Promise.all(
     [...new Set(userIds)].map(async (id) => {
-      const rows = await ctx.db.query("tags").withIndex("by_user", (q) => q.eq("userId", id)).take(100);
+      const rows = await ctx.db.query("tags").withIndex("by_user", (q) => q.eq("userId", id)).take(100).unwrapOr([]);
       return [id, rows.map((row) => row.tag)] as const;
     }),
   );
@@ -23,9 +23,10 @@ export const list = query({
   args: {},
   returns: v.array(v.string()),
   handler: async (ctx) => {
-    employee(ctx.actor);
-    const rows = await ctx.db.query("tags").take(2000);
-    return [...new Set(rows.map((row) => row.tag))].sort((a, b) => a.localeCompare(b));
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const rows = await ctx.db.query("tags").take(2000).unwrapOr([]);
+    return ok([...new Set(rows.map((row) => row.tag))].sort((a, b) => a.localeCompare(b)));
   },
 });
 
@@ -36,10 +37,16 @@ export const sync = action({
   pachca: { bot: ["users:read"] },
   calls: [internal.tags.save],
   args: {},
-  handler: async (ctx): Promise<void> => {
-    const { id } = employee(ctx.actor);
-    const { data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(id) } });
-    await ctx.runMutation(internal.tags.save, { userId: id, tags: user.listTags });
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id } = employeeResult.value;
+    const getUserResult = await ctx.pachca.bot.users.getUser({ path: { id: Number(id) } });
+    if (getUserResult.isErr()) return err(getUserResult.error);
+    const { data: user } = getUserResult.value;
+    const runMutationResult = await ctx.runMutation(internal.tags.save, { userId: id, tags: user.listTags });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -47,10 +54,17 @@ export const save = mutation({
   docs: "Заменяет теги сотрудника: убирает снятые и добавляет новые",
   db: { write: ["tags"] },
   args: { userId: v.string(), tags: v.array(v.string()) },
-  handler: async (ctx, { userId, tags }): Promise<void> => {
-    const known = await ctx.db.query("tags").withIndex("by_user", (q) => q.eq("userId", userId)).take(100);
-    for (const row of known) if (!tags.includes(row.tag)) await ctx.db.delete("tags", row._id);
+  handler: async (ctx, { userId, tags }): Promise<Result<null, AppFailure>> => {
+    const known = await ctx.db.query("tags").withIndex("by_user", (q) => q.eq("userId", userId)).take(100).unwrapOr([]);
+    for (const row of known) if (!tags.includes(row.tag)) {
+      const deleteResult = await ctx.db.delete("tags", row._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
     const kept = new Set(known.map((row) => row.tag));
-    for (const tag of tags) if (!kept.has(tag)) await ctx.db.insert("tags", { userId, tag });
+    for (const tag of tags) if (!kept.has(tag)) {
+      const insertResult = await ctx.db.insert("tags", { userId, tag });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });

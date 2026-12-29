@@ -42,7 +42,7 @@ describe('ctx.schedules', () => {
     ['отрицательная задержка', 'delay: -1, args: {}', /ctx\.schedules\.create: delay: нужно целое число миллисекунд от 0 до \d+$/],
     ['дробная задержка', 'delay: 1.5, args: {}', /delay: нужно целое число/],
     ['задержка с переполнением', 'delay: 8640000000000000, args: {}', /delay: нужно целое число/],
-    ['нулевой период', 'interval: 0, args: {}', /interval: нужно целое число миллисекунд от 1/],
+    ['нулевой период', 'interval: 0, args: {}', /interval: нужно целое число миллисекунд от 60000/],
     ['дата за пределом Date', 'at: 8640000000000001, args: {}', /at: нужен момент в миллисекундах от начала эпохи, целое число от 0 до 8640000000000000$/],
     ['срок раньше запуска', 'at: 2000, expiresAt: 1000, args: {}', /expiresAt раньше запуска \(at\)$/],
     ['cron с секундами', 'cron: "0 0 9 * * *", args: {}', /ctx\.schedules\.create: cron: /],
@@ -85,4 +85,14 @@ describe('ctx.job', () => {
     const code = next('{ sum: ctx.job.call(internal.m.f, { text: "a" }, { delay: 0.5 }) }').replace('type: "action", returns', 'type: "action", calls: [internal.m.f], returns');
     expect(await lint(code)).toEqual({ problems: ['server/m.ts:2: ctx.job.call: delay: нужно целое число миллисекунд от 0'], dynamic: ['server/m.ts:2'] });
   });
+});
+
+test('http.fetch проверяет срок и размер тела в байтах без обёртки JSON', async () => {
+  const request = (body: string, timeout: number) => next(`{ answer: ctx.job.call(http.fetch, { url: "https://api.example.com", body: "${body}", timeout: ${timeout} }) }`).replace('type: "action", returns', 'type: "action", fetch: ["api.example.com"], returns');
+  const limits = { ...DEFAULT_LIMITS, fetch_request_bytes: 4, args_bytes: 4 };
+  expect((await lint(request('аб', 1), limits)).problems).toEqual([]);
+  expect((await lint(request('абв', 0), limits)).problems).toEqual([
+    'server/m.ts:2: ctx.job.call: timeout: нужно целое число миллисекунд от 1',
+    'server/m.ts:2: ctx.job.call: тело http.fetch: 6 байт в UTF-8, а предел 4 байт',
+  ]);
 });

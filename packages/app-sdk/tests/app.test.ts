@@ -77,7 +77,7 @@ describe('declarations.json: typed: false не компилируется', () =
     contracts[name] = { id: a.id, functions: { ...contracts[name]?.functions, ...(a.functions as AppContract['functions']) } };
   }
   const header = [
-    'import { audience, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
+    'import { ok, audience, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}>();`,
@@ -86,7 +86,7 @@ describe('declarations.json: typed: false не компилируется', () =
     `void [${audiences.join(', ')}];`,
   ];
   const code = ([, f]: [string, BuiltFunction], i: number) => {
-    const result = f.kind === 'widget' ? '({ blocks: [] })' : f.returns ? '1' : '{}';
+    const result = f.kind === 'widget' ? 'ok({ blocks: [] })' : f.returns ? 'ok(1)' : 'ok()';
     return [`export const case${i} = fns.${declarationCode(f, `async () => ${result}`, result)};`];
   };
   const t = typecheck('declarations', header, [...typed.map(({ b, c }) => changed(b, c)), ...single.map((c) => Object.entries(c.functions)[0]!)].map(code));
@@ -99,11 +99,11 @@ describe('declarations.json: typed: false не компилируется', () =
   });
   test('то же объявление без нарушения компилируется', () => {
     const fine = typecheck('declarations-ok', header, [
-      ['export const a = fns.query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => {} });'],
-      ['export const b = fns.action({ docs: "x", callers: { api: true }, audiences: [planners], returns: v.number(), pachca: { user: ["chats:read"], bot: ["messages:create"] }, fetch: ["api.example.com"], calls: ["a.get"], args: {}, handler: async () => 1 });'],
-      ['export const c = fns.mutation({ docs: "x", db: { write: ["notes"] }, files: "write", schedules: { list: true, bot: ["notes.send"] }, args: {}, handler: async () => {} });'],
-      ['export const d = fns.pachcaEvent({ docs: "x", match: { event: "button.click", data: "join" }, pachca: { user: ["chats:read"] }, audiences: [planners, admins], calls: ["t.save"], handler: async () => {} });'],
-      ['export const e = fns.job({ docs: "x", type: "action", returns: v.null(), args: {}, handler: async (ctx) => ctx.job.next("save", {}), steps: { save: { docs: "x", type: "mutation", db: { write: ["notes"] }, args: {}, handler: async () => null } } });'],
+      ['export const a = fns.query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => ok() });'],
+      ['export const b = fns.action({ docs: "x", callers: { api: true }, audiences: [planners], returns: v.number(), pachca: { user: ["chats:read"], bot: ["messages:create"] }, fetch: ["api.example.com"], calls: ["a.get"], args: {}, handler: async () => ok(1) });'],
+      ['export const c = fns.mutation({ docs: "x", db: { write: ["notes"] }, files: "write", schedules: { list: true, bot: ["notes.send"] }, args: {}, handler: async () => ok() });'],
+      ['export const d = fns.pachcaEvent({ docs: "x", match: { event: "button.click", data: "join" }, pachca: { user: ["chats:read"] }, audiences: [planners, admins], calls: ["t.save"], handler: async () => ok() });'],
+      ['export const e = fns.job({ docs: "x", type: "action", returns: v.null(), args: {}, handler: async (ctx) => ctx.job.next("save", {}), steps: { save: { docs: "x", type: "mutation", db: { write: ["notes"] }, args: {}, handler: async () => ok() } } });'],
     ]);
     expect([...fine.outside, ...[0, 1, 2, 3, 4].flatMap(fine.errors)], fine.output).toEqual([]);
   });

@@ -2,7 +2,7 @@
 
 Every screen is made of the components of `@pachca/app-react/ui`. A screen starts from a block: a whole part of a screen, one file that `check` and `build` pass on. The components adapt by themselves to the app shown full screen, in the 350-pixel sidebar next to the chat or in the Pachca mobile app, where they take touch. Both themes, the keyboard, loading, a busy button and a refusal are inside them, and the snapshots of `npx pachca-app preview --shots` confirm it. Every block keeps these rules, keep them in your screens too:
 
-1. Data from `useQuery` goes in as it is, `undefined` too: `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. The panel of a record shows `<Loading />` inside while it is `undefined`. No records: `Empty` that says what to do first. A failed query: `ErrorScreen` of the router.
+1. Handle `result.isErr()` with `ErrorScreen` first. Pass the successful value or `undefined` during loading. `List`, `Table`, `Board`, the charts and the calendars draw the loading themselves. The panel of a record shows `<Loading />` inside while it is `undefined`. No records: `Empty` that says what to do first. The router handles unexpected render errors.
 2. A handler returns the promise of the call: `onClick={() => remove({ id })}`. The button shows it is busy, a refusal comes as a toast, in a form as a line above the button. No `try`, `catch` or busy flag of your own.
 3. One `Button variant="primary"` per screen, in `actions` of the header (`Page`), not in the row of filters. On a screen of `Calendar` it goes into `actions` of the calendar; the filters that the screen needs stay in a `Toolbar` above it, on its left, and the search stands in the header.
 4. A window is open while it is drawn: `{adding && <NewRequest onClose={() => setAdding(false)} />}`. Deleting asks `confirm` first.
@@ -129,9 +129,11 @@ export function ToolbarExample() {
 ```tsx
 export function ListMoreExample() {
   const [limit, setLimit] = useState(20);
-  const page = useQuery(api.requests.page, { limit });
+  const pageResult = useQuery(api.requests.page, { limit });
 
   // Под списком кнопка, поэтому продолжение строкой «Показать ещё», а не само при прокрутке
+  if (pageResult && pageResult.isErr()) return <ErrorScreen error={pageResult.error} />;
+  const page = pageResult?.value;
   return (
     <>
       <List ariaLabel="Заявки" empty="Заявок пока нет" hasMore={page?.more} onLoadMore={() => setLimit(limit + 20)} more="button">
@@ -155,13 +157,11 @@ export const page = query({
   args: { limit: v.number() },
   returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
   handler: async (ctx, args) => {
-    employee(ctx.actor);
+    const user = employee(ctx.actor);
+    if (user.isErr()) return user;
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
-    const rows = await ctx.db
-      .query("requests")
-      .order("desc")
-      .take(limit + 1);
-    return { requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 };
+    return ctx.db.query("requests").order("desc").take(limit + 1)
+      .map(rows => ({ requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 }));
   },
 });
 ```
@@ -210,8 +210,14 @@ export function FileInputExample() {
 
   // Файлы загружаются до мутации, в базу она пишет их идентификаторы
   const submit = async () => {
-    const files = await Promise.all(form.values.files.map((file) => pachca.files.upload(api.requests.upload, file)));
-    await add({ title: form.values.title, files });
+    const files = [];
+    for (const file of form.values.files) {
+      const uploaded = await pachca.files.upload(api.requests.upload, file);
+      if (uploaded.isErr()) return uploaded;
+      files.push(uploaded.value);
+    }
+    const addResult = await add({ title: form.values.title, files });
+    if (addResult.isErr()) return addResult;
     form.reset();
   };
   return (
@@ -267,9 +273,11 @@ It scrolls sideways by itself, and as the last block of the screen it takes the 
 ```tsx
 export function TableMoreExample() {
   const [limit, setLimit] = useState(30);
-  const page = useQuery(api.requests.page, { limit });
+  const pageResult = useQuery(api.requests.page, { limit });
 
   // Таблица последним блоком экрана: следующая часть грузится сама, когда конец показался при прокрутке
+  if (pageResult && pageResult.isErr()) return <ErrorScreen error={pageResult.error} />;
+  const page = pageResult?.value;
   return (
     <Table
       ariaLabel="Заявки"

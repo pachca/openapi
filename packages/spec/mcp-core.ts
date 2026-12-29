@@ -870,8 +870,8 @@ export const REFUSALS: Record<string, string> = {
     'message through, and every call made while the daily cap on one sender’s messages to one chat ' +
     'holds lengthens its block, up to a day.',
   '500':
-    'The app function itself failed (`function_error`), or its result does not fit its own schema or is ' +
-    'larger than 1 MB (`invalid_result`, the message says which). The same call will most likely fail again: ' +
+    'The app function itself failed (`platform_function_error`), or its result does not fit its own schema or is ' +
+    'larger than 2 MiB (`platform_invalid_result`, the message says which). The same call will most likely fail again: ' +
     'tell the person, the app author sees the details in the app log. The action may have gone through: check ' +
     'with a read before repeating.',
   '502':

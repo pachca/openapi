@@ -1,3 +1,4 @@
+import { ok as success } from "../src/server.ts";
 import {
   app, connection, createFunctions, defineSchema, defineTable, v,
   type Actor, type AppInfo, type DbReader, type DbWriter, type FilesReader, type FilesWriter, type FunctionRef, type Schema, type UploadSession, type Validator,
@@ -22,50 +23,50 @@ const { query, mutation, action, job, widget, pachcaEvent, webhook } = createFun
 const api = connection({ host: 'api.example.com', secret: 'KEY', header: 'Authorization' });
 const task = { _name: 't.run' } as FunctionRef<'job', {}, null, 't.run'>;
 // Без формы в параметре: тип объявления не подсказывает строителю результат, его выводит обработчик
-const run = (def: unknown) => (def as { handler: (ctx: never, args: {}) => unknown }).handler(undefined as never, {}) as Record<string, string[]>;
+const run = (def: unknown) => ((def as { handler: (ctx: never, args: {}) => unknown }).handler(undefined as never, {}) as { value: Record<string, string[]> }).value;
 
 const q = run(query({ docs: 'q', callers: { ui: true }, db: { read: ['t'] }, files: 'read', schedules: { list: true }, args: {},
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, schedules: true }),
     schedules: keys<typeof ctx.schedules>({ get: true, list: true }),
-  }) }));
+  })) }));
 const m = run(mutation({ docs: 'm', callers: { ui: true }, db: { write: ['t'] }, files: 'write', schedules: { list: true, bot: [task] }, args: {},
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, db: true, files: true, schedules: true }),
     schedules: keys<typeof ctx.schedules>({ cancel: true, create: true, get: true, list: true, pause: true, resume: true, update: true }),
-  }) }));
+  })) }));
 const a = run(action({ docs: 'a', callers: { ui: true }, files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, apps: { user: [crmApp.deals.count], bot: [crmApp.deals.count] }, fetch: [api], calls: ['t.f'], schedules: { list: true }, args: {},
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, apps: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, schedules: true }),
     pachca: keys<typeof ctx.pachca>({ as: true, bot: true, user: true }),
-  }) }));
+  })) }));
 // Ответ виджета это блоки: ключи ctx приходят их текстом
 const w = run(widget({ docs: 'w', files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, fetch: [api], calls: ['t.f'], schedules: { list: true }, args: {},
-  handler: (ctx) => ({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, schedules: true }).map((text) => ({ type: 'text' as const, text })) }) })) as unknown as { blocks: { text: string }[] };
+  handler: (ctx) => success(({ blocks: keys<typeof ctx>({ actor: true, app: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, schedules: true }).map((text) => ({ type: 'text' as const, text })) })) })) as unknown as { blocks: { text: string }[] };
 const jobKeys = { attempt: true, call: true, deadline: true, id: true, next: true, scheduleId: true, scheduledAt: true, startedAt: true, step: true, stepId: true } as const;
 const b = run(job({ docs: 'b', type: 'action', files: 'write', pachca: { as: { quiz: ['chats:read'] }, user: ['chats:read'], bot: ['chats:read'] }, apps: { user: [crmApp.deals.load], bot: [crmApp.deals.count] }, fetch: [api], calls: ['t.f'], schedules: { list: true }, args: {},
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, apps: true, fetch: true, files: true, job: true, pachca: true, runMutation: true, runQuery: true, schedules: true }),
     pachca: keys<typeof ctx.pachca>({ as: true, bot: true, user: true }),
     job: keys<typeof ctx.job>(jobKeys),
     schedules: keys<typeof ctx.schedules>({ cancel: true, get: true, list: true, pause: true }),
-  }) }));
+  })) }));
 const t = run(job({ docs: 't', type: 'mutation', db: { write: ['t'] }, files: 'write', apps: { bot: [crmApp.deals.load] }, calls: [task], args: {},
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, apps: true, db: true, files: true, job: true, schedules: true }),
     job: keys<typeof ctx.job>(jobKeys),
     schedules: keys<typeof ctx.schedules>({ cancel: true, pause: true }),
-  }) }));
+  })) }));
 const h = run(webhook({ docs: 'h', allow: ['10.0.0.1'], files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'] }, apps: { bot: [crmApp.deals.count] }, fetch: [api], calls: ['t.f'], schedules: { list: true, bot: [task] },
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, apps: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, schedules: true }),
     pachca: keys<typeof ctx.pachca>({ as: true, bot: true }),
-  }) }));
+  })) }));
 const d = run(pachcaEvent({ docs: 'd', match: { event: 'button.click' }, files: 'write', pachca: { as: { quiz: ['chats:read'] }, bot: ['chats:read'], user: ['chats:read'] }, apps: { user: [crmApp.deals.count] }, fetch: [api], calls: ['t.f'], schedules: { list: true, user: [task] },
-  handler: (ctx) => ({
+  handler: (ctx) => success(({
     ctx: keys<typeof ctx>({ actor: true, app: true, apps: true, fetch: true, files: true, pachca: true, runMutation: true, runQuery: true, schedules: true }),
     pachca: keys<typeof ctx.pachca>({ as: true, bot: true, user: true }),
-  }) }));
+  })) }));
 
 export const ctx = {
   query: q.ctx,

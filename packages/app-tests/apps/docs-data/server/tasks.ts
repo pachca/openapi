@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { err, ok, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { isDate } from "../shared/dates";
 import { bump } from "./lib/counters";
@@ -13,7 +13,8 @@ export const inStatus = query({
   db: { read: ["projects", "tasks"] },
   args: { project: v.id("projects"), status: v.string() },
   handler: async (ctx, args) => {
-    await ownProject(ctx, args.project);
+    const ownProjectResult = await ownProject(ctx, args.project);
+    if (ownProjectResult.isErr()) return err(ownProjectResult.error);
     return ctx.db
       .query("tasks")
       .withIndex("by_status", (q) => q.eq("project", args.project).eq("status", args.status))
@@ -30,14 +31,15 @@ export const page = query({
   args: { project: v.id("projects"), limit: v.number() },
   returns: v.object({ tasks: v.array(doc(schema, "tasks")), more: v.boolean() }),
   handler: async (ctx, args) => {
-    await ownProject(ctx, args.project);
+    const ownProjectResult = await ownProject(ctx, args.project);
+    if (ownProjectResult.isErr()) return err(ownProjectResult.error);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), MAX);
     const rows = await ctx.db
       .query("tasks")
       .withIndex("by_project", (q) => q.eq("project", args.project))
       .order("desc") // сначала новые
-      .take(limit + 1); // одна лишняя строка говорит, что список не кончился
-    return { tasks: rows.slice(0, limit), more: rows.length > limit && limit < MAX };
+      .take(limit + 1).unwrapOr([]); // одна лишняя строка говорит, что список не кончился
+    return ok({ tasks: rows.slice(0, limit), more: rows.length > limit && limit < MAX });
   },
 });
 
@@ -48,12 +50,16 @@ export const add = mutation({
   args: { project: v.id("projects"), text: v.string() },
   returns: v.id("tasks"),
   handler: async (ctx, args) => {
-    await ownProject(ctx, args.project);
+    const ownProjectResult = await ownProject(ctx, args.project);
+    if (ownProjectResult.isErr()) return err(ownProjectResult.error);
     const text = args.text.trim();
-    if (!text) throw new AppError("Напишите, что сделать", { code: "bad_text", status: 422 });
-    const id = await ctx.db.insert("tasks", { project: args.project, text, status: "new" });
-    await bump(ctx, `tasks:${args.project}`, 1);
-    return id;
+    if (!text) return err({ code: "bad_text", status: 422, message: "Напишите, что сделать" });
+    const idResult = await ctx.db.insert("tasks", { project: args.project, text, status: "new" });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    const bumpResult = await bump(ctx, `tasks:${args.project}`, 1);
+    if (bumpResult.isErr()) return err(bumpResult.error);
+    return ok(id);
   },
 });
 
@@ -63,9 +69,12 @@ export const setDue = mutation({
   db: { read: ["projects"], write: ["tasks"] },
   args: { id: v.id("tasks"), due: v.string() },
   handler: async (ctx, args) => {
-    await ownTask(ctx, args.id);
-    if (args.due && !isDate(args.due)) throw new AppError("Срок это дата ГГГГ-ММ-ДД", { code: "bad_due", status: 422 });
-    await ctx.db.patch("tasks", args.id, { due: args.due || null }); // пустая строка с экрана очищает поле
+    const ownTaskResult = await ownTask(ctx, args.id);
+    if (ownTaskResult.isErr()) return err(ownTaskResult.error);
+    if (args.due && !isDate(args.due)) return err({ code: "bad_due", status: 422, message: "Срок это дата ГГГГ-ММ-ДД" });
+    const patchResult = await ctx.db.patch("tasks", args.id, { due: args.due || null });
+    if (patchResult.isErr()) return err(patchResult.error); // пустая строка с экрана очищает поле
+    return ok();
   },
 });
 
@@ -75,9 +84,12 @@ export const setStatus = mutation({
   db: { read: ["projects"], write: ["tasks"] },
   args: { id: v.id("tasks"), status: v.string() },
   handler: async (ctx, args) => {
-    if (!STATUSES.includes(args.status)) throw new AppError("Нет такого статуса", { code: "bad_status", status: 422 });
-    await ownTask(ctx, args.id);
-    await ctx.db.patch("tasks", args.id, { status: args.status });
+    if (!STATUSES.includes(args.status)) return err({ code: "bad_status", status: 422, message: "Нет такого статуса" });
+    const ownTaskResult = await ownTask(ctx, args.id);
+    if (ownTaskResult.isErr()) return err(ownTaskResult.error);
+    const patchResult = await ctx.db.patch("tasks", args.id, { status: args.status });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -87,9 +99,14 @@ export const remove = mutation({
   db: { read: ["projects"], write: ["tasks", "counters"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, args) => {
-    const task = await ownTask(ctx, args.id);
-    await ctx.db.delete("tasks", args.id);
-    await bump(ctx, `tasks:${task.project}`, -1);
+    const taskResult = await ownTask(ctx, args.id);
+    if (taskResult.isErr()) return err(taskResult.error);
+    const task = taskResult.value;
+    const deleteResult = await ctx.db.delete("tasks", args.id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+    const bumpResult = await bump(ctx, `tasks:${task.project}`, -1);
+    if (bumpResult.isErr()) return err(bumpResult.error);
+    return ok();
   },
 });
 
@@ -103,13 +120,16 @@ export const importRows = mutation({
   },
   returns: v.number(),
   handler: async (ctx, args) => {
-    await ownProject(ctx, args.project);
+    const ownProjectResult = await ownProject(ctx, args.project);
+    if (ownProjectResult.isErr()) return err(ownProjectResult.error);
     for (const row of args.rows) {
-      if (!row.text.trim()) throw new AppError("Есть строка без текста", { code: "bad_row", status: 422 });
-      if (row.due && !isDate(row.due)) throw new AppError(`Неверная дата: ${row.due}`, { code: "bad_row", status: 422 });
-      await ctx.db.insert("tasks", { project: args.project, text: row.text.trim(), status: "new", due: row.due });
+      if (!row.text.trim()) return err({ code: "bad_row", status: 422, message: "Есть строка без текста" });
+      if (row.due && !isDate(row.due)) return err({ code: "bad_row", status: 422, message: `Неверная дата: ${row.due}` });
+      const insertResult = await ctx.db.insert("tasks", { project: args.project, text: row.text.trim(), status: "new", due: row.due });
+      if (insertResult.isErr()) return err(insertResult.error);
     }
-    await bump(ctx, `tasks:${args.project}`, args.rows.length);
-    return args.rows.length;
+    const bumpResult = await bump(ctx, `tasks:${args.project}`, args.rows.length);
+    if (bumpResult.isErr()) return err(bumpResult.error);
+    return ok(args.rows.length);
   },
 });

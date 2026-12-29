@@ -1,3 +1,4 @@
+import { inferErrors, unusedResults } from './errors.js';
 import { build as esbuild, transform, type BuildOptions as EsbuildOptions } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -199,7 +200,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
       for (const c of cols) if (!(c in t._fields)) throw new BuildError(`${name}.${idx}: нет поля ${c}`);
     }
     for (const [f, d] of Object.entries(t._fields)) {
-      if (!('type' in d.schema) || d.schema.type === 'array' || d.schema.type === 'object' || d.schema.type === 'null')
+      if (!('type' in d.schema) || !['number', 'integer', 'string', 'boolean'].includes(String(d.schema.type)))
         throw new BuildError(`${name}.${f}: объекты, массивы, null и варианты (v.union) в таблицах не поддерживаются (только в аргументах и результатах функций)`);
     }
     tables[name] = { document: objectSchema(t._fields as unknown as FieldsDef), indexes: t._indexes };
@@ -219,6 +220,7 @@ async function analyze(dir: string, tmp: string, define: Record<string, string>,
     device = names.map(String);
     if (device.length === 0) throw new BuildError('device.ts ничего не открывает: укажите camera, geolocation или microphone, либо удалите файл');
   }
+  inferErrors(dir, intro.functions);
   const db = builtDb(intro.functions, Object.keys(tables));
   const apps = builtApps(contracts, intro.functions);
   const app = {
@@ -245,6 +247,10 @@ function analyzedWarnings(a: Analyzed): string[] {
     ...a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`),
     ...a.intro.unusedConnectors.map((n) => `${n}: коннектор не берёт ни одна функция (fetch), платформа его не узнает`),
     ...contractWarnings(a.contracts, a.intro.functions),
+    ...Object.entries(a.intro.functions).flatMap(([fn, f]) =>
+      (f.callers?.ui || f.callers?.api) && !f.audiences?.length && f.db?.read?.includes('_scheduled')
+        ? [`${fn}: чтение _scheduled открывает аргументы и результаты запусков всех исполнителей. Ограничьте вход через audiences и возвращаемые поля`]
+        : []),
   ];
 }
 
@@ -363,6 +369,7 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
     if (at) typeErrors.add(`${at[1]}:${at[2]}: функция возвращает any или unknown: опишите результат в returns: v.… (например returns: v.array(doc(schema, "tasks")))`);
   }
   problems.push(...typeErrors);
+  if (!typeErrors.size) problems.push(...unusedResults(dir));
   for (const w of warnings) options.log?.(w);
   const details = options.details ? { ...(app ? { app } : {}), contracts, limits, dynamic, flows, hidden } : {};
   return { ok: problems.length === 0, problems, ...details };

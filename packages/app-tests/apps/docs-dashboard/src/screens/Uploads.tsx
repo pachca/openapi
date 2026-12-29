@@ -1,17 +1,19 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Badge, Button, Empty, List, ListItem, Menu, confirm, plural } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Badge, Button, Empty, List, ListItem, Menu, confirm, plural } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { shown } from "../../shared/csv";
 import { useUpload } from "../router";
 
 /** Загруженные файлы: по нажатию открывается сводка файла. Недогруженный видит только его автор, чтобы удалить. */
 export function UploadsScreen() {
-  const uploads = useQuery(api.uploads.list);
+  const uploadsResult = useQuery(api.uploads.list);
+  const uploads = uploadsResult?.isOk() ? uploadsResult.value : undefined;
   const remove = useMutation(api.uploads.remove);
   const navigate = useNavigate();
   const upload = useUpload();
 
+  if (uploadsResult && uploadsResult.isErr()) return <ErrorScreen error={uploadsResult.error} />;
   return (
     <List
       ariaLabel="Импортированные файлы"
@@ -36,7 +38,7 @@ export function UploadsScreen() {
                     icon: "trash",
                     danger: true,
                     onSelect: async () => {
-                      if (await confirm({ title: "Удалить файл?", text: `Сводка по «${u.name}» пропадёт у всех. Сам файл у вас останется.`, confirm: "Удалить", danger: true })) await remove({ upload: u._id });
+                      if (await confirm({ title: "Удалить файл?", text: `Сводка по «${u.name}» пропадёт у всех. Сам файл у вас останется.`, confirm: "Удалить", danger: true })) return remove({ upload: u._id });
                     },
                   },
                 ]}

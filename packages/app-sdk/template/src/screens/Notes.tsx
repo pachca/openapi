@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
-import { Empty, List, ListItem, Text } from "@pachca/app-react/ui";
+import { ErrorScreen, Empty, List, ListItem, Text } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { NoteSheet } from "../NoteSheet";
 
 const day = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long" });
 
 export function NotesScreen() {
-  const notes = useQuery(api.notes.list); // undefined, пока грузится: список сам показывает загрузку
+  const notesResult = useQuery(api.notes.list); // undefined, пока грузится: список сам показывает загрузку
   const [openId, setOpenId] = useState<number>();
+  if (notesResult && notesResult.isErr()) return <ErrorScreen error={notesResult.error} />;
+  const notes = notesResult?.value;
   const open = notes?.find((note) => note._id === openId);
   return (
     <>

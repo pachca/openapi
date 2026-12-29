@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, BarChart, Button, Card, Empty, Grid, Heatmap, LineChart, Select, Stat, Toolbar, plural } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, BarChart, Button, Card, Empty, Grid, Heatmap, LineChart, Select, Stat, Toolbar, plural } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import type { Id } from "@pachca/app-sdk";
 import { shown } from "../../shared/csv";
@@ -13,12 +13,14 @@ const days = (value: number) => `${value.toLocaleString("ru-RU")} ${value % 1 ==
 
 /** Сводка по загруженному файлу: мини-показатели сверху, ниже ход по дням, нагрузка по исполнителям и кто когда завершал. */
 export function SummaryScreen() {
-  const uploads = useQuery(api.uploads.list);
+  const uploadsResult = useQuery(api.uploads.list);
+  const uploads = uploadsResult?.isOk() ? uploadsResult.value : undefined;
   const ready = uploads?.filter((u) => u.ready);
   const { file } = useSearch({ from: "/summary" });
   const navigate = useNavigate();
   const upload = useUpload();
   // Без выбора смотрим последний загруженный
+  if (uploadsResult && uploadsResult.isErr()) return <ErrorScreen error={uploadsResult.error} />;
   const chosen = ready?.find((u) => u._id === file) ?? ready?.[0];
 
   if (ready?.length === 0) {
@@ -44,7 +46,9 @@ export function SummaryScreen() {
 function Charts({ file, files, onFile }: { file?: Id<"uploads">; files?: { value: string; label: string; description?: string }[]; onFile: (id: string) => void }) {
   const [period, setPeriod] = useState("week");
   const [project, setProject] = useState("");
-  const summary = useQuery(api.summary.get, file ? { upload: file, period, project: project || undefined } : "skip");
+  const summaryResult = useQuery(api.summary.get, file ? { upload: file, period, project: project || undefined } : "skip");
+  if (summaryResult && summaryResult.isErr()) return <ErrorScreen error={summaryResult.error} />;
+  const summary = summaryResult?.value;
   const before = period === "week" ? "к прошлой неделе" : period === "month" ? "к прошлым 30 дням" : "к прошлому кварталу";
   const since = period === "week" ? "за неделю" : period === "month" ? "за 30 дней" : "за квартал";
   const step = period === "quarter" ? "неделям" : "дням";

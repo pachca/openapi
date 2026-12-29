@@ -1,4 +1,4 @@
-import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
+import { err, ok, PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, job } from "../_generated/server";
 
@@ -9,16 +9,17 @@ export const recent = action({
   pachca: { user: ["messages:read"] },
   args: { chatId: v.number() },
   handler: async (ctx, args) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    try {
-      const { data } = await ctx.pachca.user.messages.listChatMessages({ query: { chatId: args.chatId, limit: 20 } });
-      return data.map((m) => ({ id: m.id, text: m.content }));
-    } catch (e) {
-      if (!(e instanceof PachcaError)) throw e;
-      if (e.status === 429) throw new AppError("Пачка просит подождать, повторите через минуту", { code: "busy", status: 429 });
-      if (e.status === 403 || e.status === 404) throw new AppError("Этот чат вам недоступен", { code: "no_access", status: 403 });
-      throw new AppError("Не получилось прочитать чат", { code: "not_read" });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    const listChatMessagesResult = await ctx.pachca.user.messages.listChatMessages({ query: { chatId: args.chatId, limit: 20 } });
+    if (listChatMessagesResult.isErr()) {
+      const e = listChatMessagesResult.error;
+      if (!(e instanceof PachcaError)) return err(e);
+      if (e.status === 429) return err({ code: "busy", status: 429, message: "Пачка просит подождать, повторите через минуту" });
+      if (e.status === 403 || e.status === 404) return err({ code: "no_access", status: 403, message: "Этот чат вам недоступен" });
+      return err({ code: "not_read", message: "Не получилось прочитать чат" });
     }
+    const { data } = listChatMessagesResult.value;
+    return ok(data.map((m) => ({ id: m.id, text: m.content })));
   },
 });
 
@@ -38,15 +39,15 @@ export const deliver = job({
       pachca: { bot: ["messages:create"] },
       args: { userId: v.string(), text: v.string(), attempt: v.number() },
       handler: async (ctx, { userId, text, attempt }) => {
-        try {
-          await ctx.pachca.bot.messages.createMessage({
-            body: { message: { entityType: "user", entityId: Number(userId), content: text } },
-          });
-          return null;
-        } catch (e) {
-          if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) throw e;
+        const createMessageResult = await ctx.pachca.bot.messages.createMessage({
+          body: { message: { entityType: "user", entityId: Number(userId), content: text } },
+        });
+        if (createMessageResult.isErr()) {
+          const e = createMessageResult.error;
+          if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) return err(e);
           return ctx.job.next("send", { userId, text, attempt: attempt + 1 }, { delay: PAUSE_MS * attempt });
         }
+        return ok(null);
       },
     },
   },

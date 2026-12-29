@@ -1,4 +1,4 @@
-import { cron, v } from "@pachca/app-sdk/server";
+import { err, ok, cron, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job } from "../_generated/server";
 
@@ -21,10 +21,13 @@ export const sweep = job({
       handler: async (ctx) => {
         const now = Date.now();
         // Индекс по сроку начинается с записей, чей срок вышел раньше всех
-        const rows = await ctx.db.query("temp").withIndex("by_expires").take(PORTION);
+        const rows = await ctx.db.query("temp").withIndex("by_expires").take(PORTION).unwrapOr([]);
         const expired = rows.filter((row) => row.expiresAt <= now);
-        for (const row of expired) await ctx.db.delete("temp", row._id);
-        return expired.length === PORTION ? ctx.job.next("portion", {}) : null; // порция полная, могли остаться ещё
+        for (const row of expired) {
+          const deleteResult = await ctx.db.delete("temp", row._id);
+          if (deleteResult.isErr()) return err(deleteResult.error);
+        }
+        return expired.length === PORTION ? ctx.job.next("portion", {}) : ok(null); // порция полная, могли остаться ещё
       },
     },
   },

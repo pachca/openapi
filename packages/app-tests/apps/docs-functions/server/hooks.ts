@@ -1,3 +1,4 @@
+import { type Result, type AppFailure, err, ok } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { webhook } from "../_generated/server";
 
@@ -5,8 +6,10 @@ export const gitlab = webhook({
   docs: "Событие GitLab становится задачей",
   signature: { from: "gitlab", secret: "GITLAB_HOOK" },
   calls: [internal.tasks.addFromDeal],
-  handler: async (ctx, req): Promise<void> => {
-    await ctx.runMutation(internal.tasks.addFromDeal, { title: req.headers["x-gitlab-event"] ?? "GitLab", owner: "1" });
+  handler: async (ctx, req): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.tasks.addFromDeal, { title: req.headers["x-gitlab-event"] ?? "GitLab", owner: "1" });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -15,8 +18,10 @@ export const shop = webhook({
   docs: "Заказ магазина становится задачей",
   signature: { from: "custom", secret: "SHOP_HOOK", header: "X-Shop-Token", value: "{secret}" },
   calls: [internal.tasks.addFromDeal],
-  handler: async (ctx): Promise<void> => {
-    await ctx.runMutation(internal.tasks.addFromDeal, { title: "Новый заказ", owner: "1" });
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.tasks.addFromDeal, { title: "Новый заказ", owner: "1" });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -34,7 +39,9 @@ export const payments = webhook({
   },
   id: { json: "id" },
   calls: [internal.tasks.addFromDeal],
-  handler: async (ctx): Promise<void> => {
-    await ctx.runMutation(internal.tasks.addFromDeal, { title: "Пришла оплата", owner: "1" });
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.tasks.addFromDeal, { title: "Пришла оплата", owner: "1" });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });

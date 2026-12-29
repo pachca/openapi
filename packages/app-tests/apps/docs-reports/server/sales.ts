@@ -1,4 +1,4 @@
-import { AppError, audience, v } from "@pachca/app-sdk/server";
+import { ok, err, audience, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, query } from "../_generated/server";
 
@@ -12,8 +12,8 @@ export const month = query({
   args: { month: v.string().describe("Месяц, ГГГГ-ММ") },
   returns: v.object({ deals: v.number(), total: v.number() }),
   handler: async (ctx, args) => {
-    const days = await ctx.db.query("sales").withIndex("by_month", (q) => q.eq("month", args.month)).take(31);
-    return { deals: days.reduce((sum, d) => sum + d.deals, 0), total: days.reduce((sum, d) => sum + d.total, 0) };
+    const days = await ctx.db.query("sales").withIndex("by_month", (q) => q.eq("month", args.month)).take(31).unwrapOr([]);
+    return ok({ deals: days.reduce((sum, d) => sum + d.deals, 0), total: days.reduce((sum, d) => sum + d.total, 0) });
   },
 });
 
@@ -26,9 +26,13 @@ export const refresh = job({
   args: { day: v.string().describe("День, ГГГГ-ММ-ДД") },
   returns: v.object({ deals: v.number() }),
   handler: async (ctx, { day }) => {
-    if (await ctx.runQuery(internal.sales.loaded, { day })) return { deals: 0 };
-    const res = await ctx.fetch(`https://sales.example.com/deals?day=${day}`);
-    if (!res.ok) throw new AppError("Учёт продаж не ответил", { code: "sales_failed" });
+    const runQueryResult = await ctx.runQuery(internal.sales.loaded, { day });
+    if (runQueryResult.isErr()) return err(runQueryResult.error);
+    if (runQueryResult.value) return ok({ deals: 0 });
+    const resResult = await ctx.fetch(`https://sales.example.com/deals?day=${day}`);
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "sales_failed", message: "Учёт продаж не ответил" });
     const deals = (await res.json()) as { amount: number }[];
     return ctx.job.next("save", { day, deals: deals.length, total: deals.reduce((sum, d) => sum + d.amount, 0) });
   },
@@ -39,10 +43,11 @@ export const refresh = job({
       db: { write: ["sales"] },
       args: { day: v.string(), deals: v.number(), total: v.number() },
       handler: async (ctx, args) => {
-        const old = await ctx.db.query("sales").withIndex("by_day", (q) => q.eq("day", args.day)).first();
-        if (old) return { deals: 0 };
-        await ctx.db.insert("sales", { ...args, month: args.day.slice(0, 7) });
-        return { deals: args.deals };
+        const old = await ctx.db.query("sales").withIndex("by_day", (q) => q.eq("day", args.day)).first().unwrapOr(null);
+        if (old) return ok({ deals: 0 });
+        const insertResult = await ctx.db.insert("sales", { ...args, month: args.day.slice(0, 7) });
+        if (insertResult.isErr()) return err(insertResult.error);
+        return ok({ deals: args.deals });
       },
     },
   },
@@ -52,5 +57,5 @@ export const loaded = query({
   docs: "Загружен ли день",
   db: { read: ["sales"] },
   args: { day: v.string() },
-  handler: async (ctx, { day }) => (await ctx.db.query("sales").withIndex("by_day", (q) => q.eq("day", day)).first()) !== null,
+  handler: async (ctx, { day }) => ok((await ctx.db.query("sales").withIndex("by_day", (q) => q.eq("day", day)).first().unwrapOr(null)) !== null),
 });

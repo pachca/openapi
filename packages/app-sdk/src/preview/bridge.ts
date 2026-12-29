@@ -2,6 +2,7 @@
 // повторяют клиент Пачки (sdk.js платформы: connection.ts, files.ts): ключ подписки, первое значение, оптимистичные слои,
 // коды отказов, проверка адреса скачивания. Изменение протокола в contract/ меняет и этот файл.
 // createStandIn без DOM (его проверяют тесты в Node), install подключает его к странице.
+import { ResultAsync } from "../result.js";
 import type {
   ConnectionStatus,
   DownloadOptions,
@@ -24,7 +25,7 @@ export type Kinds = Readonly<Record<string, Kind>>;
 /** Аудитории функций, у которых есть `audiences`: `{ "polls.results": ["admins"] }`. Функции без поля открыты всем. */
 export type Audiences = Readonly<Record<string, readonly string[]>>;
 
-/** Сотрудник с этими аудиториями не входит ни в одну аудиторию функции: платформа отказывает ему `not_in_audience`. */
+/** Сотрудник с этими аудиториями не входит ни в одну аудиторию функции: платформа отказывает ему `platform_not_in_audience`. */
 export const outsideAudience = (fn: readonly string[] | undefined, actor: readonly string[]): boolean =>
   !!fn?.length && !fn.some((a) => actor.includes(a));
 
@@ -32,15 +33,15 @@ export const outsideAudience = (fn: readonly string[] | undefined, actor: readon
 export type PreviewEvent =
   /** Запрос без примера в preview.ts: экран показывает «Нет примера…». */
   | { readonly kind: "missing"; readonly name: string; readonly args: unknown }
-  /** Функция-пример бросила ошибку (не AppError). */
+  /** Функция-пример бросила ошибку. */
   | { readonly kind: "sample"; readonly name: string; readonly message: string }
   /** Вызов, который Пачка отклонила бы: нет такой функции или вызвана не тем методом. */
   | { readonly kind: "refused"; readonly name: string; readonly code: "unknown_function" | "method_not_allowed" }
-  /** Вызов функции, в аудитории которой нет сотрудника снимка: отказ not_in_audience, как в Пачке. Это не ошибка, а вид снимка. */
+  /** Вызов функции, в аудитории которой нет сотрудника снимка: отказ platform_not_in_audience, как в Пачке. Это не ошибка, а вид снимка. */
   | { readonly kind: "audience"; readonly name: string; readonly audiences: readonly string[]; readonly actor: readonly string[] }
   /** Нарушение CSP: ресурс с хоста не из browser.ts, inline-код. */
   | { readonly kind: "csp"; readonly directive: string; readonly blocked: string }
-  /** Мутация, действие или задание без примера: ответ undefined (у задания success с result null). */
+  /** Мутация, действие или задание без примера: ответ null (у задания success с result null). */
   | { readonly kind: "unanswered"; readonly name: string; readonly fn: "mutation" | "action" | "job" }
   /** optimisticUpdate бросил ошибку: слой пропущен, как в Пачке. */
   | { readonly kind: "optimistic"; readonly name: string; readonly message: string }
@@ -61,7 +62,7 @@ export interface StandInEnv {
   save?: (target: string | Blob, filename: string | undefined) => void;
   /** Адрес страницы: от него проверяется адрес скачивания. */
   href?: () => string;
-  /** Аудитории функций: вызов функции вне аудиторий сотрудника снимка отклоняется `not_in_audience`. */
+  /** Аудитории функций: вызов функции вне аудиторий сотрудника снимка отклоняется `platform_not_in_audience`. */
   audiences?: Audiences;
 }
 
@@ -91,8 +92,6 @@ const progressOf = (v: unknown) => (typeof v === "object" && v !== null ? (v as 
 type FailureShape = { code: string; message: string; status: number };
 const isFailure = (v: unknown): v is FailureShape =>
   typeof v === "object" && v !== null && (v as Record<symbol, unknown>)[FAILURE_KEY] === true;
-const isAppError = (e: unknown): e is { code?: string; status?: number; message: string } =>
-  typeof e === "object" && e !== null && (e as { isAppError?: unknown }).isAppError === true;
 const isThenable = (v: unknown): v is PromiseLike<unknown> =>
   typeof v === "object" && v !== null && typeof (v as { then?: unknown }).then === "function";
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -252,10 +251,9 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     return NONE;
   };
   const thrown = (name: string, e: unknown): FunctionError => {
-    if (isAppError(e)) return new FunctionError(e.status ?? 400, e.code ?? "app_error", e.message);
     const message = messageOf(e);
     emit({ kind: "sample", name, message }, `sample\0${name}\0${message}`);
-    return new FunctionError(500, "function_error", message);
+    return new FunctionError(500, "platform_function_error", message);
   };
   const settle = (name: string, v: unknown): Outcome => {
     if (isPending(v)) return { t: "pending" };
@@ -269,7 +267,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
         const problem = widgetDateError(v);
         if (problem) return { t: "fail", e: thrown(name, new Error(problem)) };
       }
-      return { t: "value", v: clone(v) };
+      return { t: "value", v: clone(v ?? null) };
     } catch (e) {
       return { t: "fail", e: thrown(name, new Error(`ответ не переводится в JSON: ${messageOf(e)}`)) };
     }
@@ -286,18 +284,18 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     const kind = kindOf(name);
     if (!kind) {
       emit({ kind: "refused", name, code: "unknown_function" }, `refused\0${name}`);
-      return new FunctionError(404, "unknown_function", `Функции ${name} нет в приложении`);
+      return new FunctionError(404, "platform_unknown_function", `Функции ${name} нет в приложении`);
     }
     if (allowed.includes(kind)) return closed(name);
     emit({ kind: "refused", name, code: "method_not_allowed" }, `refused\0${name}`);
-    return new FunctionError(405, "method_not_allowed", `${name} это ${kind}: так её не вызвать`);
+    return new FunctionError(405, "platform_method_not_allowed", `${name} это ${kind}: так её не вызвать`);
   };
-  /** Отказ платформы сотруднику вне аудиторий функции (contract/errors.json, function.not_in_audience). */
+  /** Отказ платформы сотруднику вне аудиторий функции (contract/errors.json, function.platform_not_in_audience). */
   const closed = (name: string): FunctionError | undefined => {
     const own = env.audiences && Object.hasOwn(env.audiences, name) ? env.audiences[name] : undefined;
     if (!outsideAudience(own, actor.audiences)) return undefined;
     emit({ kind: "audience", name, audiences: [...own!], actor: [...actor.audiences] }, `audience\0${name}`);
-    return new FunctionError(403, "not_in_audience", `функция ${name} доступна только своим аудиториям`);
+    return new FunctionError(403, "platform_not_in_audience", `функция ${name} доступна только своим аудиториям`);
   };
   const unanswered = (name: string, fn: "mutation" | "action" | "job") => emit({ kind: "unanswered", name, fn }, `unanswered\0${name}`);
 
@@ -307,7 +305,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   const jobStatus = (args: unknown) => jobs.get(Number((args as { id?: unknown } | undefined)?.id))?.status ?? null;
   const moveJob = (job: Job, to: Partial<JobStatus>) => void (job.status = { ...job.status, ...to });
   const endJob = (job: Job, to: Partial<JobStatus>) => moveJob(job, { step: null, phase: null, finishedAt: Date.now(), ...to });
-  const jobError = (e: FunctionError) => ({ code: e.code === "function_error" ? "job_failed" : e.code, message: e.message });
+  const jobError = (e: FunctionError) => ({ code: e.code === "platform_function_error" ? "platform_job_failed" : e.code, message: e.message });
   const finishJob = (job: Job, o: Outcome) => {
     if (job.status.state === "canceled") return;
     if (o.t === "pending") {
@@ -534,7 +532,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
         if (answer === NONE) {
           // Как будто платформа согласилась: оптимистичный слой держится до перезагрузки
           unanswered(name, method === "mutation" ? "mutation" : "action");
-          return resolve(undefined);
+          return resolve(null);
         }
         answerCall(name, run(name, answer, args), layer, resolve, reject);
       });
@@ -549,7 +547,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     typeof x === "object" && x !== null && typeof (x as { _name?: unknown })._name === "string";
   // Сессию открывает функция загрузки приложения, как на платформе: её отказ доходит экрану FunctionError
   const noFunction = (what: string) =>
-    new FunctionError(0, "unknown_function", `${what}: первым аргументом нужна функция загрузки, например api.files.upload`);
+    new FunctionError(0, "platform_unknown_function", `${what}: первым аргументом нужна функция загрузки, например api.files.upload`);
   const openSession = async (via: unknown, request: object, what: string) => {
     if (!isRef(via)) throw noFunction(what);
     await call(kindOf(via._name) === "mutation" ? "mutation" : "action", via, request);
@@ -577,7 +575,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
       u = null;
     }
     if (!u || u.origin !== new URL(base).origin || !FILE_PATH.test(u.pathname) || u.searchParams.get("dl") !== "1" || !u.searchParams.get("sig")) {
-      throw new FunctionError(0, "bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или (функция загрузки, Blob, { filename })");
+      throw new FunctionError(0, "platform_bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или (функция загрузки, Blob, { filename })");
     }
     return u.href;
   };
@@ -591,10 +589,10 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
       return "downloaded";
     }
     if (!isRef(file) || !(blob instanceof Blob)) {
-      throw new FunctionError(0, "bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или (функция загрузки, Blob, { filename })");
+      throw new FunctionError(0, "platform_bad_url", "pachca.download: нужен адрес ctx.files.url(id, { download: true }) или (функция загрузки, Blob, { filename })");
     }
     const name = options?.filename;
-    if (typeof name !== "string" || name === "") throw new FunctionError(0, "bad_filename", "pachca.download: для Blob нужно имя файла, { filename }");
+    if (typeof name !== "string" || name === "") throw new FunctionError(0, "platform_bad_filename", "pachca.download: для Blob нужно имя файла, { filename }");
     if (options?.signal?.aborted) throw aborted();
     await openSession(file, { filename: name, size: blob.size, contentType: blob.type || "application/octet-stream" }, "pachca.download");
     if (options?.signal?.aborted) throw aborted();
@@ -617,9 +615,13 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
     },
   });
 
+  const result = <T>(promise: Promise<T>) => ResultAsync.fromPromise(promise, (e) => {
+    if (e instanceof FunctionError || e instanceof UploadError) return e;
+    throw e;
+  });
   const pachca = Object.freeze({
     query: (ref: FunctionRef<"query", unknown, unknown>, args: unknown) =>
-      new Promise<unknown>((resolve, reject) => {
+      result(new Promise<unknown>((resolve, reject) => {
         const refused = refusal(ref._name, ["query"]);
         later(() => {
           if (refused) return reject(refused);
@@ -627,12 +629,12 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
           if (o.t === "value") resolve(o.v);
           else if (o.t === "fail") reject(o.e);
         });
-      }),
+      })),
     mutation: (ref: FunctionRef<Kind, unknown, unknown>, args: unknown, options: { optimisticUpdate?: (s: OptimisticStore, a: unknown) => void } = {}) =>
-      call("mutation", ref, args, options.optimisticUpdate),
-    action: (ref: FunctionRef<"action", unknown, unknown>, args: unknown) => call("action", ref, args),
+      result(call("mutation", ref, args, options.optimisticUpdate)),
+    action: (ref: FunctionRef<"action", unknown, unknown>, args: unknown) => result(call("action", ref, args)),
     subscribe,
-    files: Object.freeze({ upload, UploadError }),
+    files: Object.freeze({ upload: (...args: Parameters<typeof upload>) => result(upload(...args)), UploadError }),
     download,
     FunctionError,
     connectors,

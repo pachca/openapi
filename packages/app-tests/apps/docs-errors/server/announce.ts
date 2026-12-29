@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 
@@ -10,8 +10,8 @@ export const send = mutation({
   schedules: { bot: [internal.notify.tell] },
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }) => {
-    const booking = await ctx.db.get("bookings", id);
-    if (!booking || booking.owner !== ctx.actor?.id) throw new AppError("Такой брони у вас нет", { code: "not_found", status: 404 });
+    const booking = await ctx.db.get("bookings", id).unwrapOr(null);
+    if (!booking || booking.owner !== ctx.actor?.id) return err({ code: "not_found", status: 404, message: "Такой брони у вас нет" });
     const text = `Бронь: ${booking.room}, ${booking.slot}`;
     return ctx.schedules.create({
       name: "Прислать бронь",
@@ -29,9 +29,9 @@ export const run = query({
   db: { read: ["_scheduled"] },
   args: { schedule: v.string() },
   handler: async (ctx, args) => {
-    const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first();
-    if (row?.fn !== "notify.tell") return null;
-    if (!ctx.actor || (JSON.parse(row.args) as { userId: string }).userId !== ctx.actor.id) return null;
-    return row._id;
+    const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first().unwrapOr(null);
+    if (row?.fn !== "notify.tell") return ok(null);
+    if (!ctx.actor || (JSON.parse(row.args) as { userId: string }).userId !== ctx.actor.id) return ok(null);
+    return ok(row._id);
   },
 });

@@ -540,25 +540,43 @@ enum ChatSubtype {
   blocked_by_sso: "Поле заполняется из SSO или нужно для входа через SSO, через API его не изменить (пояснения вы получите в поле message)",
   version_conflict: "Текущая версия приложения не та, от которой сделана загрузка",
   consent_required: "Права, хосты или события приложения изменились, а загрузка не подтверждает их",
-  sdk_outdated: "Приложение собрано на версии `@pachca/app-sdk`, которую платформа не принимает: причина и команда обновления — в `message`",  protocol_unsupported: "Платформа приложений не выполняет версию протокола сборки: принимаемые версии — в `payload.accepted`, проблема — в `payload.problems`",
+  sdk_outdated: "Приложение собрано на версии `@pachca/app-sdk`, которую платформа не принимает: причина и команда обновления — в `message`",
+  protocol_unsupported: "Платформа приложений не выполняет версию протокола сборки: принимаемые версии — в `payload.accepted`, проблема — в `payload.problems`",
   manifest_invalid: "Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`",
   artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
   migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
   release_failed: "Сбой платформы приложений при загрузке версии: повтор той же загрузки обычно не помогает",
-  quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",  invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
-  invalid_result: "Функция приложения вернула результат не по своей схеме или больше 1 МБ",
-  unknown_function: "У приложения нет такой функции, или у него нет загруженной версии",
-  caller_forbidden: "Функция приложения не открыта внешнему API (`callers`)",
-  not_in_audience: "Вызывающему не видно приложение, или он не входит ни в одну аудиторию функции",
-  method_not_allowed: "Функцию, которая меняет данные (mutation, action или job), вызвали методом чтения",
-  read_only: "Функция чтения попыталась изменить данные приложения",
-  function_error: "Функция приложения упала: подробности в журнале приложения",
-  app_error: "Функция приложения отказала сама: её сообщение в `message`",
-  scope_required: "Токену не хватает разрешения на вызов функции или прав Пачки, нужных её цепочке вызовов",
-  rate_limited: "Слишком много вызовов функций приложения: повторите через `Retry-After` секунд",
-  app_unavailable: "Приложение сейчас не может выполнить функцию: повторите позже, после `502` сначала проверьте результат",
-  idempotency_in_progress: "Вызов функции с этим ключом повтора ещё выполняется",
-  idempotency_conflict: "Ключ повтора уже использован с другими аргументами функции",
+  quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",
+  platform_invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
+  platform_invalid_result: "Функция приложения вернула результат не по своей схеме или больше 2 МиБ",
+  platform_unknown_function: "У приложения нет такой функции, или у него нет загруженной версии",
+  platform_caller_forbidden: "Функция приложения не открыта внешнему API (`callers`)",
+  platform_not_in_audience: "Вызывающему не видно приложение, или он не входит ни в одну аудиторию функции",
+  platform_method_not_allowed: "Функцию, которая меняет данные (mutation, action или job), вызвали методом чтения",
+  platform_read_only: "Функция чтения попыталась изменить данные приложения",
+  platform_function_error: "Функция приложения упала: подробности в журнале приложения",
+  platform_app_error: "Функция приложения отказала сама: её сообщение в `message`",
+  platform_scope_required: "Токену не хватает разрешения на вызов функции или прав Пачки, нужных её цепочке вызовов",
+  platform_rate_limited: "Слишком много вызовов функций приложения: повторите через `Retry-After` секунд",
+  platform_app_unavailable: "Приложение сейчас не может выполнить функцию: повторите позже, после `502` сначала проверьте результат",
+  platform_idempotency_in_progress: "Вызов функции с этим ключом повтора ещё выполняется",
+  platform_idempotency_conflict: "Ключ повтора уже использован с другими аргументами функции",
+  platform_consent_required: "Сотруднику нужно открыть приложение и дать согласие",
+  platform_unauthorized: "Не удалось подтвердить токен вызова приложения",
+  platform_access_denied: "У исполнителя больше нет доступа к приложению",
+  platform_bot_not_connected: "Нужный функции бот не подключён",
+  platform_bot_scope_missing: "Боту не выданы необходимые права",
+  platform_connector_consent_required: "Сотруднику нужно подключить внешний сервис",
+  platform_connector_user_required: "Вход во внешний сервис доступен только сотруднику",
+  platform_timeout: "Время ожидания истекло. Проверьте исход перед повтором",
+  platform_unavailable: "Платформа не смогла запустить функцию",
+  platform_transaction_rolled_back: "Отказ записи или постановки задания отменил всю транзакцию",
+  platform_contract_changed: "Изменился контракт вызываемой функции. Обновите типы и сборку",
+  platform_quota_exceeded: "Операция приложения превысила квоту пространства",
+  platform_ref_missing: "Связанная запись не найдена",
+  platform_ref_in_use: "На удаляемую запись ещё ссылаются",
+  platform_file_too_large: "Размер файла превышает предел",
+  platform_response_too_large: "Размер ответа превышает предел",
 })
 enum ValidationErrorCode {
   @doc("Обязательное поле (не может быть пустым)")
@@ -778,46 +796,94 @@ enum ValidationErrorCode {
   quota_exceeded: "quota_exceeded",
 
   @doc("Аргументы функции приложения не подходят под её схему или не JSON-объект")
-  invalid_args: "invalid_args",
+  platform_invalid_args: "platform_invalid_args",
 
-  @doc("Функция приложения вернула результат не по своей схеме или больше 1 МБ")
-  invalid_result: "invalid_result",
+  @doc("Функция приложения вернула результат не по своей схеме или больше 2 МиБ")
+  platform_invalid_result: "platform_invalid_result",
 
   @doc("У приложения нет такой функции, или у него нет загруженной версии")
-  unknown_function: "unknown_function",
+  platform_unknown_function: "platform_unknown_function",
 
   @doc("Функция приложения не открыта внешнему API (`callers`)")
-  caller_forbidden: "caller_forbidden",
+  platform_caller_forbidden: "platform_caller_forbidden",
 
   @doc("Вызывающему не видно приложение, или он не входит ни в одну аудиторию функции")
-  not_in_audience: "not_in_audience",
+  platform_not_in_audience: "platform_not_in_audience",
 
   @doc("Функцию, которая меняет данные (mutation, action или job), вызвали методом чтения")
-  method_not_allowed: "method_not_allowed",
+  platform_method_not_allowed: "platform_method_not_allowed",
 
   @doc("Функция чтения попыталась изменить данные приложения")
-  read_only: "read_only",
+  platform_read_only: "platform_read_only",
 
   @doc("Функция приложения упала: подробности в журнале приложения")
-  function_error: "function_error",
+  platform_function_error: "platform_function_error",
 
   @doc("Функция приложения отказала сама: её сообщение в `message`")
-  app_error: "app_error",
+  platform_app_error: "platform_app_error",
 
   @doc("Токену не хватает разрешения на вызов функции или прав Пачки, нужных её цепочке вызовов")
-  scope_required: "scope_required",
+  platform_scope_required: "platform_scope_required",
 
   @doc("Слишком много вызовов функций приложения: повторите через `Retry-After` секунд")
-  rate_limited: "rate_limited",
+  platform_rate_limited: "platform_rate_limited",
 
   @doc("Приложение сейчас не может выполнить функцию: повторите позже, после `502` сначала проверьте результат")
-  app_unavailable: "app_unavailable",
+  platform_app_unavailable: "platform_app_unavailable",
 
   @doc("Вызов функции с этим ключом повтора ещё выполняется")
-  idempotency_in_progress: "idempotency_in_progress",
+  platform_idempotency_in_progress: "platform_idempotency_in_progress",
 
   @doc("Ключ повтора уже использован с другими аргументами функции")
-  idempotency_conflict: "idempotency_conflict",
+  platform_idempotency_conflict: "platform_idempotency_conflict",
+
+  @doc("Сотруднику нужно открыть приложение и дать согласие")
+  platform_consent_required: "platform_consent_required",
+
+  @doc("Не удалось подтвердить токен вызова приложения")
+  platform_unauthorized: "platform_unauthorized",
+
+  @doc("У исполнителя больше нет доступа к приложению")
+  platform_access_denied: "platform_access_denied",
+
+  @doc("Нужный функции бот не подключён")
+  platform_bot_not_connected: "platform_bot_not_connected",
+
+  @doc("Боту не выданы необходимые права")
+  platform_bot_scope_missing: "platform_bot_scope_missing",
+
+  @doc("Сотруднику нужно подключить внешний сервис")
+  platform_connector_consent_required: "platform_connector_consent_required",
+
+  @doc("Вход во внешний сервис доступен только сотруднику")
+  platform_connector_user_required: "platform_connector_user_required",
+
+  @doc("Время ожидания истекло. Проверьте исход перед повтором")
+  platform_timeout: "platform_timeout",
+
+  @doc("Платформа не смогла запустить функцию")
+  platform_unavailable: "platform_unavailable",
+
+  @doc("Отказ записи или постановки задания отменил всю транзакцию")
+  platform_transaction_rolled_back: "platform_transaction_rolled_back",
+
+  @doc("Изменился контракт вызываемой функции. Обновите типы и сборку")
+  platform_contract_changed: "platform_contract_changed",
+
+  @doc("Операция приложения превысила квоту пространства")
+  platform_quota_exceeded: "platform_quota_exceeded",
+
+  @doc("Связанная запись не найдена")
+  platform_ref_missing: "platform_ref_missing",
+
+  @doc("На удаляемую запись ещё ссылаются")
+  platform_ref_in_use: "platform_ref_in_use",
+
+  @doc("Размер файла превышает предел")
+  platform_file_too_large: "platform_file_too_large",
+
+  @doc("Размер ответа превышает предел")
+  platform_response_too_large: "platform_response_too_large",
 }
 
 @doc("Тип аудит-события")
@@ -14171,7 +14237,11 @@ model AppFunction {
   @example(#{ type: "array" })
   returns?: Record<unknown>;
 
-  @doc("Приложение использует права вызывающего, а он их ещё не подтвердил: вызов ответит `403` с кодом `consent_required`, пока он не откроет приложение в Пачке и не согласится. Без поля согласие не нужно.")
+  @doc("Известные коды отказов из типа результата обработчика. Возможны и другие коды.")
+  @example(#["report_closed"])
+  errors?: string[];
+
+  @doc("Приложение использует права вызывающего, а он их ещё не подтвердил: вызов ответит `403` с кодом `platform_consent_required`, пока он не откроет приложение в Пачке и не согласится. Без поля согласие не нужно.")
   @example(true)
   consent_required?: boolean;
 }
@@ -14208,6 +14278,10 @@ model AppFunctionContract {
   @doc("JSON Schema результата. У задания это итог выполнения, а вызов возвращает номер задания.")
   @example(#{ type: "object", properties: #{ rows: #{ type: "number" } }, required: #["rows"], additionalProperties: false })
   returns?: Record<unknown>;
+
+  @doc("Известные коды отказов из типа результата обработчика. Возможны и другие коды.")
+  @example(#["report_closed"])
+  errors?: string[];
 
   @doc("Кто вызывает функцию")
   callers: AppFunctionCallers;
@@ -14355,9 +14429,9 @@ interface AppFunctionOperations {
   @doc("""
 Вызов функции чтения
 
-Вызывает функцию приложения вида `query` от имени вызывающего и возвращает её результат в `data`. Аргументы JSON-объектом в `args`, по схеме `args` из [Списка функций приложения](GET /app_functions/{app_id}). Функцию, которая меняет данные, этот метод не вызывает: она отвечает `405` с кодом `method_not_allowed`, её вызывают методом [Вызов функции](POST /app_functions/{app_id}/{fn}).
+Вызывает функцию приложения вида `query` от имени вызывающего и возвращает её результат в `data`. Аргументы JSON-объектом в `args`, по схеме `args` из [Списка функций приложения](GET /app_functions/{app_id}). Функцию, которая меняет данные, этот метод не вызывает: она отвечает `405` с кодом `platform_method_not_allowed`, её вызывают методом [Вызов функции](POST /app_functions/{app_id}/{fn}).
 
-Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
+Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
 
 Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)
@@ -14424,11 +14498,11 @@ interface AppFunctionOperations {
 
 Вызывает функцию приложения вида `mutation`, `action` или `job` (или `query`) от имени вызывающего и возвращает её результат в `data`. У `job` в `data` номер задания, а не результат, потому что задание выполняется после ответа. Аргументы JSON-объектом в `args`, по схеме `args` из [Списка функций приложения](GET /app_functions/{app_id}). Функция может менять данные приложения, писать в Пачку от имени бота приложения и обращаться к хостам из `fetch` своего объявления.
 
-С `idempotency_key` повтор с тем же ключом и теми же аргументами в течение 10 минут не выполняет функцию снова, а отдаёт прежний ответ. Тот же ключ с другими аргументами отвечает `422` с кодом `idempotency_conflict`, пока первый вызов выполняется — `409` с кодом `idempotency_in_progress`.
+С `idempotency_key` повтор с тем же ключом и теми же аргументами в течение 10 минут не выполняет функцию снова, а отдаёт прежний ответ. Тот же ключ с другими аргументами отвечает `422` с кодом `platform_idempotency_conflict`, пока первый вызов выполняется — `409` с кодом `platform_idempotency_in_progress`.
 
 После `502` функция могла выполниться: она не уложилась в срок или её ответ не дошёл. Сначала проверьте результат, например функцией чтения, и повторяйте вызов, только если результата нет. Повтор с тем же `idempotency_key` проверку не заменяет: 10 минут он возвращает тот же отказ и не запускает функцию. Когда результата нет, вызывайте функцию с новым ключом.
 
-Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
+Что вызывающему можно, решает платформа приложений так же, как для внешнего API на адресе приложения: отказ приходит со своим кодом (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` и другие). Функция видит, что её вызвали через этот токен: агент, CLI или интеграция.
 
 Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)

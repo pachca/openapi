@@ -54,6 +54,7 @@ export interface BuiltFunction extends BuiltHandler {
   webhook?: BuiltWebhook;
   /** JSON Schema результата (`returns`). */
   returns?: unknown;
+  errors?: string[];
   steps?: Readonly<Record<string, BuiltHandler>>;
 }
 export type BuiltFunctions = Readonly<Record<string, BuiltFunction>>;
@@ -328,10 +329,34 @@ function isJson(s: string): boolean {
   }
 }
 
-/** Что есть только у функции целиком: вид, вызывающие, аудитории, событие, вебхук, итог и шаги. */
+/** v.result и v.fetchResponse описывают данные на границе шагов задания. */
+function specialSchema(schema: unknown, place: "args" | "step" | "field" | "result" = "args"): string | undefined {
+  if (!schema || typeof schema !== "object") return;
+  const s = schema as Record<string, unknown>;
+  if (s.type === "result") {
+    if (place !== "field") return "v.result разрешён только в поле верхнего уровня аргументов шага";
+    if (!s.value || typeof s.value !== "object") return "у v.result нет схемы успешного значения";
+    return specialSchema(s.value, "result");
+  }
+  if (s.type === "fetchResponse" && place !== "result") return "v.fetchResponse разрешён только внутри v.result в аргументах шага";
+  for (const value of Object.values(s.properties ?? {})) {
+    const problem = specialSchema(value, place === "step" ? "field" : "args");
+    if (problem) return problem;
+  }
+  if (Array.isArray(s.anyOf)) for (const alt of s.anyOf) {
+    const problem = specialSchema(alt);
+    if (problem) return problem;
+  }
+  return specialSchema(s.items);
+}
+
 function functionProblems(fn: string, f: BuiltFunction, audiences: ReadonlySet<string>): Problem[] {
   const out: Problem[] = [];
   const add = reporter(out, fn);
+  for (const [field, schema] of [["args", f.args], ["returns", f.returns], ["body", f.webhook?.body]] as const) {
+    const problem = specialSchema(schema);
+    if (problem) add(problem, field);
+  }
   if (PUBLIC.has(f.kind) && (f.callers || f.kind === "action")) {
     if (!f.callers?.ui && !f.callers?.api) add("открытой функции нужен callers: { ui: true } и/или { api: true }, иначе её никто не вызовет", "callers");
   } else if (f.kind === "widget" && f.callers) add("callers у widget нет: виджет всегда открыт ленте сообщений и экрану приложения", "callers");
@@ -364,6 +389,8 @@ function functionProblems(fn: string, f: BuiltFunction, audiences: ReadonlySet<s
     if (!STEP_NAME.test(name)) refuse("имя это латиница, цифры и _, с буквы, до 64 символов");
     for (const field of ["callers", "audiences", "returns", "steps", "match", "webhook"]) if (field in step) refuse(`${field} бывает только у самого задания`, field);
     if (step.args === undefined) refuse("нужен args, вход шага");
+    const problem = specialSchema(step.args, "step");
+    if (problem) refuse(problem, "args");
   }
   return out;
 }
@@ -679,7 +706,7 @@ function botProblems(m: BuiltApp, limits: Limits): Problem[] {
     else if (spec.cron !== undefined) {
       const problem = cronProblem(spec.cron);
       if (problem) add(`cron: ${problem}`, "cron");
-    } else if (!isInterval(spec.interval)) add("interval: нужно целое число миллисекунд от 1", "interval");
+    } else if (!isInterval(spec.interval)) add("interval: нужно целое число миллисекунд от 60000", "interval");
     const target = m.functions[spec.handler];
     if (target?.kind !== "job") add(`handler: ${spec.handler} не job, по времени запускаются только задания`, "handler");
     else {
@@ -694,7 +721,7 @@ function botProblems(m: BuiltApp, limits: Limits): Problem[] {
 /** Название правила: его видят сотрудник и администратор. */
 export const ruleNameProblem = (name: string): string | null =>
   !name.trim() ? "нужен name, название правила" : new TextEncoder().encode(name).length > RULE_NAME_MAX ? `name больше ${RULE_NAME_MAX} байт` : null;
-const isInterval = (ms: unknown) => Number.isSafeInteger(ms) && (ms as number) >= 1 && (ms as number) <= MAX_TIME;
+const isInterval = (ms: unknown) => Number.isSafeInteger(ms) && (ms as number) >= 60_000 && (ms as number) <= MAX_TIME;
 /** Значение, каким его получит платформа: без полей `undefined`. */
 const asJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value) ?? "null");
 export const argsTooLarge = (what: string, size: number, limits: Limits) => `${what}: ${size} байт JSON в UTF-8, а предел ${bytesText(limits.args_bytes)} (${limits.args_bytes} байт)`;

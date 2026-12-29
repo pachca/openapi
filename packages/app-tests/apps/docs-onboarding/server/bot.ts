@@ -1,4 +1,4 @@
-import { PachcaError, v } from "@pachca/app-sdk/server";
+import { type Result, type ResultAsync, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job } from "../_generated/server";
 import { count, duration, FIRST_STAGE, STAGES } from "../shared/plans";
@@ -6,17 +6,13 @@ import { count, duration, FIRST_STAGE, STAGES } from "../shared/plans";
 type Message = { to: string; content: string; button: { text: string; url: string } };
 
 /** Каждое сообщение отдельно: если одному не дошло, второе всё равно уйдёт. Причина останется в журнале. */
-async function sendAll(send: (message: Message) => Promise<unknown>, messages: Message[]): Promise<void> {
-  let failed: unknown;
+async function sendAll<T>(send: (message: Message) => ResultAsync<T, AppFailure>, messages: Message[]) {
+  let failed: AppFailure | undefined;
   for (const message of messages) {
-    try {
-      await send(message);
-    } catch (e) {
-      if (!(e instanceof PachcaError)) throw e;
-      failed = e;
-    }
+    const sent = await send(message);
+    if (sent.isErr()) failed = sent.error;
   }
-  if (failed) throw failed;
+  return failed ? err(failed) : ok();
 }
 
 /** В день выхода в 10:00: новичку приветствие со ссылкой на план, наставнику напоминание. */
@@ -26,12 +22,14 @@ export const welcome = job({
   pachca: { bot: ["messages:create"] },
   calls: [internal.newcomers.forBot],
   args: { id: v.id("newcomers") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const newcomer = await ctx.runQuery(internal.newcomers.forBot, { id });
-    if (!newcomer) return; // новичка убрали
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const newcomerResult = await ctx.runQuery(internal.newcomers.forBot, { id });
+    if (newcomerResult.isErr()) return err(newcomerResult.error);
+    const newcomer = newcomerResult.value;
+    if (!newcomer) return ok(); // новичка убрали
     const first = newcomer.tasks.filter((t) => t.stage === FIRST_STAGE);
     const minutes = first.reduce((sum, t) => sum + t.minutes, 0);
-    await sendAll(
+    return sendAll(
       ({ to, content, button }) =>
         ctx.pachca.bot.messages.createMessage({ body: { message: { entityType: "user", entityId: Number(to), content, buttons: [[button]] } } }),
       [
@@ -57,10 +55,12 @@ export const finished = job({
   pachca: { bot: ["messages:create"] },
   calls: [internal.newcomers.forBot],
   args: { id: v.id("newcomers"), stage: v.string(), steps: v.number() },
-  handler: async (ctx, { id, stage, steps }): Promise<void> => {
-    const newcomer = await ctx.runQuery(internal.newcomers.forBot, { id });
-    if (!newcomer) return;
-    await ctx.pachca.bot.messages.createMessage({
+  handler: async (ctx, { id, stage, steps }): Promise<Result<null, AppFailure>> => {
+    const newcomerResult = await ctx.runQuery(internal.newcomers.forBot, { id });
+    if (newcomerResult.isErr()) return err(newcomerResult.error);
+    const newcomer = newcomerResult.value;
+    if (!newcomer) return ok();
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: {
         message: {
           entityType: "user",
@@ -70,5 +70,7 @@ export const finished = job({
         },
       },
     });
+    if (createMessageResult.isErr()) return err(createMessageResult.error);
+    return ok();
   },
 });

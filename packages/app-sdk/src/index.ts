@@ -1,3 +1,6 @@
+import type { ResultAsync } from "./result.js";
+export { ok, err, Result, ResultAsync, safeTry, type AppFailure } from "./result.js";
+export { http, type FetchRequest } from "./http.js";
 import type { MutationResult } from "./jobs.js";
 import type { FileId, FunctionRef, Id, UploadSession } from "./server.js";
 
@@ -8,11 +11,12 @@ export { browserAllows, defineBrowser, type Browser, type BrowserUrl } from "./b
 export { defineDevice, DEVICE_NAMES, type Device, type DeviceName } from "./device.js";
 
 /**
- * Ошибка вызова функции: `code` и `status` из `AppError` на сервере, `connection_lost`, `launch_required`, `version_changed`
- * (загружена новая версия, документ устарел), `access_changed` (изменился доступ сотрудника, нужен перезапуск) и другие.
+ * Ошибка вызова функции: `code` и `status` из `err` на сервере, `platform_connection_lost`, `platform_launch_required`, `platform_version_changed`
+ * (загружена новая версия, документ устарел), `platform_access_changed` (изменился доступ сотрудника, нужен перезапуск) и другие.
  */
 export interface FunctionError extends Error {
   readonly name: "FunctionError";
+  readonly retryAfter?: number;
   readonly status: number;
   readonly code: string;
 }
@@ -55,8 +59,8 @@ export interface UploadOptions {
 /**
  * Ошибка загрузки файла. `code`: `aborted`, `network`, `timeout`, `http` (тогда `status` от хранилища или платформы),
  * `invalid_session` (функция загрузки вернула не сессию `generateUploadUrl`, а у `pachca.download` сессию без
- * `temporary`), `unauthorized`. Отказ функции загрузки (её `AppError`, `caller_forbidden`, `not_in_audience`, лимит файла 413
- * `file_too_large`, квота 422 `quota_exceeded`, частота 429 `rate_limited`) приходит как `FunctionError`.
+ * `temporary`), `unauthorized`. Отказ функции загрузки (её `err`, `platform_caller_forbidden`, `platform_not_in_audience`, лимит файла 413
+ * `platform_file_too_large`, квота 422 `platform_quota_exceeded`, частота 429 `platform_rate_limited`) приходит как `FunctionError`.
  */
 export interface UploadError extends Error {
   readonly name: "UploadError";
@@ -82,7 +86,7 @@ export interface Files {
    * Загружает файл и возвращает его uuid для мутации (`v.file()`). Сессию открывает функция загрузки приложения `via`
    * (встроенной нет). Записать uuid в документ это отдельная мутация. Хост хранилища в `browser.ts` добавлять не нужно.
    */
-  upload<A>(via: UploadFunction<A>, file: File, options?: UploadOptions): Promise<FileId>;
+  upload<A>(via: UploadFunction<A>, file: File, options?: UploadOptions): ResultAsync<FileId, FunctionError | UploadError>;
   /** Класс ошибок загрузки: `error instanceof pachca.files.UploadError`. */
   readonly UploadError: abstract new (...args: never[]) => UploadError;
 }
@@ -126,7 +130,7 @@ export interface Connectors {
 
 export interface Pachca {
   /** Разовое чтение запроса. Для экрана, который должен обновляться сам, нужен `subscribe`. */
-  query<A, R>(ref: FunctionRef<"query", A, R>, args: A): Promise<R>;
+  query<A, R>(ref: FunctionRef<"query", A, R>, args: A): ResultAsync<R, FunctionError>;
   /**
    * Мутация. Выполняется ровно один раз, даже если связь оборвалась. Мутации документа применяются в том порядке, в
    * котором вызваны. `optimisticUpdate` показывает ожидаемый результат сразу: он держится, пока сервер не подтвердит
@@ -137,9 +141,9 @@ export interface Pachca {
     ref: FunctionRef<K, A, R>,
     args: A,
     options?: { optimisticUpdate?: (store: OptimisticStore, args: A) => void }
-  ): Promise<MutationResult<K, R>>;
-  /** Действие выполняется не больше одного раза: при обрыве связи промис отклоняется с кодом `connection_lost`, повтора нет. */
-  action<A, R>(ref: FunctionRef<"action" | "widget", A, R>, args: A): Promise<R>;
+  ): ResultAsync<MutationResult<K, R>, FunctionError>;
+  /** Действие выполняется не больше одного раза: при обрыве связи промис отклоняется с кодом `platform_connection_lost`, повтора нет. */
+  action<A, R>(ref: FunctionRef<"action" | "widget", A, R>, args: A): ResultAsync<R, FunctionError>;
   /** Подписка на запрос: `onData` получает текущий результат и каждое изменение. Возвращает отписку. */
   subscribe<A, R>(
     ref: FunctionRef<"query", A, R>,
@@ -154,13 +158,13 @@ export interface Pachca {
    * названием приложения, именем и размером файла и после согласия сохраняет файл.
    *
    * - `download(url)`: адрес из `ctx.files.url(id, { download: true })`, файл приложения. Право на него решает функция,
-   *   которая выдала адрес. Адрес живёт 10–20 минут, потом отказ `expired`, и адрес нужно запросить заново.
+   *   которая выдала адрес. Адрес живёт 10–20 минут, потом отказ `platform_expired`, и адрес нужно запросить заново.
    * - `download(via, blob, { filename })`: файл, собранный на экране. Он загружается временным файлом через функцию
    *   загрузки `via`, которая вызывает `generateUploadUrl({ ..., temporary: true })`, и скачивается.
    *   Временный файл живёт час, занимает квоту компании, в документ не сохраняется. Ошибки загрузки как у `files.upload`.
    *
-   * Отказ это `FunctionError` с `code`: `host_unsupported` (Пачка не умеет скачивать, сотрудник видит плашку), `bad_url`,
-   * `bad_filename`, `busy` (уже открыто другое окно скачивания), `expired`, `not_found`, `download_failed` (скачать не
+   * Отказ это `FunctionError` с `code`: `platform_host_unsupported` (Пачка не умеет скачивать, сотрудник видит плашку), `platform_bad_url`,
+   * `platform_bad_filename`, `platform_busy` (уже открыто другое окно скачивания), `platform_expired`, `platform_not_found`, `platform_download_failed` (скачать не
    * удалось по другой причине).
    */
   download(url: string): Promise<DownloadStatus>;

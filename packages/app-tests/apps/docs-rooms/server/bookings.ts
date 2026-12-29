@@ -1,4 +1,4 @@
-import { AppError, v, type Actor, type Id } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v, type Actor, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { query, mutation, type Ctx } from "../_generated/server";
 import { addDays, isDate } from "../shared/dates";
@@ -17,15 +17,15 @@ type Read = Ctx<{ db: { read: ["offices", "rooms", "bookings"] } }>;
 
 /** Переговорка и её офис, иначе отказ. */
 async function placeOf(ctx: Read, id: Id<"rooms">) {
-  const room = await ctx.db.get("rooms", id);
-  const office = room && (await ctx.db.get("offices", room.office));
-  if (!room || !office) throw new AppError("Переговорка не найдена", { code: "not_found", status: 404 });
-  return { room, office };
+  const room = await ctx.db.get("rooms", id).unwrapOr(null);
+  const office = room && (await ctx.db.get("offices", room.office).unwrapOr(null));
+  if (!room || !office) return err({ code: "not_found", status: 404, message: "Переговорка не найдена" });
+  return ok({ room, office });
 }
 
 /** Брони переговорки на один день по порядку начала. */
 async function dayOf(ctx: Read, room: Id<"rooms">, date: string) {
-  const list = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room).eq("date", date)).take(LIMITS.perDay);
+  const list = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room).eq("date", date)).take(LIMITS.perDay).unwrapOr([]);
   return list.sort((a, b) => a.start.localeCompare(b.start));
 }
 
@@ -33,29 +33,35 @@ type Draft = { room: Id<"rooms">; date: string; start: string; end: string; titl
 
 /** Проверяет бронь целиком: время, вместимость и что переговорка свободна. `except` это бронь, которую меняют. */
 async function check(ctx: Read, author: string, draft: Draft, except?: Id<"bookings">) {
-  const { room, office } = await placeOf(ctx, draft.room);
+  const placeOfResult = await placeOf(ctx, draft.room);
+  if (placeOfResult.isErr()) return err(placeOfResult.error);
+  const { room, office } = placeOfResult.value;
   const title = draft.title.trim();
-  if (!title || title.length > LIMITS.title) throw new AppError(`Напишите тему до ${LIMITS.title} символов`, { code: "bad_title" });
+  if (!title || title.length > LIMITS.title) return err({ code: "bad_title", message: `Напишите тему до ${LIMITS.title} символов` });
   const { date, start, end } = draft;
-  if (!isDate(date) || !isTime(start) || !isTime(end) || start >= end) throw new AppError("Проверьте день и время: конец позже начала", { code: "bad_time" });
-  if (minutes(end) - minutes(start) > LIMITS.hours * 60) throw new AppError(`Встреча не дольше ${LIMITS.hours} часов`, { code: "too_long" });
-  if (startsAt(date, start, office.offset) <= Date.now()) throw new AppError("Это время уже прошло", { code: "past" });
-  if (date > addDays(todayIn(office.offset), LIMITS.ahead)) throw new AppError(`Забронировать можно на ${LIMITS.ahead} дней вперёд`, { code: "too_far" });
+  if (!isDate(date) || !isTime(start) || !isTime(end) || start >= end) return err({ code: "bad_time", message: "Проверьте день и время: конец позже начала" });
+  if (minutes(end) - minutes(start) > LIMITS.hours * 60) return err({ code: "too_long", message: `Встреча не дольше ${LIMITS.hours} часов` });
+  if (startsAt(date, start, office.offset) <= Date.now()) return err({ code: "past", message: "Это время уже прошло" });
+  if (date > addDays(todayIn(office.offset), LIMITS.ahead)) return err({ code: "too_far", message: `Забронировать можно на ${LIMITS.ahead} дней вперёд` });
   const guests = [...new Set(draft.guests)].filter((id) => id !== author);
-  if (guests.some((id) => !/^\d+$/.test(id))) throw new AppError("Выберите участников из списка", { code: "bad_guests" });
-  if (guests.length > LIMITS.guests) throw new AppError(`Участников не больше ${LIMITS.guests}`, { code: "too_many" });
+  if (guests.some((id) => !/^\d+$/.test(id))) return err({ code: "bad_guests", message: "Выберите участников из списка" });
+  if (guests.length > LIMITS.guests) return err({ code: "too_many", message: `Участников не больше ${LIMITS.guests}` });
   if (guests.length + 1 > room.seats) {
-    throw new AppError(`В «${room.name}» помещается ${room.seats}, а на встрече ${guests.length + 1} вместе с вами. Выберите переговорку побольше`, { code: "too_many_people" });
+    return err({ code: "too_many_people", message: `В «${room.name}» помещается ${room.seats}, а на встрече ${guests.length + 1} вместе с вами. Выберите переговорку побольше` });
   }
   const taken = (await dayOf(ctx, room._id, date)).find((other) => other._id !== except && overlaps(other, { start, end }));
-  if (taken) throw new AppError(`«${room.name}» занята с ${taken.start} до ${taken.end}: ${taken.title}`, { code: "taken", status: 409 });
-  return { room, office, title, guests };
+  if (taken) return err({ code: "taken", status: 409, message: `«${room.name}» занята с ${taken.start} до ${taken.end}: ${taken.title}` });
+  return ok({ room, office, title, guests });
 }
 
 /** Ставит напоминание за 10 минут до начала. Если до начала меньше, бот не пишет: встреча вот-вот. */
 async function remindAt(ctx: Ctx<{ db: { write: ["bookings"] }; schedules: { bot: [typeof internal.remind.send] } }>, id: Id<"bookings">, at: number) {
-  const reminder = at - REMIND_MS > Date.now() ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id }, at: at - REMIND_MS }) : undefined;
-  await ctx.db.patch("bookings", id, { reminder: reminder ?? null });
+  const createResult = (at - REMIND_MS > Date.now()) ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id }, at: at - REMIND_MS }) : null;
+  if (createResult && createResult.isErr()) return err(createResult.error);
+  const reminder = createResult?.value;
+  const patchResult = await ctx.db.patch("bookings", id, { reminder: reminder ?? null });
+  if (patchResult.isErr()) return err(patchResult.error);
+  return ok();
 }
 
 const draft = {
@@ -73,14 +79,16 @@ export const day = query({
   db: { read: ["offices", "rooms", "bookings", "guests"] },
   args: { office: v.id("offices"), date: v.string() },
   handler: async (ctx, { office, date }) => {
-    const { id: me } = employee(ctx.actor);
-    if (!isDate(date)) throw new AppError("Такого дня нет", { code: "bad_date" });
-    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office)).take(LIMITS.rooms);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id: me } = employeeResult.value;
+    if (!isDate(date)) return err({ code: "bad_date", message: "Такого дня нет" });
+    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office)).take(LIMITS.rooms).unwrapOr([]);
     const bookings = (await Promise.all(rooms.map((room) => dayOf(ctx, room._id, date)))).flat();
     // Где сотрудник участник: его строки в этот день
-    const invited = await ctx.db.query("guests").withIndex("by_user", (q) => q.eq("userId", me).eq("date", date)).take(LIMITS.perDay);
+    const invited = await ctx.db.query("guests").withIndex("by_user", (q) => q.eq("userId", me).eq("date", date)).take(LIMITS.perDay).unwrapOr([]);
     const mine = new Set(invited.map((guest) => guest.booking));
-    return bookings.map(({ _id, room, title, date, start, end, author }) => ({ _id, room, title, date, start, end, mine: author === me || mine.has(_id) }));
+    return ok(bookings.map(({ _id, room, title, date, start, end, author }) => ({ _id, room, title, date, start, end, mine: author === me || mine.has(_id) })));
   },
 });
 
@@ -90,14 +98,18 @@ export const get = query({
   db: { read: ["offices", "rooms", "bookings", "guests", "people"] },
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }) => {
-    const actor = employee(ctx.actor);
-    const booking = await ctx.db.get("bookings", id);
-    if (!booking) return null; // бронь отменили
-    const { room, office } = await placeOf(ctx, booking.room);
-    const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests);
+    const actorResult = employee(ctx.actor);
+    if (actorResult.isErr()) return err(actorResult.error);
+    const actor = actorResult.value;
+    const booking = await ctx.db.get("bookings", id).unwrapOr(null);
+    if (!booking) return ok(null); // бронь отменили
+    const placeOfResult = await placeOf(ctx, booking.room);
+    if (placeOfResult.isErr()) return err(placeOfResult.error);
+    const { room, office } = placeOfResult.value;
+    const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests).unwrapOr([]);
     const members = await membersOf(ctx, [booking.author, ...guests.map((g) => g.userId)]);
     const person = (userId: string) => ({ id: userId, ...members.get(userId)! });
-    return {
+    return ok({
       ...booking,
       roomName: room.name,
       office: office._id,
@@ -105,7 +117,7 @@ export const get = query({
       author: person(booking.author),
       guests: guests.map((g) => person(g.userId)),
       canChange: canChange(actor, booking),
-    };
+    });
   },
 });
 
@@ -115,26 +127,30 @@ export const mine = query({
   db: { read: ["offices", "rooms", "bookings", "guests"] },
   args: { from: v.string().describe("Первый день, ГГГГ-ММ-ДД") },
   handler: async (ctx, { from }) => {
-    const actor = employee(ctx.actor);
+    const actorResult = employee(ctx.actor);
+    if (actorResult.isErr()) return err(actorResult.error);
+    const actor = actorResult.value;
     // С конца: свежие брони первыми, прошедшие отбрасываем
-    const own = await ctx.db.query("bookings").withIndex("by_author", (q) => q.eq("author", actor.id)).order("desc").take(100);
-    const invited = await ctx.db.query("guests").withIndex("by_user", (q) => q.eq("userId", actor.id)).order("desc").take(100);
+    const own = await ctx.db.query("bookings").withIndex("by_author", (q) => q.eq("author", actor.id)).order("desc").take(100).unwrapOr([]);
+    const invited = await ctx.db.query("guests").withIndex("by_user", (q) => q.eq("userId", actor.id)).order("desc").take(100).unwrapOr([]);
     const ids = new Set([...own.filter((b) => b.date >= from).map((b) => b._id), ...invited.filter((g) => g.date >= from).map((g) => g.booking)]);
-    const found = (await Promise.all([...ids].map((id) => ctx.db.get("bookings", id)))).filter((b) => b !== null);
+    const found = (await Promise.all([...ids].map((id) => ctx.db.get("bookings", id).unwrapOr(null)))).filter((b) => b !== null);
     const soon = found.sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)).slice(0, 50);
     const places = new Map<Id<"rooms">, { roomName: string; officeName: string; offset: number }>();
     for (const b of soon) {
       if (places.has(b.room)) continue;
-      const { room, office } = await placeOf(ctx, b.room);
+      const placeOfResult = await placeOf(ctx, b.room);
+      if (placeOfResult.isErr()) return err(placeOfResult.error);
+      const { room, office } = placeOfResult.value;
       places.set(b.room, { roomName: room.name, officeName: office.name, offset: office.offset });
     }
     // Закончившиеся сегодня встречи уже не ближайшие: конец по часам офиса
-    return soon
+    return ok(soon
       .filter((b) => startsAt(b.date, b.end, places.get(b.room)!.offset) > Date.now())
       .map((b) => {
         const { roomName, officeName } = places.get(b.room)!;
         return { ...b, roomName, officeName, canChange: canChange(actor, b) };
-      });
+      }));
   },
 });
 
@@ -144,17 +160,18 @@ export const free = query({
   db: { read: ["rooms", "bookings"] },
   args: { office: v.id("offices"), date: v.string(), start: v.string(), end: v.string(), seats: v.number() },
   handler: async (ctx, { office, date, start, end, seats }) => {
-    employee(ctx.actor);
-    if (!isDate(date) || !isTime(start) || !isTime(end) || start >= end) throw new AppError("Проверьте день и время", { code: "bad_time" });
-    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office)).take(LIMITS.rooms);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!isDate(date) || !isTime(start) || !isTime(end) || start >= end) return err({ code: "bad_time", message: "Проверьте день и время" });
+    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office)).take(LIMITS.rooms).unwrapOr([]);
     const fit = rooms.filter((room) => room.seats >= seats);
     const busy = await Promise.all(
       fit.map(async (room) => {
-        const day = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id).eq("date", date)).take(LIMITS.perDay);
+        const day = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id).eq("date", date)).take(LIMITS.perDay).unwrapOr([]);
         return day.some((b) => overlaps(b, { start, end }));
       })
     );
-    return fit.filter((_, i) => !busy[i]).sort((a, b) => a.seats - b.seats || a.name.localeCompare(b.name, "ru"));
+    return ok(fit.filter((_, i) => !busy[i]).sort((a, b) => a.seats - b.seats || a.name.localeCompare(b.name, "ru")));
   },
 });
 
@@ -165,14 +182,24 @@ export const add = mutation({
   schedules: { bot: [internal.remind.send] },
   args: draft,
   returns: v.id("bookings"),
-  handler: async (ctx, args): Promise<Id<"bookings">> => {
-    const { id: author } = employee(ctx.actor);
-    const { room, office, title, guests } = await check(ctx, author, args);
+  handler: async (ctx, args): Promise<Result<Id<"bookings">, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id: author } = employeeResult.value;
+    const checkResult = await check(ctx, author, args);
+    if (checkResult.isErr()) return err(checkResult.error);
+    const { room, office, title, guests } = checkResult.value;
     const { date, start, end } = args;
-    const id = await ctx.db.insert("bookings", { room: room._id, date, start, end, title, author });
-    for (const userId of guests) await ctx.db.insert("guests", { booking: id, userId, date });
-    await remindAt(ctx, id, startsAt(date, start, office.offset));
-    return id;
+    const idResult = await ctx.db.insert("bookings", { room: room._id, date, start, end, title, author });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    for (const userId of guests) {
+      const insertResult = await ctx.db.insert("guests", { booking: id, userId, date });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    const remindAtResult = await remindAt(ctx, id, startsAt(date, start, office.offset));
+    if (remindAtResult.isErr()) return err(remindAtResult.error);
+    return ok(id);
   },
 });
 
@@ -183,24 +210,42 @@ export const update = mutation({
 
   schedules: { bot: [internal.remind.send] },
   args: { id: v.id("bookings"), ...draft },
-  handler: async (ctx, { id, ...args }): Promise<void> => {
-    const actor = employee(ctx.actor);
-    const booking = await ctx.db.get("bookings", id);
-    if (!booking) throw new AppError("Бронь уже отменили", { code: "not_found", status: 404 });
-    if (!canChange(actor, booking)) throw new AppError("Бронь меняет её автор", { code: "forbidden", status: 403 });
-    const { room, office, title, guests } = await check(ctx, booking.author, args, id);
+  handler: async (ctx, { id, ...args }): Promise<Result<null, AppFailure>> => {
+    const actorResult = employee(ctx.actor);
+    if (actorResult.isErr()) return err(actorResult.error);
+    const actor = actorResult.value;
+    const booking = await ctx.db.get("bookings", id).unwrapOr(null);
+    if (!booking) return err({ code: "not_found", status: 404, message: "Бронь уже отменили" });
+    if (!canChange(actor, booking)) return err({ code: "forbidden", status: 403, message: "Бронь меняет её автор" });
+    const checkResult = await check(ctx, booking.author, args, id);
+    if (checkResult.isErr()) return err(checkResult.error);
+    const { room, office, title, guests } = checkResult.value;
     const { date, start, end } = args;
-    await dropGuests(ctx, id);
-    for (const userId of guests) await ctx.db.insert("guests", { booking: id, userId, date });
-    await ctx.db.patch("bookings", id, { room: room._id, date, start, end, title });
-    if (booking.reminder) await ctx.schedules.cancel(booking.reminder);
-    await remindAt(ctx, id, startsAt(date, start, office.offset));
+    const dropGuestsResult = await dropGuests(ctx, id);
+    if (dropGuestsResult.isErr()) return err(dropGuestsResult.error);
+    for (const userId of guests) {
+      const insertResult = await ctx.db.insert("guests", { booking: id, userId, date });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    const patchResult = await ctx.db.patch("bookings", id, { room: room._id, date, start, end, title });
+    if (patchResult.isErr()) return err(patchResult.error);
+    if (booking.reminder) {
+      const cancelResult = await ctx.schedules.cancel(booking.reminder);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
+    const remindAtResult = await remindAt(ctx, id, startsAt(date, start, office.offset));
+    if (remindAtResult.isErr()) return err(remindAtResult.error);
+    return ok();
   },
 });
 
 async function dropGuests(ctx: Ctx<{ db: { write: ["guests"] } }>, id: Id<"bookings">) {
-  const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests);
-  for (const guest of guests) await ctx.db.delete("guests", guest._id);
+  const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests).unwrapOr([]);
+  for (const guest of guests) {
+    const deleteResult = await ctx.db.delete("guests", guest._id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+  }
+  return ok();
 }
 
 export const cancel = mutation({
@@ -209,14 +254,22 @@ export const cancel = mutation({
   db: { write: ["bookings", "guests"] },
 
   args: { id: v.id("bookings") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const actor = employee(ctx.actor);
-    const booking = await ctx.db.get("bookings", id);
-    if (!booking) return; // уже отменили
-    if (!canChange(actor, booking)) throw new AppError("Бронь отменяет её автор", { code: "forbidden", status: 403 });
-    await dropGuests(ctx, id);
-    if (booking.reminder) await ctx.schedules.cancel(booking.reminder);
-    await ctx.db.delete("bookings", id);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const actorResult = employee(ctx.actor);
+    if (actorResult.isErr()) return err(actorResult.error);
+    const actor = actorResult.value;
+    const booking = await ctx.db.get("bookings", id).unwrapOr(null);
+    if (!booking) return ok(); // уже отменили
+    if (!canChange(actor, booking)) return err({ code: "forbidden", status: 403, message: "Бронь отменяет её автор" });
+    const dropGuestsResult = await dropGuests(ctx, id);
+    if (dropGuestsResult.isErr()) return err(dropGuestsResult.error);
+    if (booking.reminder) {
+      const cancelResult = await ctx.schedules.cancel(booking.reminder);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
+    const deleteResult = await ctx.db.delete("bookings", id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+    return ok();
   },
 });
 
@@ -226,10 +279,10 @@ export const byId = query({
   db: { read: ["rooms", "bookings", "guests"] },
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }) => {
-    const booking = await ctx.db.get("bookings", id);
-    if (!booking) return null;
-    const room = await ctx.db.get("rooms", booking.room);
-    const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests);
-    return { title: booking.title, start: booking.start, end: booking.end, roomName: room?.name ?? "", people: [booking.author, ...guests.map((g) => g.userId)] };
+    const booking = await ctx.db.get("bookings", id).unwrapOr(null);
+    if (!booking) return ok(null);
+    const room = await ctx.db.get("rooms", booking.room).unwrapOr(null);
+    const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests).unwrapOr([]);
+    return ok({ title: booking.title, start: booking.start, end: booking.end, roomName: room?.name ?? "", people: [booking.author, ...guests.map((g) => g.userId)] });
   },
 });

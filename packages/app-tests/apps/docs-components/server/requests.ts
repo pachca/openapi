@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, doc, v } from "@pachca/app-sdk/server";
 import { action, mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
 import schema from "../schema";
@@ -9,7 +9,8 @@ export const last = query({
   db: { read: ["requests"] },
   args: {},
   handler: (ctx) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     return ctx.db.query("requests").order("desc").first();
   },
 });
@@ -21,13 +22,14 @@ export const page = query({
   args: { limit: v.number() },
   returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
   handler: async (ctx, args) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
     const rows = await ctx.db
       .query("requests")
       .order("desc")
-      .take(limit + 1);
-    return { requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 };
+      .take(limit + 1).unwrapOr([]);
+    return ok({ requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 });
   },
 });
 
@@ -44,24 +46,33 @@ export const add = mutation({
   },
   returns: v.id("requests"),
   handler: async (ctx, args) => {
-    const { id } = employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id } = employeeResult.value;
     const title = args.title.trim();
     const { reason, days, files = [] } = args;
     if (!title || title.length > 120)
-      throw new AppError("Название от 1 до 120 символов", { code: "bad_title" });
+      return err({ code: "bad_title", message: "Название от 1 до 120 символов" });
     if (reason !== undefined && reason.length > 2000)
-      throw new AppError("Пояснение до 2000 символов", { code: "bad_reason" });
+      return err({ code: "bad_reason", message: "Пояснение до 2000 символов" });
     if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 365))
-      throw new AppError("Срок от 1 до 365 дней", { code: "bad_days" });
-    if (files.length > 10) throw new AppError("Не больше 10 файлов", { code: "too_many_files" });
+      return err({ code: "bad_days", message: "Срок от 1 до 365 дней" });
+    if (files.length > 10) return err({ code: "too_many_files", message: "Не больше 10 файлов" });
     // Файл с экрана принимают, только если его загрузил тот же сотрудник
     for (const file of files) {
-      const meta = await ctx.files.metadata(file);
-      if (meta?.owner !== id) throw new AppError("Файл не найден", { code: "file_not_found", status: 404 });
+      const metaResult = await ctx.files.metadata(file);
+      if (metaResult.isErr()) return err(metaResult.error);
+      const meta = metaResult.value;
+      if (meta?.owner !== id) return err({ code: "file_not_found", status: 404, message: "Файл не найден" });
     }
-    const request = await ctx.db.insert("requests", { title, reason, days, owner: id });
-    for (const file of files) await ctx.db.insert("attachments", { request, file });
-    return request;
+    const requestResult = await ctx.db.insert("requests", { title, reason, days, owner: id });
+    if (requestResult.isErr()) return err(requestResult.error);
+    const request = requestResult.value;
+    for (const file of files) {
+      const insertResult = await ctx.db.insert("attachments", { request, file });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok(request);
   },
 });
 
@@ -71,7 +82,8 @@ export const upload = action({
   files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: async (ctx, file) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     return ctx.files.generateUploadUrl(file);
   },
 });
@@ -82,19 +94,25 @@ export const remove = mutation({
   db: { write: ["requests", "attachments"] },
   files: "write",
   args: { id: v.id("requests") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const request = await ctx.db.get("requests", id);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
     if (request?.owner !== me.id)
-      throw new AppError("Удалить можно только свою заявку", { code: "forbidden", status: 403 });
+      return err({ code: "forbidden", status: 403, message: "Удалить можно только свою заявку" });
     const attachments = await ctx.db
       .query("attachments")
       .withIndex("by_request", (q) => q.eq("request", id))
-      .collect();
+      .collect().unwrapOr([]);
     for (const a of attachments) {
-      await ctx.db.delete("attachments", a._id);
-      await ctx.files.delete(a.file);
+      const deleteResult = await ctx.db.delete("attachments", a._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+      const deleteResult2 = await ctx.files.delete(a.file);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
     }
-    await ctx.db.delete("requests", id);
+    const deleteResult3 = await ctx.db.delete("requests", id);
+    if (deleteResult3.isErr()) return err(deleteResult3.error);
+    return ok();
   },
 });

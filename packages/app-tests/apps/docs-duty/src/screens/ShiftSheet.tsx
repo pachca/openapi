@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Banner, Button, confirm, Facts, Form, FormDialog, Heading, Icon, List, ListItem, Loading, Menu, Person, Row, Sheet, Textarea, today, toast, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Banner, Button, confirm, Facts, Form, FormDialog, Heading, Icon, List, ListItem, Loading, Menu, Person, Row, Sheet, Textarea, today, toast, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { daysIn } from "../../shared/dates";
@@ -15,8 +15,9 @@ const dateName = (at: number) => new Date(at).toLocaleDateString("ru-RU", { day:
 
 /** Панель дежурства: кто дежурит, резервный и история замен. Дежурный просит замену, коллега берёт её, координатор правит. */
 export function ShiftSheet({ id, me, coordinator, members, onClose }: Props) {
-  const shift = useQuery(api.shifts.get, { id });
-  const history = useQuery(api.shifts.history, { shift: id });
+  const shiftResult = useQuery(api.shifts.get, { id });
+  const shift = shiftResult?.isOk() ? shiftResult.value : undefined;
+  const historyResult = useQuery(api.shifts.history, { shift: id });
   const update = useMutation(api.shifts.update);
   const remove = useMutation(api.shifts.remove);
   const take = useMutation(api.swaps.take);
@@ -25,6 +26,9 @@ export function ShiftSheet({ id, me, coordinator, members, onClose }: Props) {
   const [asking, setAsking] = useState(false);
   const form = useForm(valuesOf({}));
 
+  if (shiftResult && shiftResult.isErr()) return <ErrorScreen error={shiftResult.error} />;
+  if (historyResult && historyResult.isErr()) return <ErrorScreen error={historyResult.error} />;
+  const history = historyResult?.value;
   if (shift === undefined) {
     return (
       <Sheet title="Дежурство" onClose={onClose}>
@@ -45,12 +49,13 @@ export function ShiftSheet({ id, me, coordinator, members, onClose }: Props) {
   };
   const drop = async () => {
     const text = `Дежурство ${shift.name}, ${period}, пропадёт из графика вместе с историей замен. Действие нельзя отменить.`;
-    if (await confirm({ title: "Удаление дежурства", text, confirm: "Удалить", danger: true })) await remove({ id });
+    if (await confirm({ title: "Удаление дежурства", text, confirm: "Удалить", danger: true })) return remove({ id });
   };
   const takeOver = async () => {
     const text = `${period} в команде «${shift.teamName}» будете дежурить вы. ${shift.name} узнает об этом от бота.`;
     if (!(await confirm({ title: "Взять дежурство", text, confirm: "Возьму" }))) return;
-    await take({ id: shift.swap!._id });
+    const takeResult = await take({ id: shift.swap!._id });
+    if (takeResult.isErr()) return takeResult;
     toast("Дежурство теперь ваше", { tone: "success" });
   };
 
@@ -153,7 +158,8 @@ function AskSwap({ shift, period, onClose }: { shift: Id<"shifts">; period: stri
       title="Попросить замену"
       submit="Попросить"
       onSubmit={async () => {
-        await ask({ shift, reason: form.values.reason });
+        const askResult = await ask({ shift, reason: form.values.reason });
+        if (askResult.isErr()) return askResult;
         toast("Коллеги по команде увидят просьбу", { tone: "success" });
       }}
       onClose={onClose}

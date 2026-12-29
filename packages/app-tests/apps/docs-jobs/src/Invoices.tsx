@@ -1,10 +1,12 @@
 import { useJob, useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
-import { Button, List, ListItem, Row, Text } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, List, ListItem, Row, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function Invoices() {
-  const invoices = useQuery(api.invoices.list);
+  const invoicesResult = useQuery(api.invoices.list);
+  if (invoicesResult && invoicesResult.isErr()) return <ErrorScreen error={invoicesResult.error} />;
+  const invoices = invoicesResult?.value;
   return (
     <List ariaLabel="Счета" empty="Счетов нет">
       {invoices?.map((i) => (

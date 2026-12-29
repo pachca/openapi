@@ -12,7 +12,7 @@ export function Contacts() {
   // Отказ поиска, например «CRM не отвечает, попробуйте позже», форма покажет над кнопкой
   return (
     <Card title="Контакты из CRM">
-      <Form submit="Найти" onSubmit={async () => setFound(await search(form.values))}>
+      <Form submit="Найти" onSubmit={() => search(form.values).map(setFound)}>
         <Input label="Имя контакта" hideLabel placeholder="Имя контакта" required {...form.field("text")} />
       </Form>
       {found && (

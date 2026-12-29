@@ -1,4 +1,4 @@
-import { AppError, PachcaError, v, type Id } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, PachcaError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query } from "../_generated/server";
 import { employee } from "./lib/access";
@@ -17,12 +17,13 @@ export const latest = query({
   db: { read: ["calls", "people"] },
   args: { team: v.id("teams") },
   handler: async (ctx, { team }) => {
-    employee(ctx.actor);
-    const call = await ctx.db.query("calls").withIndex("by_team", (q) => q.eq("team", team)).order("desc").first();
-    if (!call || Date.now() - call._creationTime > SHOWN_MS) return null;
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const call = await ctx.db.query("calls").withIndex("by_team", (q) => q.eq("team", team)).order("desc").first().unwrapOr(null);
+    if (!call || Date.now() - call._creationTime > SHOWN_MS) return ok(null);
     const names = await membersOf(ctx, [call.by, call.duty, ...(call.backup ? [call.backup] : []), ...(call.takenBy ? [call.takenBy] : [])]);
     const name = (userId?: string) => (userId ? names.get(userId)!.name : undefined);
-    return {
+    return ok({
       _id: call._id,
       at: call._creationTime,
       reason: call.reason,
@@ -36,7 +37,7 @@ export const latest = query({
       escalatedAt: call.escalatedAt,
       // Через сколько вызов уйдёт резерву: экран считает минуты сам
       escalatesAt: call.state === "waiting" ? call._creationTime + WAIT_MS : undefined,
-    };
+    });
   },
 });
 
@@ -46,18 +47,26 @@ export const call = mutation({
   db: { read: ["shifts"], write: ["calls"] },
   schedules: { bot: [internal.notify.page, internal.calls.escalate] },
   args: { team: v.id("teams"), reason: v.string() },
-  handler: async (ctx, { team, reason }): Promise<Id<"calls">> => {
-    const me = employee(ctx.actor);
+  handler: async (ctx, { team, reason }): Promise<Result<Id<"calls">, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
     const text = reason.trim();
-    if (!text || text.length > 500) throw new AppError("Напишите, что случилось, до 500 символов", { code: "bad_reason" });
+    if (!text || text.length > 500) return err({ code: "bad_reason", message: "Напишите, что случилось, до 500 символов" });
     const shift = await current(ctx, team);
-    if (!shift) throw new AppError("Сейчас в команде никто не дежурит", { code: "no_duty", status: 409 });
-    if (shift.userId === me.id) throw new AppError("Сейчас дежурите вы", { code: "own", status: 409 });
-    const id = await ctx.db.insert("calls", { team, by: me.id, reason: text, duty: shift.userId, backup: shift.backup, state: "waiting" });
-    await ctx.schedules.create({ name: "Позвать дежурного", as: "bot", handler: internal.notify.page, args: { id }, delay: 0 });
-    const transfer = await ctx.schedules.create({ name: "Передать вызов резервному", as: "bot", handler: internal.calls.escalate, args: { id }, delay: WAIT_MS });
-    await ctx.db.patch("calls", id, { transfer });
-    return id;
+    if (!shift) return err({ code: "no_duty", status: 409, message: "Сейчас в команде никто не дежурит" });
+    if (shift.userId === me.id) return err({ code: "own", status: 409, message: "Сейчас дежурите вы" });
+    const idResult = await ctx.db.insert("calls", { team, by: me.id, reason: text, duty: shift.userId, backup: shift.backup, state: "waiting" });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    const createResult = await ctx.schedules.create({ name: "Позвать дежурного", as: "bot", handler: internal.notify.page, args: { id }, delay: 0 });
+    if (createResult.isErr()) return err(createResult.error);
+    const transferResult = await ctx.schedules.create({ name: "Передать вызов резервному", as: "bot", handler: internal.calls.escalate, args: { id }, delay: WAIT_MS });
+    if (transferResult.isErr()) return err(transferResult.error);
+    const transfer = transferResult.value;
+    const patchResult = await ctx.db.patch("calls", id, { transfer });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok(id);
   },
 });
 
@@ -69,9 +78,10 @@ export const escalate = job({
   args: { id: v.id("calls") },
   returns: v.null(),
   handler: async (ctx, { id }) => {
-    const call = await ctx.db.get("calls", id);
-    if (!call || call.state !== "waiting") return null;
-    await ctx.db.patch("calls", id, { state: "escalated", escalatedAt: Date.now(), transfer: null });
+    const call = await ctx.db.get("calls", id).unwrapOr(null);
+    if (!call || call.state !== "waiting") return ok(null);
+    const patchResult = await ctx.db.patch("calls", id, { state: "escalated", escalatedAt: Date.now(), transfer: null });
+    if (patchResult.isErr()) return err(patchResult.error);
     const names = await membersOf(ctx, [call.duty, ...(call.backup ? [call.backup] : [])]);
     const silent = `${names.get(call.duty)!.name} молчит 15 минут.`;
     if (!call.backup) return ctx.job.next("tell", { userId: call.by, content: `${silent} Резервного у дежурства нет, позвоните коллегам.` });
@@ -86,12 +96,15 @@ export const escalate = job({
       args: { id: v.id("calls"), by: v.string(), silent: v.string(), backupName: v.string() },
       handler: async (ctx, { id, by, silent, backupName }) => {
         let content = `${silent} Вызов ушёл резервному: ${backupName}.`;
-        try {
-          const call = await ctx.runQuery(internal.calls.byId, { id });
-          if (call) await sendPage(ctx, call, true);
-        } catch (e) {
-          if (!(e instanceof PachcaError)) throw e;
-          content = `${silent} Резервному (${backupName}) написать не удалось, позвоните коллегам.`;
+        const callResult = await ctx.runQuery(internal.calls.byId, { id });
+        if (callResult.isErr()) return err(callResult.error);
+        const call = callResult.value;
+        if (call) {
+          const sent = await sendPage(ctx, call, true);
+          if (sent.isErr()) {
+            if (!(sent.error instanceof PachcaError)) return err(sent.error);
+            content = `${silent} Резервному (${backupName}) написать не удалось, позвоните коллегам.`;
+          }
         }
         return ctx.job.next("tell", { userId: by, content });
       },
@@ -102,8 +115,9 @@ export const escalate = job({
       pachca: { bot: ["messages:create"] },
       args: { userId: v.string(), content: v.string() },
       handler: async (ctx, { userId, content }) => {
-        await sendNote(ctx, userId, content);
-        return null;
+        const sendNoteResult = await sendNote(ctx, userId, content);
+        if (sendNoteResult.isErr()) return err(sendNoteResult.error);
+        return ok(null);
       },
     },
   },
@@ -115,16 +129,21 @@ export const take = mutation({
   db: { write: ["calls"], read: ["people"] },
   schedules: { bot: [internal.notify.tell] },
   args: { id: v.id("calls"), userId: v.string() },
-  handler: async (ctx, { id, userId }): Promise<{ outcome: "taken" | "late" | "foreign"; name?: string }> => {
-    const call = await ctx.db.get("calls", id);
-    if (!call || (userId !== call.duty && userId !== call.backup)) return { outcome: "foreign" };
-    if (call.takenBy) return { outcome: "late", name: (await membersOf(ctx, [call.takenBy])).get(call.takenBy)!.name };
-    if (userId === call.backup && call.state !== "escalated") return { outcome: "foreign" }; // резервного ещё не звали
-    if (call.transfer) await ctx.schedules.cancel(call.transfer);
-    await ctx.db.patch("calls", id, { state: "taken", takenBy: userId, takenAt: Date.now(), transfer: null });
+  handler: async (ctx, { id, userId }): Promise<Result<{ outcome: "taken" | "late" | "foreign"; name?: string }, AppFailure>> => {
+    const call = await ctx.db.get("calls", id).unwrapOr(null);
+    if (!call || (userId !== call.duty && userId !== call.backup)) return ok({ outcome: "foreign" });
+    if (call.takenBy) return ok({ outcome: "late", name: (await membersOf(ctx, [call.takenBy])).get(call.takenBy)!.name });
+    if (userId === call.backup && call.state !== "escalated") return ok({ outcome: "foreign" }); // резервного ещё не звали
+    if (call.transfer) {
+      const cancelResult = await ctx.schedules.cancel(call.transfer);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
+    const patchResult = await ctx.db.patch("calls", id, { state: "taken", takenBy: userId, takenAt: Date.now(), transfer: null });
+    if (patchResult.isErr()) return err(patchResult.error);
     const name = (await membersOf(ctx, [userId])).get(userId)!.name;
-    await ctx.schedules.create({ name: "Сообщить о вызове", as: "bot", handler: internal.notify.tell, args: { userId: call.by, content: `Вызов принят, отвечает ${name}` }, delay: 0 });
-    return { outcome: "taken", name };
+    const createResult = await ctx.schedules.create({ name: "Сообщить о вызове", as: "bot", handler: internal.notify.tell, args: { userId: call.by, content: `Вызов принят, отвечает ${name}` }, delay: 0 });
+    if (createResult.isErr()) return err(createResult.error);
+    return ok({ outcome: "taken", name });
   },
 });
 
@@ -133,10 +152,10 @@ export const byId = query({
   db: { read: ["calls", "teams", "people"] },
   args: { id: v.id("calls") },
   handler: async (ctx, { id }) => {
-    const call = await ctx.db.get("calls", id);
-    if (!call) return null;
-    const team = await ctx.db.get("teams", call.team);
+    const call = await ctx.db.get("calls", id).unwrapOr(null);
+    if (!call) return ok(null);
+    const team = await ctx.db.get("teams", call.team).unwrapOr(null);
     const names = await membersOf(ctx, [call.by, call.duty]);
-    return { ...call, teamName: team?.name ?? "Команда", byName: names.get(call.by)!.name, dutyName: names.get(call.duty)!.name };
+    return ok({ ...call, teamName: team?.name ?? "Команда", byName: names.get(call.by)!.name, dutyName: names.get(call.duty)!.name });
   },
 });

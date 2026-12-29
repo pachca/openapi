@@ -8,7 +8,7 @@ import { handlersOf, stepPlace, type BuiltApp, type BuiltConnector, type BuiltFu
 import { DEFAULT_LIMITS, type Limits } from '../limits.js';
 import { Places, type Problem } from '../problems.js';
 import { bare, chain, children, isLiteral, keyName, walk, type Node } from './ast.js';
-import { checkCall, constsOf } from './known.js';
+import { checkCall, constsOf, known } from './known.js';
 import { handlerFlow, type Flow } from './transitions.js';
 
 const BUILDERS = new Set(['query', 'mutation', 'action', 'job', 'webhook', 'pachcaEvent', 'widget']);
@@ -235,6 +235,7 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
   const connectorVars = new Set<string>();
   const audienceFns = new Set<string>();
   const audienceVars = new Set<string>();
+  const errFns = new Set<string>();
   const botFns = new Set<string>();
   const botVars = new Map<string, string>();
   /** Имена из своих модулей: подключением или аудиторией их признаёт файл, откуда импорт. */
@@ -263,6 +264,7 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
         problems.push(`${at(sp)}: строители импортируйте по имени (import { query } from "…/_generated/server") и вызывайте query({…}) прямо: так сборка читает объявление`);
       if (sp.type !== 'ImportSpecifier') continue;
       const imported = sp.imported.name ?? sp.imported.value;
+      if (['@pachca/app-sdk','@pachca/app-sdk/server'].includes(from) && imported === 'err') errFns.add(sp.local.name);
       if (GENERATED_API.test(from) && imported === 'api') apiVars.add(sp.local.name);
       if (GENERATED_API.test(from)) refVars.add(sp.local.name);
       if (from.startsWith('.') && APP_BINDINGS.test(join(dirname(rel), from)) && imported.endsWith('App')) appVars.set(sp.local.name, imported.slice(0, -3));
@@ -442,6 +444,11 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
       }
     }
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
+    if (errFns.has(n.callee.name)) {
+      const input = bare(n.arguments[0]);
+      const code = input?.type === 'ObjectExpression' ? known(input.properties.find((p: Node) => p.type === 'Property' && keyName(p) === 'code')?.value, consts)?.value : undefined;
+      if (typeof code === 'string' && code.startsWith('platform_')) problems.push(`${at(n)}: префикс platform_ зарезервирован для отказов платформы`);
+    }
     if (connectionFns.has(n.callee.name)) {
       if (!isLiteral(n.arguments[0])) problems.push(`${at(n)}: connection({...}) только литералами: сборка читает подключение из кода как есть`);
       return;
@@ -537,8 +544,10 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
       if (path[1] === 'pachca' && path[2] === 'as') {
         const bot = call ? bare(call.arguments[0]) : undefined;
         const after = path.length === 3 && call && bot?.type === 'Identifier' ? pathAfter(body, call) : null;
-        const scope = after?.called ? methodScope(after.path) : undefined;
-        if (!after?.called) problems.push(`${at(top)}: ${name}.pachca.as вызывайте одним выражением до метода: ${name}.pachca.as(quizBot).messages.createMessage(…): так видно, какие права нужны боту`);
+        const fileCall = after && ['uploadFile', 'saveFile'].includes(after.path[0]!) && isJobTarget(body, after.top, after.up);
+        const scope = after && (after.called || fileCall) ? methodScope(after.path) : undefined;
+        if (fileCall) u.files = after.path[0] === 'saveFile' || u.files === 'write' ? 'write' : 'read';
+        if (!after?.called && !fileCall) problems.push(`${at(top)}: ${name}.pachca.as вызывайте одним выражением до метода: ${name}.pachca.as(quizBot).messages.createMessage(…): так видно, какие права нужны боту`);
         else if (scope) {
           const imp = importedVars.get(bot!.name);
           u.connectedCalls.push({ bot: imp?.imported ?? bot!.name, from: imp?.from, scope, at: at(call!) });
@@ -547,7 +556,8 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
       }
       // Части ctx только вызываются как есть: значение ctx.db или ctx.pachca.bot.messages можно увести в any и звать что угодно
       const isField = path[1] === 'actor' || path[1] === 'app' || (path[1] === 'job' && path.length > 2 && path[2] !== 'next' && path[2] !== 'call');
-      if (!call && !isField) {
+      const fileCall = path[1] === 'pachca' && ['uploadFile', 'saveFile'].includes(path[3]!) && isJobTarget(body, top, up);
+      if (!call && !isField && !fileCall) {
         problems.push(`${at(top)}: ${code.slice(top.start, top.end)} вызывайте методом как есть (${name}.db.query("…"), ${name}.pachca.bot.messages.createMessage(…)), не берите значением`);
         return;
       }
@@ -613,6 +623,7 @@ const both = (a: string[] | null, b: string[] | null) => (a && b ? [...a, ...b] 
 /** Свои задания в `ctx.job.call(…)`. Задания других приложений считает `appCall`. */
 function jobNames(n: Node | null | undefined): string[] | null {
   if (n?.type === 'ConditionalExpression') return both(jobNames(bare(n.consequent)), jobNames(bare(n.alternate)));
+  if ((n && chain(n)?.join('.') === 'http.fetch') || (n?.type === 'MemberExpression' && ['uploadFile', 'saveFile'].includes(n.property.name))) return [];
   let root = n;
   while (root?.type === 'MemberExpression') root = bare(root.object);
   if (root?.type === 'CallExpression' && chain(root.callee)?.[1] === 'apps') return [];
@@ -641,6 +652,14 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
   } else if (head === 'schedules' && (a === 'list' || a === 'get')) {
     u.schedules.list = true;
   } else if (head === 'job' && a === 'call' && call) {
+    const target = arg(0);
+    if (target && chain(target)?.join('.') === 'http.fetch') {
+      const input = arg(1);
+      const url = input?.type === 'ObjectExpression' ? input.properties.find((p: Node) => p.type === 'Property' && keyName(p) === 'url')?.value : undefined;
+      const host = urlHost(url);
+      if (host === null) u.hosts = null;
+      else u.hosts?.add(host);
+    }
     const names = jobNames(arg(0));
     if (!names) return problem('задание в ctx.job.call только как есть: ctx.job.call(internal.модуль.задание, …) или ctx.job.call(ctx.apps(analystApp).user.модуль.задание, …)');
     for (const n of names) u.calls.add(n);

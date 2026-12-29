@@ -4,6 +4,7 @@ import { IconButton } from "./IconButton.js";
 import { Menu, type MenuItem } from "./Menu.js";
 import { Skeleton } from "./Skeleton.js";
 import type { Base, Tone } from "./internal/base.js";
+import { checkResult } from "./internal/result.js";
 import { useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { useEdges } from "./internal/edges.js";
@@ -138,7 +139,7 @@ export function Board<T>({ ariaLabel: label, items, columns, columnOf, itemKey, 
     setMoves((current) => new Map(current).set(key, started));
     if (byMenu) refocus.current = key;
     try {
-      await onMove(item, to);
+      checkResult(await onMove(item, to));
     } catch (error) {
       running.current.delete(key);
       if (byMenu || cardOf(key)?.contains(document.activeElement)) refocus.current = key;

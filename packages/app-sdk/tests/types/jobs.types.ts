@@ -1,7 +1,8 @@
+import { ok as success } from "../../src/server.ts";
 // Задания: тип обработчика, шаги со своими правами, переходы `ctx.job.next` и вложенные задания `ctx.job.call`. Проверяет tsc --noEmit.
 import type { PachcaApi } from "../../src/generated/pachca.ts";
 import {
-  AppError, connector, createFunctions, defineSchema, defineTable, v,
+  err, connector, createFunctions, defineSchema, defineTable, v,
   type ApiFromModules, type FunctionNames, type FunctionRef, type InternalFromModules, type JobCall, type JobNext,
 } from "../../src/server.ts";
 
@@ -9,10 +10,10 @@ const schema = defineSchema({ reports: defineTable({ month: v.string(), total: v
 const { job, mutation, query, action } = createFunctions<typeof schema, PachcaApi, Names>();
 const github = connector({ name: "github", hosts: ["api.github.com"] });
 
-const collect = job({ docs: "Собирает показатели", type: "mutation", args: { month: v.string() }, returns: v.number(), db: { read: ["reports"] }, handler: async () => 1 });
-const latest = query({ docs: "Последний отчёт", args: {}, returns: v.union(v.string(), v.null()), db: { read: ["reports"] }, handler: async () => null });
-const mark = mutation({ docs: "Отмечает", args: {}, handler: async () => null });
-const load = action({ docs: "Загружает", callers: { ui: true }, args: {}, handler: async () => null });
+const collect = job({ docs: "Собирает показатели", type: "mutation", args: { month: v.string() }, returns: v.number(), db: { read: ["reports"] }, handler: async () => success(1) });
+const latest = query({ docs: "Последний отчёт", args: {}, returns: v.union(v.string(), v.null()), db: { read: ["reports"] }, handler: async () => success(null) });
+const mark = mutation({ docs: "Отмечает", args: {}, handler: async () => success(null) });
+const load = action({ docs: "Загружает", callers: { ui: true }, args: {}, handler: async () => success(null) });
 
 const build = job({
   docs: "Собирает отчёт за месяц", callers: { ui: true, api: true }, type: "action", args: { month: v.string() }, returns: v.number(),
@@ -49,7 +50,7 @@ const build = job({
     poll: {
       docs: "Ждёт выгрузку", type: "action", args: { page: v.number() }, fetch: ["api.example.com", github], calls: ["reports.mark"], schedules: { list: true },
       handler: async (ctx, { page }) => {
-        const r = await ctx.fetch("https://api.example.com/export", { signal: AbortSignal.timeout(5000) });
+        const r = (await ctx.fetch("https://api.example.com/export", { signal: AbortSignal.timeout(5000) }))._unsafeUnwrap();
         await ctx.fetch("https://api.github.com/repos");
         await ctx.schedules.list();
         // @ts-expect-error права входа шагу не достаются
@@ -57,14 +58,14 @@ const build = job({
         // @ts-expect-error collect не объявлен у этого шага
         ctx.job.call(internal("reports.collect"), { month: "2026-12" });
         // Шаг возвращается к себе или к любому шагу задания
-        return r.ok ? ctx.job.next("save", { month: "2026-12", total: 0 }) : ctx.job.next("poll", { page: page + 1 }, { delay: 5000 });
+        return r.ok ? ctx.job.next("save", { month: "2026-12", total: success(0) }) : ctx.job.next("poll", { page: page + 1 }, { delay: 5000 });
       },
     },
     save: {
-      docs: "Сохраняет отчёт", type: "mutation", args: { month: v.string(), total: v.number() }, db: { write: ["reports"] },
+      docs: "Сохраняет отчёт", type: "mutation", args: { month: v.string(), total: v.result(v.number()) }, db: { write: ["reports"] },
       handler: async (ctx, report) => {
-        if (!ctx.actor) throw new AppError("Отчёт собирают от имени сотрудника");
-        await ctx.db.insert("reports", { ...report, owner: ctx.actor.id });
+        if (!ctx.actor) return err({ code: "employee", message: "Отчёт собирают от имени сотрудника" });
+        await ctx.db.insert("reports", { month: report.month, total: report.total._unsafeUnwrap(), owner: ctx.actor.id });
         // @ts-expect-error таблица не объявлена у шага
         await ctx.db.insert("other", { text: "x" });
         // @ts-expect-error транзакция не вызывает функции
@@ -100,52 +101,52 @@ export const waitRef: FunctionRef<"job", {}, number> = waited.w.wait;
 void wait;
 
 // @ts-expect-error нужен type
-job({ docs: "x", args: {}, handler: async () => null });
+job({ docs: "x", args: {}, handler: async () => success(null) });
 // @ts-expect-error тип action или mutation
-job({ docs: "x", type: "query", args: {}, handler: async () => null });
+job({ docs: "x", type: "query", args: {}, handler: async () => success(null) });
 // @ts-expect-error задание с шагами объявляет итог
-job({ docs: "x", type: "action", args: {}, handler: async () => null, steps: { save: { docs: "x", type: "mutation", args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", args: {}, handler: async () => success(null) } } });
 // @ts-expect-error задание, открытое внешнему API, объявляет итог
-job({ docs: "x", type: "action", callers: { api: true }, args: {}, handler: async () => 1 });
+job({ docs: "x", type: "action", callers: { api: true }, args: {}, handler: async () => success(1) });
 // @ts-expect-error действие не работает с базой напрямую
-job({ docs: "x", type: "action", db: { read: ["reports"] }, args: {}, handler: async () => null });
+job({ docs: "x", type: "action", db: { read: ["reports"] }, args: {}, handler: async () => success(null) });
 // @ts-expect-error транзакция не ходит в сеть
-job({ docs: "x", type: "mutation", fetch: ["api.example.com"], args: {}, handler: async () => null });
+job({ docs: "x", type: "mutation", fetch: ["api.example.com"], args: {}, handler: async () => success(null) });
 // @ts-expect-error транзакция не ходит в Пачку
-job({ docs: "x", type: "mutation", pachca: { bot: ["messages:create"] }, args: {}, handler: async () => null });
+job({ docs: "x", type: "mutation", pachca: { bot: ["messages:create"] }, args: {}, handler: async () => success(null) });
 // @ts-expect-error транзакция вызывает только задания
-job({ docs: "x", type: "mutation", calls: [refs.reports.latest], args: {}, handler: async () => null });
+job({ docs: "x", type: "mutation", calls: [refs.reports.latest], args: {}, handler: async () => success(null) });
 // @ts-expect-error чтение правил бывает только у type: "action"
-job({ docs: "x", type: "mutation", schedules: { list: true }, args: {}, handler: async () => null });
+job({ docs: "x", type: "mutation", schedules: { list: true }, args: {}, handler: async () => success(null) });
 // @ts-expect-error задание не ставит новых запусков
-job({ docs: "x", type: "action", schedules: { bot: [refs.reports.collect] }, args: {}, handler: async () => null });
+job({ docs: "x", type: "action", schedules: { bot: [refs.reports.collect] }, args: {}, handler: async () => success(null) });
 // @ts-expect-error действие другим действием не вызывают
-job({ docs: "x", type: "action", calls: [api.reports.load], args: {}, handler: async () => null });
+job({ docs: "x", type: "action", calls: [api.reports.load], args: {}, handler: async () => success(null) });
 // @ts-expect-error обработчик возвращает не итог задания
-job({ docs: "x", type: "action", args: {}, returns: v.number(), handler: async () => "x" });
+job({ docs: "x", type: "action", args: {}, returns: v.number(), handler: async () => success("x") });
 // @ts-expect-error итог вложенного задания не подходит итогу этого
 job({ docs: "x", type: "action", calls: [refs.reports.collect], args: {}, returns: v.string(), handler: async (ctx) => ctx.job.call(refs.reports.collect, { month: "x" }) });
 // @ts-expect-error вложенное задание стоит только в поле аргументов шага
-job({ docs: "x", type: "action", calls: [refs.reports.collect], args: {}, returns: v.array(v.number()), handler: async (ctx) => [ctx.job.call(refs.reports.collect, { month: "x" })] });
+job({ docs: "x", type: "action", calls: [refs.reports.collect], args: {}, returns: v.array(v.number()), handler: async (ctx) => success([ctx.job.call(refs.reports.collect, { month: "x" })]) });
 
 // @ts-expect-error у шага своих вызывающих нет
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "mutation", callers: { ui: true }, args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", callers: { ui: true }, args: {}, handler: async () => success(null) } } });
 // @ts-expect-error итог один на всё задание
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "mutation", returns: v.null(), args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", returns: v.null(), args: {}, handler: async () => success(null) } } });
 // @ts-expect-error шагу нужен type
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", args: {}, handler: async () => success(null) } } });
 // @ts-expect-error шагу нужен docs
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { type: "mutation", args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { type: "mutation", args: {}, handler: async () => success(null) } } });
 // @ts-expect-error шагу нужны args
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "mutation", handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", handler: async () => success(null) } } });
 // @ts-expect-error у шага-транзакции сети нет
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "mutation", fetch: ["api.example.com"], args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", fetch: ["api.example.com"], args: {}, handler: async () => success(null) } } });
 // @ts-expect-error у шага-действия базы нет
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "action", db: { write: ["reports"] }, args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "action", db: { write: ["reports"] }, args: {}, handler: async () => success(null) } } });
 // @ts-expect-error неизвестное поле внутри db шага
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "mutation", db: { insert: ["reports"] }, args: {}, handler: async () => null } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", db: { insert: ["reports"] }, args: {}, handler: async () => success(null) } } });
 // @ts-expect-error шаг возвращает итог задания
-job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => null, steps: { save: { docs: "x", type: "mutation", args: {}, handler: async () => "готово" } } });
+job({ docs: "x", type: "action", args: {}, returns: v.null(), handler: async () => success(null), steps: { save: { docs: "x", type: "mutation", args: {}, handler: async () => success("готово") } } });
 
 // Описание перехода бывает только у задания
 mutation({ docs: "x", args: {}, handler: async (ctx) => {

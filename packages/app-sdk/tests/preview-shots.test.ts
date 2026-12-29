@@ -538,7 +538,7 @@ describe('события заглушки и журнал браузера', () 
     expect(readEvent({ kind: 'download', url: '/_files/1?dl=1' })).toEqual({ note: 'скачивание /_files/1?dl=1: в Пачке файл сохранит Пачка, снимок только отмечает его' });
     expect(readEvent({ kind: 'something', message: 'новое' })).toEqual({ note: 'новое' });
     expect(readEvent({ kind: 'audience', name: 'polls.results', audiences: ['admins', 'editors'], actor: ['voters'] })).toEqual({
-      note: 'снимок как у сотрудника вне аудитории: polls.results открыта аудиториям admins, editors, у сотрудника снимка аудитории voters, вызов отклонён not_in_audience',
+      note: 'снимок как у сотрудника вне аудитории: polls.results открыта аудиториям admins, editors, у сотрудника снимка аудитории voters, вызов отклонён platform_not_in_audience',
     });
     expect(readEvent({ kind: 'something' })).toEqual({});
     expect(readEvent({ type: 'missing' })).toEqual({});

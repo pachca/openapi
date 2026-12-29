@@ -1,4 +1,4 @@
-import { cron, PachcaError } from "@pachca/app-sdk/server";
+import { ok, type Result, type AppFailure, err, cron, PachcaError } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, query } from "../_generated/server";
 import { addDays, OFFSET_HOURS, today } from "../shared/dates";
@@ -19,14 +19,14 @@ export const tomorrow = query({
   args: {},
   handler: async (ctx) => {
     const day = addDays(today(), 1);
-    const teams = await ctx.db.query("teams").take(20);
+    const teams = await ctx.db.query("teams").take(20).unwrapOr([]);
     const found = await Promise.all(
       teams.map(async (team) => {
-        const shifts = await ctx.db.query("shifts").withIndex("by_team", (q) => q.eq("team", team._id).eq("month", day.slice(0, 7))).take(100);
+        const shifts = await ctx.db.query("shifts").withIndex("by_team", (q) => q.eq("team", team._id).eq("month", day.slice(0, 7))).take(100).unwrapOr([]);
         return shifts.filter((x) => x.from === day).map((x) => ({ userId: x.userId, team: team.name, from: x.from, to: x.to, hours: hoursName(x) }));
       })
     );
-    return found.flat();
+    return ok(found.flat());
   },
 });
 
@@ -36,22 +36,25 @@ export const post = job({
   pachca: { bot: ["messages:create"] },
   calls: [internal.remind.tomorrow],
   args: {},
-  handler: async (ctx): Promise<void> => {
-    for (const shift of await ctx.runQuery(internal.remind.tomorrow, {})) {
-      try {
-        await ctx.pachca.bot.messages.createMessage({
-          body: {
-            message: {
-              entityType: "user",
-              entityId: Number(shift.userId),
-              content: `Завтра вы дежурите в команде «${shift.team}»: ${periodName(shift.from, shift.to)}, ${shift.hours}. Если не получится, попросите замену в графике.`,
-              buttons: [[{ text: "Открыть график", url: ctx.app.url }]],
-            },
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const runQueryResult = await ctx.runQuery(internal.remind.tomorrow, {});
+    if (runQueryResult.isErr()) return err(runQueryResult.error);
+    for (const shift of runQueryResult.value) {
+      const createMessageResult = await ctx.pachca.bot.messages.createMessage({
+        body: {
+          message: {
+            entityType: "user",
+            entityId: Number(shift.userId),
+            content: `Завтра вы дежурите в команде «${shift.team}»: ${periodName(shift.from, shift.to)}, ${shift.hours}. Если не получится, попросите замену в графике.`,
+            buttons: [[{ text: "Открыть график", url: ctx.app.url }]],
           },
-        });
-      } catch (e) {
-        if (!(e instanceof PachcaError)) throw e; // одному написать не удалось, остальные напоминание получат
+        },
+      });
+      if (createMessageResult.isErr()) {
+        const e = createMessageResult.error;
+        if (!(e instanceof PachcaError)) return err(e); // одному написать не удалось, остальные напоминание получат
       }
     }
+    return ok();
   },
 });

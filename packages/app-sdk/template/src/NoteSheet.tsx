@@ -15,7 +15,8 @@ export function NoteSheet({ note, onClose }: { note: { _id: Id<"notes">; _creati
 
   const onRemove = async () => {
     if (!(await confirm({ title: "Удаление заметки", text: "Действие нельзя отменить.", confirm: "Удалить", danger: true }))) return;
-    await remove({ id: note._id });
+    const removeResult = await remove({ id: note._id });
+    if (removeResult.isErr()) return removeResult;
     onClose();
   };
 

@@ -25,7 +25,9 @@ export function ImportTasks({ project }: { project: Id<"projects"> }) {
   // Отказ покажет кнопка. Принятые порции остаются, и следующее нажатие продолжит с места остановки
   const run = async () => {
     for (let i = done; i < rows.length; i += PORTION) {
-      const saved = await importRows({ project, rows: rows.slice(i, i + PORTION) });
+      const savedResult = await importRows({ project, rows: rows.slice(i, i + PORTION) });
+      if (savedResult.isErr()) return savedResult;
+      const saved = savedResult.value;
       setDone(i + saved); // порция записана целиком, с этого места можно продолжить
     }
   };

@@ -1,4 +1,4 @@
-import { v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { webhook } from "../_generated/server";
 
@@ -14,9 +14,11 @@ export const orderChanged = webhook({
       order: v.object({ number: v.string(), status: v.string() }),
     }),
   }),
-  handler: async (ctx, req): Promise<void> => {
+  handler: async (ctx, req): Promise<Result<null, AppFailure>> => {
     const { number, status } = req.body.data.order;
-    await ctx.runMutation(internal.orders.setStatus, { number, status });
+    const runMutationResult = await ctx.runMutation(internal.orders.setStatus, { number, status });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -25,7 +27,9 @@ export const stockChanged = webhook({
   calls: [internal.stock.set],
   allow: ["203.0.113.10", "198.51.100.0/24"],
   body: v.object({ item: v.string(), left: v.number() }),
-  handler: async (ctx, req): Promise<void> => {
-    await ctx.runMutation(internal.stock.set, { item: req.body.item, left: req.body.left });
+  handler: async (ctx, req): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.stock.set, { item: req.body.item, left: req.body.left });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });

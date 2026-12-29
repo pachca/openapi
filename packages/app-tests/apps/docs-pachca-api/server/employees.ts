@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query } from "../_generated/server";
 
@@ -11,7 +11,7 @@ export const refresh = job({
   returns: v.null(),
   handler: (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
-      throw new AppError("Список обновляет администратор пространства", { code: "forbidden", status: 403 });
+      return err({ code: "forbidden", status: 403, message: "Список обновляет администратор пространства" });
     }
     return ctx.job.next("page", {});
   },
@@ -23,8 +23,10 @@ export const refresh = job({
       calls: [internal.employees.save],
       args: { cursor: v.optional(v.string()) },
       handler: async (ctx, { cursor }) => {
-        const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
-        await ctx.runMutation(internal.employees.save, {
+        const listUsersResult = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+        if (listUsersResult.isErr()) return err(listUsersResult.error);
+        const { data, meta } = listUsersResult.value;
+        const runMutationResult = await ctx.runMutation(internal.employees.save, {
           people: data
             .filter((u) => !u.bot)
             .map((u) => ({
@@ -34,7 +36,8 @@ export const refresh = job({
               department: u.department ?? undefined,
             })),
         });
-        return meta.paginate.hasNext ? ctx.job.next("page", { cursor: meta.paginate.nextPage }) : null;
+        if (runMutationResult.isErr()) return err(runMutationResult.error);
+        return meta.paginate.hasNext ? ctx.job.next("page", { cursor: meta.paginate.nextPage }) : ok(null);
       },
     },
   },
@@ -48,17 +51,20 @@ export const save = mutation({
   },
   handler: async (ctx, { people }) => {
     for (const person of people) {
-      const row = await ctx.db.query("employees").withIndex("by_user", (q) => q.eq("user", person.user)).first();
+      const row = await ctx.db.query("employees").withIndex("by_user", (q) => q.eq("user", person.user)).first().unwrapOr(null);
       if (!row) {
-        await ctx.db.insert("employees", person);
+        const insertResult = await ctx.db.insert("employees", person);
+        if (insertResult.isErr()) return err(insertResult.error);
       } else if (row.name !== person.name || row.title !== person.title || row.department !== person.department) {
-        await ctx.db.patch("employees", row._id, {
+        const patchResult = await ctx.db.patch("employees", row._id, {
           name: person.name,
           title: person.title ?? null,
           department: person.department ?? null,
         });
+        if (patchResult.isErr()) return err(patchResult.error);
       }
     }
+    return ok();
   },
 });
 

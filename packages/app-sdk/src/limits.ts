@@ -13,10 +13,10 @@ export interface Limits {
 
 /** Значения по умолчанию, `contract/limits.json`. */
 export const DEFAULT_LIMITS: Limits = {
-  args_bytes: 1 << 20,
-  result_bytes: 1 << 20,
-  fetch_request_bytes: 5 << 20,
-  fetch_response_bytes: 5 << 20,
+  args_bytes: 2 << 20,
+  result_bytes: 2 << 20,
+  fetch_request_bytes: 2 << 20,
+  fetch_response_bytes: 2 << 20,
   call_timeout_ms: 5_000,
   job_timeout_ms: 600_000,
   jobs_per_app: 4,

@@ -7,24 +7,25 @@ import { copy, json, patch } from './apps.js';
 const TASKS = 'server/tasks.ts';
 const SCREEN = 'src/screens/Tasks.tsx';
 const JOBS = 'src/screens/Jobs.tsx';
+const jobsWarning = expect.stringContaining('tasks.jobs: чтение _scheduled');
 
 const cases: [string, string, string, string, string?][] = [
-  ['неверный тип аргумента', SCREEN, 'await add({ text, image });', 'await add({ text: 42, image });'],
+  ['неверный тип аргумента', SCREEN, 'await add({ text, image: upload?.value });', 'await add({ text: 42, image: upload?.value });'],
   ['лишнее поле документа', TASKS, 'owner: ctx.actor.id, note: args.note', 'owner: ctx.actor.id, nope: 1'],
   ['запись в query', TASKS, 'const tasks = await ctx.db.query("tasks")', 'await ctx.db.insert("tasks", { text: "x", done: false, owner: "a" }); const tasks = await ctx.db.query("tasks")'],
   ['несуществующая функция', SCREEN, 'api.tasks.toggle', 'api.tasks.missing'],
   ['несуществующий индекс', TASKS, '"by_owner", (q)', '"by_nothing", (q)'],
   ['eq по полю вне индекса', TASKS, '(q) => q.eq("owner", ctx.actor?.id ?? "")).collect()', '(q) => q.eq("text", "a")).collect()'],
-  ['action пишет в базу', TASKS, 'handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: (ctx) => ctx.db.insert("tasks", { text: "x", done: false, owner: "a" })'],
+  ['action пишет в базу', TASKS, 'handler: (ctx) => ok({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: (ctx) => ctx.db.insert("tasks", { text: "x", done: false, owner: "a" })'],
   ['useJob принимает только задание', JOBS, 'useJob(api.tasks.sendJob)', 'useJob(api.tasks.add)'],
   ['аргументы задания типизированы', JOBS, 'send.start({ text, mode, ms: 1500 })', 'send.start({ text, mode, ms: "долго" })'],
-  ['результат не по returns', TASKS, 'return !task.done;', 'return "yes";'],
+  ['результат не по returns', TASKS, 'return ok(!task.done);', 'return ok("yes");'],
   ['число вместо id таблицы', TASKS, 'await ctx.db.get("tasks", args.id)', 'await ctx.db.get("tasks", 5)'],
-  ['v.file() принимает только uuid файла', SCREEN, 'await add({ text, image });', 'await add({ text, image: "x" });'],
-  ['generateUploadUrl нет у запроса', TASKS, 'return Promise.all(tasks.map(', 'await ctx.files.generateUploadUrl({ filename: "a", size: 1, contentType: "a/b" }); return Promise.all(tasks.map('],
+  ['v.file() принимает только uuid файла', SCREEN, 'await add({ text, image: upload?.value });', 'await add({ text, image: "x" });'],
+  ['generateUploadUrl нет у запроса', TASKS, 'const rows = [];', 'await ctx.files.generateUploadUrl({ filename: "a", size: 1, contentType: "a/b" }); const rows = [];'],
   ['eq сверх полей индекса', TASKS, '(q) => q.eq("owner", ctx.actor?.id ?? "")).collect()', '(q) => q.eq("owner", "a").eq("owner", "b")).collect()'],
-  ['DOM в функции', TASKS, 'return { total: tasks.length,', 'localStorage.setItem("n", "1"); return { total: tasks.length,'],
-  ['window.pachca в функции', TASKS, 'return { total: tasks.length,', 'void pachca.files; return { total: tasks.length,'],
+  ['DOM в функции', TASKS, 'return ok({ total: tasks.length,', 'localStorage.setItem("n", "1"); return ok({ total: tasks.length,'],
+  ['window.pachca в функции', TASKS, 'return ok({ total: tasks.length,', 'void pachca.files; return ok({ total: tasks.length,'],
   ['неизвестный скоуп', TASKS, 'docs: "Задача из сообщения в чате",', 'docs: "Задача из сообщения в чате",\n  pachca: { bot: ["messages:nope"] },', 'tasks.onMessage: pachca.bot: скоупа messages:nope нет в API Пачки'],
   ['скоуп, который приложениям не выдаётся', TASKS, 'docs: "Задача из сообщения в чате",', 'docs: "Задача из сообщения в чате",\n  pachca: { bot: ["apps:write"] },', 'скоуп apps:write не выдаётся приложениям'],
   ['голая * в browser.ts', 'browser.ts', '', 'import { defineBrowser } from "@pachca/app-sdk";\n\nexport default defineBrowser({ hosts: ["*"] });\n', 'голая * открыла бы любой хост'],
@@ -45,17 +46,17 @@ const cases: [string, string, string, string, string?][] = [
   ['без docs', TASKS, '  docs: "Кто вызвал и какое приложение",\n', '', 'tasks.whoami: нужен docs'],
   ['открытая функция без callers', TASKS, 'docs: "Кто вызвал и какое приложение",\n  callers: { ui: true },', 'docs: "Кто вызвал и какое приложение",', 'tasks.whoami: открытой функции нужен callers'],
   ['опечатка в объявлении', TASKS, 'docs: "Кто вызвал и какое приложение",', 'docs: "Кто вызвал и какое приложение",\n  fetc: ["api.example.com"],'],
-  ['ctx деструктурирован', TASKS, 'handler: (ctx) => ({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: ({ actor, app }) => ({ id: actor?.id ?? null, app })', 'ctx берите целиком'],
-  ['модуль Node в функции', TASKS, 'import { AppError', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { AppError', 'server/tasks.ts: импорт node:fs недоступен на платформе'],
-  ['встроенный модуль Node без node:', TASKS, 'import { AppError', 'import { join } from "path";\nexport const leak = () => join;\nimport { AppError', 'server/tasks.ts: импорт path недоступен на платформе'],
+  ['ctx деструктурирован', TASKS, 'handler: (ctx) => ok({ id: ctx.actor?.id ?? null, app: ctx.app })', 'handler: ({ actor, app }) => ok({ id: actor?.id ?? null, app })', 'ctx берите целиком'],
+  ['модуль Node в функции', TASKS, 'import { ok, err', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { ok, err', 'server/tasks.ts: импорт node:fs недоступен на платформе'],
+  ['встроенный модуль Node без node:', TASKS, 'import { ok, err', 'import { join } from "path";\nexport const leak = () => join;\nimport { ok, err', 'server/tasks.ts: импорт path недоступен на платформе'],
 ];
 
 // Платформа такую версию примет, поэтому это предупреждения: check проходит
 const warned: [string, string, string, string, string][] = [
   ['лишняя таблица в объявлении', TASKS, 'db: { read: ["_scheduled"] },', 'db: { read: ["_scheduled", "tasks"] },', 'tasks.jobs: db.read tasks объявлено, но не используется'],
-  ['коннектор не берёт ни одна функция', TASKS, 'import { AppError', 'import { connector } from "@pachca/app-sdk/server";\nexport const jira = connector({ name: "jira", hosts: ["jira.example.com"] });\nimport { AppError', 'tasks.jira: коннектор не берёт ни одна функция (fetch)'],
-  ['глобальный fetch в функции', TASKS, 'return { total: tasks.length,', 'void fetch("https://api.example.com");\n    return { total: tasks.length,', 'глобальный fetch на платформе не работает, ходите в сеть через ctx.fetch'],
-  ['глобальный fetch через globalThis', TASKS, 'return { total: tasks.length,', 'void globalThis.fetch?.("https://api.example.com");\n    return { total: tasks.length,', 'глобальный fetch на платформе не работает'],
+  ['коннектор не берёт ни одна функция', TASKS, 'import { ok, err', 'import { connector } from "@pachca/app-sdk/server";\nexport const jira = connector({ name: "jira", hosts: ["jira.example.com"] });\nimport { ok, err', 'tasks.jira: коннектор не берёт ни одна функция (fetch)'],
+  ['глобальный fetch в функции', TASKS, 'return ok({ total: tasks.length,', 'void fetch("https://api.example.com");\n    return ok({ total: tasks.length,', 'глобальный fetch на платформе не работает, ходите в сеть через ctx.fetch'],
+  ['глобальный fetch через globalThis', TASKS, 'return ok({ total: tasks.length,', 'void globalThis.fetch?.("https://api.example.com");\n    return ok({ total: tasks.length,', 'глобальный fetch на платформе не работает'],
 ];
 
 const checked = async (dir: string) => {
@@ -67,7 +68,9 @@ const checked = async (dir: string) => {
 describe('check', () => {
   test('чистое приложение проходит', async () => {
     // Копия: build.test собирает apps/tasks на месте параллельно, а check тоже пишет в _generated
-    expect(await check(copy('tasks', 'check-clean'))).toEqual({ ok: true, problems: [] });
+    const { warnings, ...result } = await checked(copy('tasks', 'check-clean'));
+    expect(result).toEqual({ ok: true, problems: [] });
+    expect(warnings).toEqual([jobsWarning]);
   });
 
   test('job с коннектором по расписанию от бота: check отклоняет', async () => {
@@ -92,7 +95,7 @@ export const plan = mutation({ docs: "Позже", callers: { ui: true }, schedu
     const dir = copy('tasks', 'check-places');
     writeFileSync(
       join(dir, 'server/reports.ts'),
-      `import { cron, v } from "@pachca/app-sdk/server";
+      `import { cron, v, ok } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation } from "../_generated/server";
 
@@ -109,7 +112,7 @@ export const build = job({
       calls: [internal.reports.chats],
       handler: async (ctx) => ctx.job.call(internal.reports.chats, {}),
     },
-    save: { docs: "Сохраняет", type: "mutation", args: {}, handler: async (): Promise<null> => null },
+    save: { docs: "Сохраняет", type: "mutation", args: {}, handler: async () => ok() },
   },
 });
 export const chats = job({
@@ -117,7 +120,7 @@ export const chats = job({
   pachca: {
     user: ["chats:read"],
   },
-  handler: async (ctx) => { await ctx.pachca.user.chats.listChats(); return null; },
+  handler: (ctx) => ctx.pachca.user.chats.listChats().map(() => null),
 });
 export const later = mutation({
   docs: "Позже", callers: { ui: true }, args: {},
@@ -126,7 +129,7 @@ export const later = mutation({
       internal.reports.build as never,
     ],
   },
-  handler: async () => null,
+  handler: async () => ok(),
 });
 `
     );
@@ -137,16 +140,18 @@ export const later = mutation({
       `server/reports.ts:7: crons.nightly: ${chain} Перейдите в задании на права бота или создавайте личное расписание из действия сотрудника: ctx.schedules.create`,
       `server/reports.ts:32: reports.later: schedules.bot: ${chain} Запускайте от сотрудника (schedules.user и as: "user") или перейдите в задании на права бота`,
     ]);
-    expect(warnings).toEqual([
+    expect(warnings).toHaveLength(3);
+    expect(warnings).toEqual(expect.arrayContaining([
+      jobsWarning,
       'server/reports.ts:18: reports.build: шаг save недостижим от входа: на него нет перехода. Верните ctx.job.next("save", …) или уберите шаг из steps',
       'server/reports.ts:32: reports.later: schedules.bot reports.build объявлено, но не используется: уберите из объявления',
-    ]);
+    ]));
   });
 
   test('свой tsconfig.json не ослабляет проверку типов', async () => {
     const dir = copy('tasks', 'check-own-tsconfig');
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: false, noCheck: true }, files: [] }));
-    patch(dir, SCREEN, 'await add({ text, image });', 'await add({ text: 42, image });');
+    patch(dir, SCREEN, 'await add({ text, image: upload?.value });', 'await add({ text: 42, image: upload?.value });');
     expect((await check(dir)).ok).toBe(false);
   });
 
@@ -242,7 +247,7 @@ export const later = mutation({
   test('приложение без browser.ts и подключений', async () => {
     const dir = copy('reference', 'check-bare');
     rmSync(join(dir, 'browser.ts'));
-    writeFileSync(join(dir, 'server/items.ts'), 'import { query } from "../_generated/server";\n\nexport const one = query({ docs: "Один", callers: { ui: true }, args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/items.ts'), 'import { query } from "../_generated/server"; import { ok } from "@pachca/app-sdk/server";\n\nexport const one = query({ docs: "Один", callers: { ui: true }, args: {}, handler: () => ok(1) });\n');
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
     expect(json(dir, 'app.json')).not.toHaveProperty('connections');
@@ -284,12 +289,12 @@ export const later = mutation({
 
   test('функции из .mts, которые отдаёт модуль .ts, остаются', async () => {
     const dir = copy('reference', 'check-reexport-mts');
-    writeFileSync(join(dir, 'server/shared.mts'), 'import { query } from "../_generated/server";\n\nexport const ping = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/shared.mts'), 'import { query } from "../_generated/server"; import { ok } from "@pachca/app-sdk/server";\n\nexport const ping = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => ok(1) });\n');
     writeFileSync(join(dir, 'server/api.ts'), '// @ts-ignore\nexport * from "./shared.mts";\n');
     expect(await check(dir)).toEqual({ ok: true, problems: [] });
     await build(dir, { skipCheck: true, log: () => {} });
     expect(Object.keys(json(dir, 'app.json').functions)).toContain('api.ping');
-    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\nexport const one = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => (await fetch("https://a.example.com")).status });\n');
+    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server"; import { ok } from "@pachca/app-sdk/server";\n\nexport const one = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => ok((await fetch("https://a.example.com")).status) });\n');
     rmSync(`${dir}-link`, { force: true, recursive: true });
     symlinkSync(dir, `${dir}-link`);
     expect(await checked(`${dir}-link`)).toMatchObject({ ok: true, problems: [], warnings: [expect.stringContaining('server/net.ts:3')] });
@@ -317,24 +322,25 @@ export const later = mutation({
       join(dir, 'server/net.ts'),
       `import { action } from "../_generated/server";
 
+import { ok } from "@pachca/app-sdk/server";
 type Fetch = (url: string) => Promise<{ text(): Promise<string> }>;
 const load = (fetch: Fetch, url: string) => fetch(url).then((r) => r.text());
 type Any = (url: string) => unknown;
 const fallback = (url: string, f: Any = fetch as unknown as Any) => f(url);
 
-export const one = action({ docs: "x", callers: { ui: true }, fetch: ["api.example.com"], args: {}, handler: async (ctx) => (await ctx.fetch("https://api.example.com")).headers.get("X-Total") });
-export const two = action({ docs: "x", callers: { ui: true }, args: {}, handler: () => load(async () => ({ text: async () => "" }), "https://api.example.com") });
-export const has = action({ docs: "x", callers: { ui: true }, args: {}, handler: () => typeof fetch === "function" && typeof fetch !== "undefined" && typeof globalThis.fetch === "function" });
-export const given = action({ docs: "x", callers: { ui: true }, args: {}, handler: () => String(fallback("https://api.example.com", () => 1)) });
-export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => (await fetch("data:text/plain;base64,aGk=")).status });
+export const one = action({ docs: "x", callers: { ui: true }, fetch: ["api.example.com"], args: {}, handler: async (ctx) => ctx.fetch("https://api.example.com").map((res) => res.headers.get("X-Total")) });
+export const two = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => ok(await (load(async () => ({ text: async () => "" }), "https://api.example.com"))) });
+export const has = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => ok(await (typeof fetch === "function" && typeof fetch !== "undefined" && typeof globalThis.fetch === "function")) });
+export const given = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => ok(await (String(fallback("https://api.example.com", () => 1)))) });
+export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handler: async () => ok(await ((await fetch("data:text/plain;base64,aGk=")).status)) });
 `
     );
-    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [] });
+    expect(await checked(dir)).toEqual({ ok: true, problems: [], warnings: [jobsWarning] });
   });
 
   test('глобальный fetch: в предупреждении файл и строка', async () => {
     const dir = copy('reference', 'check-fetch-line');
-    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server";\n\ninterface Never {\n  a: 1;\n}\n\nexport const one = action({ docs: "x", callers: { ui: true },\n  args: {},\n  handler: async () => (await fetch("https://a.example.com")).status,\n});\n');
+    writeFileSync(join(dir, 'server/net.ts'), 'import { action } from "../_generated/server"; import { ok } from "@pachca/app-sdk/server";\n\ninterface Never {\n  a: 1;\n}\n\nexport const one = action({ docs: "x", callers: { ui: true },\n  args: {},\n  handler: async () => ok((await fetch("https://a.example.com")).status),\n});\n');
     expect((await checked(dir)).warnings).toEqual(['server/net.ts:9: глобальный fetch на платформе не работает, ходите в сеть через ctx.fetch']);
   });
 
@@ -406,7 +412,7 @@ export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handl
 
   test('отказ об импорте Node не называет движок', async () => {
     const dir = copy('tasks', 'check-node-text');
-    patch(dir, TASKS, 'import { AppError', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { AppError');
+    patch(dir, TASKS, 'import { ok, err', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { ok, err');
     expect((await check(dir)).problems.join('\n')).not.toMatch(/workerd/i);
   });
 
@@ -424,8 +430,8 @@ export const inline = action({ docs: "x", callers: { ui: true }, args: {}, handl
     patch(dir, file, from, to);
     const { warnings, ...r } = await checked(dir);
     expect(r).toEqual({ ok: true, problems: [] });
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain(message);
+    expect(warnings).toHaveLength(2);
+    expect(warnings).toEqual(expect.arrayContaining([jobsWarning, expect.stringContaining(message)]));
   });
 });
 
@@ -457,14 +463,14 @@ describe('build отказывает', () => {
     writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: 'where-am-i', type: 'module', exports: { '.': { [condition]: './web.js', import: './node.js' } } }));
     writeFileSync(join(pkg, 'web.js'), 'export const where = "без модулей Node";\n');
     writeFileSync(join(pkg, 'node.js'), 'import { homedir } from "os";\nexport const where = homedir();\n');
-    patch(dir, TASKS, 'import { AppError', '// @ts-ignore\nimport { where } from "where-am-i";\nexport const place = () => where;\nimport { AppError');
+    patch(dir, TASKS, 'import { ok, err', '// @ts-ignore\nimport { where } from "where-am-i";\nexport const place = () => where;\nimport { ok, err');
     await build(dir, { skipCheck: true, log: () => {} });
     expect(readFileSync(join(dir, 'dist/app.js'), 'utf8')).toMatch(/без модулей Node|\\u0431\\u0435\\u0437/);
   });
 
   test('модуль Node даже без check', async () => {
     const dir = copy('tasks', 'build-node');
-    patch(dir, TASKS, 'import { AppError', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { AppError');
+    patch(dir, TASKS, 'import { ok, err', 'import { readFileSync } from "node:fs";\nexport const leak = () => readFileSync;\nimport { ok, err');
     await expect(build(dir, { skipCheck: true, log: () => {} })).rejects.toThrow('импорт node:fs недоступен');
   });
 });

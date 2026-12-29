@@ -1,4 +1,4 @@
-import { AppError, PachcaError, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, PachcaError, v } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { action } from "../_generated/server";
 import { employee } from "./lib/access";
@@ -10,9 +10,12 @@ export const chats = action({
   pachca: { user: ["chats:read"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
-    const { data } = await ctx.pachca.user.chats.listChats({ query: { personal: false, sort: "last_message_at", order: "desc", limit: 50 } });
-    return data.map((chat) => ({ value: String(chat.id), label: chat.name }));
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const listChatsResult = await ctx.pachca.user.chats.listChats({ query: { personal: false, sort: "last_message_at", order: "desc", limit: 50 } });
+    if (listChatsResult.isErr()) return err(listChatsResult.error);
+    const { data } = listChatsResult.value;
+    return ok(data.map((chat) => ({ value: String(chat.id), label: chat.name })));
   },
 });
 
@@ -29,23 +32,23 @@ export const send = action({
   pachca: { bot: ["messages:create"], user: ["messages:create"] },
   calls: [api.boards.get],
   args: { id: v.id("boards"), chatId: v.string() },
-  handler: async (ctx, { id, chatId }): Promise<"bot" | "user"> => {
-    employee(ctx.actor);
-    const board = await ctx.runQuery(api.boards.get, { id });
+  handler: async (ctx, { id, chatId }): Promise<Result<"bot" | "user", AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const boardResult = await ctx.runQuery(api.boards.get, { id });
+    if (boardResult.isErr()) return err(boardResult.error);
+    const board = boardResult.value;
     const content = `**${board.title}**\nДоска открыта для всех сотрудников: кладите стикеры, рисуйте и голосуйте штампами.`;
     const body = { message: { entityType: "discussion" as const, entityId: Number(chatId), content, buttons: [[{ text: "Открыть доску", url: board.link }]] } };
-    try {
-      await ctx.pachca.bot.messages.createMessage({ body });
-      return "bot";
-    } catch (e) {
-      if (!denied(e)) throw e; // бота в чате нет: пишем от имени сотрудника
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({ body });
+    if (createMessageResult.isOk()) return ok("bot");
+    if (!denied(createMessageResult.error)) return err(createMessageResult.error); // бота в чате нет: пишем от имени сотрудника
+    const createMessageResult2 = await ctx.pachca.user.messages.createMessage({ body });
+    if (createMessageResult2.isErr()) {
+      const e = createMessageResult2.error;
+      if (!denied(e)) return err(e);
+      return err({ code: "no_access", status: 409, message: "В этот чат написать не получилось: проверьте, что вы в нём можете писать" });
     }
-    try {
-      await ctx.pachca.user.messages.createMessage({ body });
-      return "user";
-    } catch (e) {
-      if (!denied(e)) throw e;
-      throw new AppError("В этот чат написать не получилось: проверьте, что вы в нём можете писать", { code: "no_access", status: 409 });
-    }
+    return ok("user");
   },
 });

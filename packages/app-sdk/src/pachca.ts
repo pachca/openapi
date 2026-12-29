@@ -1,3 +1,4 @@
+import type { AppFailure, ResultAsync } from "./result.js";
 
 import type { FileId } from "./server.js";
 
@@ -9,7 +10,7 @@ export interface PachcaOp<Scope extends string, BotOnly extends boolean, Args, R
   readonly _result: Result;
 }
 
-type Call<A, R> = {} extends A ? (args?: A) => Promise<R> : (args: A) => Promise<R>;
+type Call<A, R> = {} extends A ? (args?: A) => ResultAsync<R, PachcaError | AppFailure> : (args: A) => ResultAsync<R, PachcaError | AppFailure>;
 /** Метод без скоупа: вызов не компилируется, а текст ошибки говорит, что добавить в объявление функции. */
 type ScopeRequired<Scope extends string, Side extends string> = (scopeRequired: `добавьте "${Scope}" в pachca.${Side} объявления функции`) => never;
 
@@ -51,7 +52,7 @@ export interface PachcaUploadedFile {
  * Содержимое файла, которое уходит в Пачку (`uploadFile`, поле `image` у загрузки аватара). Либо uuid файла приложения
  * (`v.file()`, `ctx.files`): платформа берёт его из хранилища сама, через память приложения он не проходит. Либо байты
  * из кода с именем: `Blob`, `ArrayBuffer`, `Uint8Array`, строка или поток (`body` файла из `files.downloadFile`), поток
- * уходит без сборки в памяти. Размер ограничен лимитом платформы (по умолчанию 32 МБ), больше это `file_too_large`.
+ * уходит без сборки в памяти. Размер ограничен лимитом платформы (по умолчанию 32 МБ), больше это `platform_file_too_large`.
  */
 export type PachcaFileInput =
   | string
@@ -91,20 +92,20 @@ export interface PachcaSavedFile {
 export interface PachcaFileMethods {
   /**
    * Загружает файл в Пачку и возвращает описание для поля `files` сообщения:
-   * `messages.createMessage({ body: { message: { …, files: [file] } } })`. Нужен скоуп `uploads:write`. Аргумент это байты
-   * с именем или uuid файла приложения (`PachcaFileInput`), uuid только при `files` в объявлении. У файла приложения права проверяйте сами (например,
-   * `(await ctx.files.metadata(id))?.owner === ctx.actor?.id`). Отказ платформы (`scope_missing`, `not_found`,
-   * `file_too_large`, `files_disabled`, `upload_failed`) это `Error` с `code`, отказ Пачки это `PachcaError`.
+   * `messages.createMessage({ body: { message: { …, files: [file] } } })`. Нужен скоуп `uploads:write`. Аргумент — байты
+   * с именем или uuid файла приложения (`PachcaFileInput`), uuid только при `files` в объявлении. У файла приложения права проверяйте сами.
+   * После `const meta = await ctx.files.metadata(id)` проверьте `meta.isOk()` и владельца в `meta.value?.owner`.
+   * При отказе платформы в `err` придёт код `platform_…`, при отказе Пачки — `PachcaError`.
    */
-  uploadFile(file: PachcaFileInput): Promise<PachcaUploadedFile>;
+  uploadFile(file: PachcaFileInput): ResultAsync<PachcaUploadedFile, PachcaError | AppFailure>;
   /**
    * Скачивает вложение Пачки (`id` из поля `id` вложения, `target` как у `files.downloadFile`) прямо в файлы приложения
    * и возвращает uuid нового файла: дальше `ctx.files.url(id)` или поле `v.file()`. Нужен скоуп `files:read` и `files: "write"`, в коде
    * приложения содержимое не появляется. Владелец файла это `ctx.actor` вызова (в задании и вебхуке без владельца), лимиты и
-   * квота как у файлов приложения (`file_too_large`, `quota_exceeded`). Отказ Пачки (`confidential_download_denied`…)
+   * квота как у файлов приложения (`platform_file_too_large`, `platform_quota_exceeded`). Отказ Пачки (`confidential_download_denied`…)
    * это `PachcaError`.
    */
-  saveFile(args: { id: number; target?: "pdf_preview" | "pdf_first_page" | "thumb" | "image"; name?: string }): Promise<PachcaSavedFile>;
+  saveFile(args: { id: number; target?: "pdf_preview" | "pdf_first_page" | "thumb" | "image"; name?: string }): ResultAsync<PachcaSavedFile, PachcaError | AppFailure>;
 }
 
 /** Байты из кода с именем: загрузка в Пачку без файлов приложения. */
@@ -114,7 +115,7 @@ type FilesRequired<Level extends string> = (filesRequired: `добавьте fil
 type HasFiles<Files> = [Files] extends [never] ? false : [Files] extends ["read" | "write"] ? true : false;
 type WritesFiles<Files> = [Files] extends [never] ? false : [Files] extends ["write"] ? true : false;
 /** `uploadFile`: uuid файла приложения только при `files` в объявлении, иначе только байты из кода. */
-type UploadOf<Files> = HasFiles<Files> extends true ? PachcaFileMethods["uploadFile"] : (file: PachcaBytesInput) => Promise<PachcaUploadedFile>;
+type UploadOf<Files> = HasFiles<Files> extends true ? PachcaFileMethods["uploadFile"] : (file: PachcaBytesInput) => ResultAsync<PachcaUploadedFile, PachcaError | AppFailure>;
 
 /**
  * Методы файлов со скоупами: без скоупа `stub` оставляет заглушку с подсказкой, `pick` убирает метод. Файл приложения
@@ -135,11 +136,13 @@ export class PachcaError extends Error {
   readonly status: number;
   readonly code: string;
   readonly body: unknown;
-  constructor(status: number, code: string, message: string, body: unknown) {
+  readonly retryAfter?: number;
+  constructor(status: number, code: string, message: string, body: unknown, retryAfter?: number) {
     super(message);
     this.name = "PachcaError";
     this.status = status;
     this.code = code;
     this.body = body;
+    this.retryAfter = retryAfter;
   }
 }

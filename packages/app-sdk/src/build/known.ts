@@ -1,7 +1,7 @@
 import { argsTooLarge, ruleNameProblem } from '../app.js';
 import { cronProblem } from '../cron.js';
-import { jsonBytes, MAX_TIME, timeText, type Limits } from '../limits.js';
-import { bare, children, keyName, walk, type Node } from './ast.js';
+import { bytesText, jsonBytes, MAX_TIME, timeText, type Limits } from '../limits.js';
+import { bare, chain, children, keyName, walk, type Node } from './ast.js';
 
 /** Постоянные файла, значение которых видно из кода: `const DAY = 24 * 60 * 60 * 1000`. */
 export type Consts = ReadonlyMap<string, Node>;
@@ -121,7 +121,18 @@ export function checkCall(method: string, args: readonly Node[], consts: Consts,
     return bytes > limits.args_bytes ? argsTooLarge('аргументы', bytes, limits) : null;
   };
   if (method === 'next' || method === 'call') {
-    check(args[1], size);
+    if (method === 'call' && args[0] && chain(args[0])?.join('.') === 'http.fetch') {
+      const request = bare(args[1]);
+      if (request?.type !== 'ObjectExpression') dynamic = true;
+      check(fieldOf(request, 'timeout'), (ms) => isTime(ms, 1, Number.MAX_SAFE_INTEGER) ? null : 'timeout: нужно целое число миллисекунд от 1');
+      check(fieldOf(request, 'body'), (value) => {
+        if (typeof value !== 'string') return null;
+        const bytes = Buffer.byteLength(value);
+        return bytes > limits.fetch_request_bytes ? `тело http.fetch: ${bytes} байт в UTF-8, а предел ${bytesText(limits.fetch_request_bytes)}` : null;
+      });
+    } else {
+      check(args[1], size);
+    }
     const options = bare(args[2]);
     if (options && options.type !== 'ObjectExpression') dynamic = true;
     check(fieldOf(options, 'delay'), (ms) =>
@@ -137,7 +148,7 @@ export function checkCall(method: string, args: readonly Node[], consts: Consts,
   const latest = MAX_TIME - Date.now();
   check(fieldOf(input, 'name'), (name) => (typeof name === 'string' ? ruleNameProblem(name) : null));
   check(fieldOf(input, 'delay'), (ms) => (isTime(ms, 0, latest) ? null : `delay: нужно целое число миллисекунд от 0 до ${latest}`));
-  check(fieldOf(input, 'interval'), (ms) => (isTime(ms, 1, latest) ? null : `interval: нужно целое число миллисекунд от 1 до ${latest}`));
+  check(fieldOf(input, 'interval'), (ms) => (isTime(ms, 60_000, latest) ? null : `interval: нужно целое число миллисекунд от 60000 до ${latest}`));
   const at = check(fieldOf(input, 'at'), (ms) => (isTime(ms, 0, MAX_TIME) ? null : `at: нужен момент в миллисекундах от начала эпохи, целое число от 0 до ${MAX_TIME}`));
   check(fieldOf(input, 'expiresAt'), (ms) =>
     !isTime(ms, 0, MAX_TIME) ? `expiresAt: нужен момент в миллисекундах от начала эпохи, целое число от 0 до ${MAX_TIME}` : typeof at === 'number' && (ms as number) < at ? 'expiresAt раньше запуска (at)' : null,

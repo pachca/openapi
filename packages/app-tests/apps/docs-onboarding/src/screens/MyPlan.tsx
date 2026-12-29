@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Button, Card, Empty, Loading, Person, Segments, Sheet, Split, Toolbar, today } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Card, Empty, Loading, Person, Segments, Sheet, Split, Toolbar, today } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { dayName, duration, FIRST_STAGE, STAGES } from "../../shared/plans";
@@ -9,9 +9,11 @@ import { StepBody, StepButton, StepList } from "../steps";
 
 /** Экран новичка: план этапа и наставник, которому можно написать. */
 export function MyPlanScreen() {
-  const plan = useQuery(api.plans.mine);
+  const planResult = useQuery(api.plans.mine);
   const [stage, setStage] = useState(FIRST_STAGE);
+  const plan = planResult?.isOk() ? planResult.value : undefined;
   const [opened, setOpened] = useState<Id<"tasks">>();
+  if (planResult && planResult.isErr()) return <ErrorScreen error={planResult.error} />;
 
   if (plan === undefined) return <Loading />;
   if (plan === null) {

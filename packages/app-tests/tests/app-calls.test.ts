@@ -187,7 +187,7 @@ describe('ship и pull', () => {
   test('вторая загрузка: пока функция закрыта боту, версия не загружается', async () => {
     const closed = await run(['ship']);
     expect(closed.code).toBe(6);
-    expect(closed.stderr).toContain(`боту ${BOT} не открыта sales.refresh (reports), вызовы получат not_in_audience`);
+    expect(closed.stderr).toContain(`боту ${BOT} не открыта sales.refresh (reports), вызовы получат platform_not_in_audience`);
     expect(closed.stderr).toContain(`pachca apps update-access ${REPORTS} --rules '[{"roles":["admin"]},{"users":[${BOT}]}]'`);
     // Тот, кто читает только stdout, получает функцию и команды полем
     const json = await run(['ship', '--json']);
@@ -344,7 +344,7 @@ export const secondApp = app({ id: import.meta.env.VITE_SECOND_ID });
   writeFileSync(join(fresh, '.env'), `VITE_REPORTS_ID=${REPORTS}\nVITE_SECOND_ID=${STAGING}\nVITE_OTHER=unrelated\n`);
   patch(fresh, 'server/summary.ts', 'import { reportsApp }', 'import { reportsApp, secondApp }');
   patch(fresh, 'server/summary.ts', 'user: [reportsApp.sales.month]', 'user: [secondApp.sales.month, reportsApp.sales.month]');
-  patch(fresh, 'server/summary.ts', 'try {', 'try { await ctx.apps(secondApp).user.sales.month({ month: 12 });');
+  patch(fresh, 'server/summary.ts', 'const result =', 'const second = await ctx.apps(secondApp).user.sales.month({ month: 12 }); if (second.isErr()) return second; const result =');
   const ok = await run(['check'], { cwd: fresh });
   expect(ok.code, ok.stderr).toBe(0);
   expect(readFileSync(join(fresh, '_generated/apps-env.d.ts'), 'utf8')).not.toContain('VITE_OTHER');

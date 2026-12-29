@@ -1,3 +1,4 @@
+import { operation } from "./outcomes.js";
 // Функции других приложений: ссылки из apps.ts, вызов через ctx.apps и отказ вызова.
 
 import type { AppContracts } from "./server.js";
@@ -7,18 +8,17 @@ import { make, type FieldsDef, type JsonSchema, type Validator } from "./values.
 export interface AppCallOptions {
   /**
    * Ключ повтора: второй вызов с тем же ключом и теми же аргументами за 10 минут вернёт первый ответ, а функция второй раз не
-   * запустится. Ключ с другими аргументами это отказ `idempotency_conflict`.
+   * запустится. Ключ с другими аргументами это отказ `platform_idempotency_conflict`.
    */
   readonly idempotencyKey?: string;
 }
 
 /**
- * Отказ вызова функции другого приложения (`ctx.apps`): `code` и `message` от вызванной функции или от платформы. `timeout` и
- * `app_unavailable` значат, что исход неизвестен: функция могла выполниться. `unavailable` значит, что она не запускалась. При
- * `consent_required` требуется согласие сотрудника в исходном приложении.
+ * Отказ вызова функции другого приложения (`ctx.apps`): `code` и `message` от вызванной функции или от платформы. `platform_timeout` и
+ * `platform_app_unavailable` значат, что исход неизвестен: функция могла выполниться. `platform_unavailable` значит, что она не запускалась. При
+ * `platform_consent_required` требуется согласие сотрудника в исходном приложении.
  *
- * Непойманная ошибка это сбой вашей функции (`function_error`), её код до экрана не доходит. Ожидаемые коды ловите и бросайте
- * свой `AppError`.
+ * Передайте отказ дальше без изменений или верните собственный код и текст через `err`.
  */
 export class AppCallError extends Error {
   // Приложение, SDK и платформа собираются в разные бандлы, `instanceof` между ними не работает
@@ -64,8 +64,8 @@ interface ContractFunction {
  * её через `ctx.apps(metabaseApp).user.sales.byRegion(...)`. Описания `args` и `returns` годятся своим функциям:
  * `args: metabaseApp.sales.byRegion.args`. У `job` в `returns` итог задания.
  */
-export interface AppFunction<Id extends string = string, N extends string = string, K extends string = string, A extends FieldsDef = FieldsDef, R = unknown, U extends boolean = boolean> {
-  readonly [appFunction]: { readonly app: Id; readonly fn: N; readonly kind: K; readonly needsUser: U };
+export interface AppFunction<Id extends string = string, N extends string = string, K extends string = string, A extends FieldsDef = FieldsDef, R = unknown, U extends boolean = boolean, Errors extends string = string> {
+  readonly [appFunction]: { readonly app: Id; readonly fn: N; readonly kind: K; readonly needsUser: U; readonly errors: Errors };
   readonly args: A;
   readonly returns: Validator<R, false>;
 }
@@ -73,7 +73,7 @@ export interface AppFunction<Id extends string = string, N extends string = stri
 type ModulesOf<Id extends string, C> = {
   readonly [M in keyof C]: {
     readonly [F in keyof C[M]]: C[M][F] extends { readonly kind: infer K extends string; readonly args: infer A extends FieldsDef; readonly returns: Validator<infer R, false> }
-      ? AppFunction<Id, `${M & string}.${F & string}`, K, A, R, C[M][F] extends { readonly needsUser: true } ? true : false>
+      ? AppFunction<Id, `${M & string}.${F & string}`, K, A, R, C[M][F] extends { readonly needsUser: true } ? true : false, C[M][F] extends { readonly errors: infer E extends string } ? E : never>
       : never;
   };
 };
@@ -220,13 +220,13 @@ export function appsOf(name: string, declared: BuiltAppsDecl, call: AppsTranspor
     if (!sides) throw undeclared(name, `приложения ${app || "без имени"}`, "его функции в apps: { user: [...] } или { bot: [...] }");
     const method = (side: "user" | "bot", fn: string) => {
       const isJob = contracts.get(handle!.id)?.[fn]?.kind === "job";
-      const invoke = async (args?: unknown, options?: AppCallOptions) => {
+      const send = async (args?: unknown, options?: AppCallOptions) => {
         if (!sides[side]?.includes(fn)) throw undeclared(name, `функции ${fn} приложения ${app}`, `apps: { ${side}: [${app}App.${fn}] }`);
         if (isJob && (inJob || side === "user")) {
           throw forbidden(`${name}: ${fn} приложения ${app} это job, ${inJob ? "верните" : "от имени сотрудника его вызывают из своего job:"} return ctx.job.call(ctx.apps(${app}App).${side}.${fn}, args)`);
         }
         if (!call) {
-          throw new AppCallError(`${name}: вызвать ${fn} приложения ${app} не получилось, платформа этого ещё не умеет`, { code: "unavailable", status: 503, app, fn });
+          throw new AppCallError(`${name}: вызвать ${fn} приложения ${app} не получилось, платформа этого ещё не умеет`, { code: "platform_unavailable", status: 503, app, fn });
         }
         const key = options?.idempotencyKey;
         try {
@@ -234,11 +234,14 @@ export function appsOf(name: string, declared: BuiltAppsDecl, call: AppsTranspor
         } catch (e) {
           const r = e as { isAppCallError?: unknown; code?: unknown; status?: unknown; message?: unknown; appUrl?: unknown } | null;
           if (r?.isAppCallError !== true) throw e;
+          // Объект системного отказа отмечен в рантайме. Сохраняем его при передаче ошибки вызывающему.
+          if (String(r.code).startsWith("platform_")) throw Object.assign(r, { app, fn });
           throw new AppCallError(String(r.message ?? ""), {
             code: String(r.code), status: Number(r.status), app, fn, appUrl: typeof r.appUrl === "string" ? r.appUrl : null,
           });
         }
       };
+      const invoke = (args?: unknown, options?: AppCallOptions) => operation(send(args, options), "function");
       if (inJob && isJob && sides[side]?.includes(fn)) jobTargets.set(invoke, Object.freeze({ app, side, fn }));
       return invoke;
     };

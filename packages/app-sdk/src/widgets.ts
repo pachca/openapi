@@ -122,7 +122,7 @@ interface ButtonFields {
   disabled?: boolean;
   /** Вопрос перед действием. */
   confirm?: string;
-  /** Что сказать при отказе. Без него текст `AppError`. */
+  /** Что сказать при отказе. Без него текст `err`. */
   error?: string;
 }
 /** Ровно одно из `action`, `href` (адрес `https://`) и `path` (экран приложения). */

@@ -10,7 +10,7 @@ export function useChats(enabled = true) {
   const [failed, setFailed] = useState<string>();
   useEffect(() => {
     if (!enabled) return;
-    load({}).then(setOptions, (error: unknown) => {
+    load({}).match(setOptions, (error: unknown) => {
       setOptions([]);
       setFailed(errorText(error));
     });

@@ -310,6 +310,8 @@ function jobNames(raw: Node | undefined, env: FlowEnv): (string | null)[] {
   if (n?.type === 'Literal') return [typeof n.value === 'string' ? n.value : null];
   const path: string[] = [];
   for (; n?.type === 'MemberExpression' && !n.computed; n = bare(n.object)) path.unshift(n.property.name);
+  if (n?.type === 'Identifier' && n.name === 'http' && path.length === 1 && path[0] === 'fetch') return ['http.fetch'];
+  if (path.at(-1) === 'saveFile' || path.at(-1) === 'uploadFile') return ['pachca.' + path.at(-1)];
   if (n?.type === 'Identifier' && path.length === 2) return [path.join('.')];
   const app = n?.type === 'CallExpression' && n.arguments[0]?.type === 'Identifier' ? env.apps.get(n.arguments[0].name) : undefined;
   return [app !== undefined && path.length === 3 ? [app, ...path.slice(1)].join('.') : null];

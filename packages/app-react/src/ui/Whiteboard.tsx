@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { Base } from "./internal/base.js";
+import type { Result, ResultAsync } from "@pachca/app-sdk";
+import { checkResult } from "./internal/result.js";
 import { isPromise, runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { plural } from "./internal/plural.js";
@@ -87,7 +89,7 @@ export interface WhiteboardProps extends Base<HTMLDivElement> {
    * Загрузить картинку: получает файл и возвращает его ключ, который доска кладёт в поле `image` нового элемента.
    * С обработчиком на доске есть кнопка «Картинка», а картинку можно перетащить на доску и вставить из буфера обмена
    */
-  onUpload?: (file: File) => Promise<string>;
+  onUpload?: (file: File) => Promise<string | Result<string, unknown>> | ResultAsync<string, unknown>;
   /** Ветки комментариев: метки с аватаром автора на доске, по нажатию открывается ветка с ответами */
   comments?: readonly WhiteboardComment[];
   /**
@@ -419,8 +421,11 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
     try {
       // Адрес картинки приложение подставляет само, когда отдаёт элементы: обратно он не уходит
       const result = onChange?.(changes.map((change) => (change.type === "add" && change.item.src !== undefined ? { type: "add", item: (({ src: _src, ...item }) => item)(change.item) } : change)));
-      if (isPromise(result)) Promise.resolve(result).then(settle, refuse);
-      else settle();
+      if (isPromise(result)) void Promise.resolve(result).then(checkResult).then(settle, refuse);
+      else {
+        checkResult(result);
+        settle();
+      }
     } catch (error) {
       refuse(error);
     }
@@ -627,7 +632,9 @@ export function Whiteboard({ ariaLabel: label, items, onChange, me, readOnly: lo
         const rect = { x: round(at[0] - w / 2 + index * 24), y: round(at[1] - h / 2 + index * 24), w, h };
         setUploads((list) => [...list, { id, rect, url }]);
         try {
-          const image = await onUpload(file);
+          const upload = await onUpload(file);
+          if (typeof upload !== "string" && upload.isErr()) throw upload.error;
+          const image = typeof upload === "string" ? upload : upload.value;
           pictures.current.set(image, url);
           latest.current.commit([{ type: "add", item: { id, type: "image", ...rect, z: latest.current.topZ(), image, author: me } }]);
           setSelection(new Set([id]));

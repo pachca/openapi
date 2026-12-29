@@ -1,8 +1,10 @@
+import type { AppFailure, Result } from "./result.js";
+import type { FetchResponse } from "./rights.js";
 // Язык `v`: описания значений для схемы, аргументов и результатов функций.
 
 /** Фрагмент JSON Schema (подмножество). Описание это данные: проверяет их платформа, кода проверки в сборке нет. */
 export type JsonSchema =
-  | { readonly type: "string" | "number" | "boolean" | "integer" | "null" | "array" | "object"; readonly [key: string]: unknown }
+  | { readonly type: "string" | "number" | "boolean" | "integer" | "null" | "array" | "object" | "result" | "fetchResponse"; readonly [key: string]: unknown }
   | { readonly anyOf: readonly JsonSchema[]; readonly [key: string]: unknown };
 
 /** Описание значения. `T` виден только типам, `optional` говорит, что поле можно не передавать. */
@@ -48,6 +50,10 @@ export const objectSchema = (fields: FieldsDef): JsonSchema => ({
 
 /** Типы значений. Объекты, массивы, `null` и варианты годятся для аргументов и результатов функций, но не для полей таблиц. */
 export const v = {
+  /** Исход вызова, переданный в поле аргументов шага задания. */
+  result: <T>(value: Validator<T, false>) => make<Result<T, AppFailure>, false>({ type: "result", value: value.schema }, false),
+  /** HTTP-ответ для шага, который продолжит ctx.job.call(http.fetch, request). */
+  fetchResponse: () => make<FetchResponse, false>({ type: "fetchResponse" }, false),
   string: () => make<string, false>({ type: "string" }, false),
   number: () => make<number, false>({ type: "number" }, false),
   boolean: () => make<boolean, false>({ type: "boolean" }, false),
@@ -60,7 +66,7 @@ export const v = {
   id: <N extends string>(table: N) => make<Id<N>, false>({ type: "integer", minimum: 1, "x-table": table }, false),
   /**
    * Проверяемая ссылка на документ таблицы (тип как у `v.id`). В поле таблицы `insert` и `patch` отклоняются кодом
-   * `ref_missing` (422), если документа нет, а `delete` документа, на который ссылаются, кодом `ref_in_use` (409).
+   * `platform_ref_missing` (422), если документа нет, а `delete` документа, на который ссылаются, кодом `platform_ref_in_use` (409).
    * Загрузка версии проверяет существующие ссылки, как остальные данные. В аргументах и результатах это `v.id`.
    */
   ref: <N extends string>(table: N) => make<Id<N>, false>({ type: "integer", minimum: 1, "x-table": table, "x-ref": true }, false),

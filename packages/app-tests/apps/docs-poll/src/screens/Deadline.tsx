@@ -33,7 +33,8 @@ export function Deadline({ id, closed, closesAt, reminds, hides, onClose }: Prop
       disabled={!closed && !form.changed}
       onClose={onClose}
       onSubmit={async () => {
-        await reschedule({ id, closesAt: next, autoRemind: form.values.autoRemind && remindsAtOf(next) !== null });
+        const rescheduleResult = await reschedule({ id, closesAt: next, autoRemind: form.values.autoRemind && remindsAtOf(next) !== null });
+        if (rescheduleResult.isErr()) return rescheduleResult;
         const until = next ? `до ${moment(next)}` : "без срока";
         toast(closed ? `Опрос снова открыт, ${until}` : `Срок изменён: ${until}`, { tone: "success" });
       }}

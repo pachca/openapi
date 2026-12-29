@@ -15,7 +15,7 @@ import {
 import { envDefine } from '../src/build/internal.ts';
 import { declaredCtx } from '../src/client.ts';
 import { problemText } from '../src/problems.ts';
-import { AppCallError, AppError, v } from '../src/server.ts';
+import { AppCallError, v } from '../src/server.ts';
 import { same } from './contract.ts';
 
 const { transport } = fixture;
@@ -44,13 +44,13 @@ const [metabase, crm] = [untyped(bindings.metabaseApp), untyped(bindings.crmApp)
 const DECLARED = { metabase: { user: ['reports.sql'], bot: ['reports.refresh'] } };
 const appsCtx = (raw?: AppsTransport, apps: BuiltFunction['apps'] = DECLARED) =>
   declaredCtx('report.build', { kind: 'action', apps } as Parameters<typeof declaredCtx>[1], raw ? { apps: raw } : {}).apps as Apps;
-const caught = (p: Promise<unknown>) => p.then(() => undefined, (e: unknown) => e as Error & Record<string, unknown>);
+const caught = (p: Promise<unknown>) => Promise.resolve(p).then((value) => (value as {error: Error & Record<string,unknown>}).error, (e: unknown) => e as Error & Record<string, unknown>);
 
 describe('ctx.apps в сборке', () => {
   test('вызов уходит платформе в формате apps.json, результат возвращается как есть', async () => {
     const sent: unknown[][] = [];
     const apps = appsCtx(async (...a) => (sent.push(a), transport.result));
-    expect(await apps(metabase).user.reports!.sql!(transport.call.args, transport.call.options)).toEqual(transport.result);
+    expect(await apps(metabase).user.reports!.sql!(transport.call.args, transport.call.options)).toMatchObject({value: transport.result});
     same('apps.json', 'аргументы raw.apps', sent[0], [transport.call.app, transport.call.side, transport.call.fn, transport.call.args, transport.call.options]);
     await apps(metabase).bot.reports!.refresh!();
     same('apps.json', 'вызов без аргументов и ключа', sent[1], ['metabase', 'bot', 'reports.refresh', {}, {}]);
@@ -59,7 +59,7 @@ describe('ctx.apps в сборке', () => {
   test('отказ другого приложения это AppCallError с именем привязки, функцией и ссылкой', async () => {
     const e = await caught(appsCtx(async () => { throw Object.assign(new Error(transport.refusal.message), transport.refusal); })(metabase).user.reports!.sql!({}));
     expect(e).toBeInstanceOf(AppCallError);
-    expect(e).not.toBeInstanceOf(AppError);
+
     const { message, ...rest } = transport.refusal;
     expect(e).toMatchObject({ ...rest, name: 'AppCallError', app: 'metabase', fn: 'reports.sql' });
     expect(e!.message).toBe(message);
@@ -68,7 +68,7 @@ describe('ctx.apps в сборке', () => {
   });
 
   test('отказ без ссылки: appUrl равен null, прочие ошибки не меняются', async () => {
-    const refusal = Object.assign(new Error('нет ответа'), { isAppCallError: true, code: 'timeout', status: errors.apps.timeout, appUrl: undefined });
+    const refusal = Object.assign(new Error('нет ответа'), { isAppCallError: true, code: 'timeout', status: errors.apps.platform_timeout, appUrl: undefined });
     expect(await caught(appsCtx(async () => { throw refusal; })(metabase).user.reports!.sql!({}))).toMatchObject({ code: 'timeout', status: 504, appUrl: null });
     const own = Object.assign(new Error('нет согласия на своё приложение'), { code: 'consent_required' });
     expect(await caught(appsCtx(async () => { throw own; })(metabase).user.reports!.sql!({}))).toBe(own);
@@ -79,9 +79,9 @@ describe('ctx.apps в сборке', () => {
     const apps = appsCtx(async () => sent++);
     expect(() => apps(crm)).toThrow('report.build: приложения crm нет в объявлении функции, добавьте его функции в apps: { user: [...] } или { bot: [...] }');
     expect(await caught(apps(metabase).bot.reports!.sql!({}))).toMatchObject({
-      code: 'undeclared', message: 'report.build: функции reports.sql приложения metabase нет в объявлении функции, добавьте apps: { bot: [metabaseApp.reports.sql] }',
+      code: 'platform_undeclared', message: 'report.build: функции reports.sql приложения metabase нет в объявлении функции, добавьте apps: { bot: [metabaseApp.reports.sql] }',
     });
-    expect(await caught(apps(metabase).user.toString!.call!({}) as unknown as Promise<unknown>)).toMatchObject({ code: 'undeclared' });
+    expect(await caught(apps(metabase).user.toString!.call!({}) as unknown as Promise<unknown>)).toMatchObject({ code: 'platform_undeclared' });
     expect(() => apps({ ...metabase, name: 'metabase' })).toThrow('приложения без имени нет в объявлении');
     expect(() => apps(app({ id: 'lzvwvexo2ccq' }))).toThrow('приложения без имени нет в объявлении');
     expect(() => apps('metabase' as never)).toThrow('приложения без имени нет в объявлении');
@@ -91,7 +91,7 @@ describe('ctx.apps в сборке', () => {
   test('платформа без ctx.apps: понятный отказ вместо TypeError', async () => {
     const e = await caught(appsCtx()(metabase).user.reports!.sql!({}));
     expect(e).toBeInstanceOf(AppCallError);
-    expect(e).toMatchObject({ code: 'unavailable', status: errors.apps.unavailable, message: 'report.build: вызвать reports.sql приложения metabase не получилось, платформа этого ещё не умеет' });
+    expect(e).toMatchObject({ code: 'platform_unavailable', status: errors.apps.platform_unavailable, message: 'report.build: вызвать reports.sql приложения metabase не получилось, платформа этого ещё не умеет' });
   });
 
   test('вид без apps и функция без объявления: ctx.apps нет', () => {
@@ -102,16 +102,16 @@ describe('ctx.apps в сборке', () => {
 
   test('чужое задание: от бота вне job вызов отдаёт номер, иначе его только ждут через ctx.job.call', async () => {
     const jobs = { metabase: { user: ['reports.refresh'], bot: ['reports.refresh'] } };
-    expect(await appsCtx(async () => 7, jobs)(metabase).bot.reports!.refresh!()).toBe(7);
+    expect(await appsCtx(async () => 7, jobs)(metabase).bot.reports!.refresh!()).toMatchObject({value: 7});
     expect(await caught(appsCtx(async () => 7, jobs)(metabase).user.reports!.refresh!())).toMatchObject({
-      code: 'undeclared',
+      code: 'platform_undeclared',
       message: 'report.build: reports.refresh приложения metabase это job, от имени сотрудника его вызывают из своего job: return ctx.job.call(ctx.apps(metabaseApp).user.reports.refresh, args)',
     });
     let sent = 0;
     const call = vi.fn((..._: unknown[]) => 'описание');
     const ctx = declaredCtx('report.build', { kind: 'job', type: 'action', apps: jobs }, { apps: async () => sent++, job: { call } });
     const refresh = (ctx.apps as Apps)(metabase).bot.reports!.refresh!;
-    expect(await caught(refresh())).toMatchObject({ code: 'undeclared', message: expect.stringContaining('верните return ctx.job.call(ctx.apps(metabaseApp).bot.reports.refresh, args)') });
+    expect(await caught(refresh())).toMatchObject({ code: 'platform_undeclared', message: expect.stringContaining('верните return ctx.job.call(ctx.apps(metabaseApp).bot.reports.refresh, args)') });
     expect((ctx.job as { call: (...a: unknown[]) => unknown }).call(refresh, {}, { delay: 5000 })).toBe('описание');
     expect(call).toHaveBeenCalledWith({ app: 'metabase', side: 'bot', fn: 'reports.refresh' }, {}, { delay: 5000 });
     expect(sent).toBe(0);
@@ -142,9 +142,9 @@ describe('ссылки apps.ts', () => {
 test('коды AppCallError: статусы 4xx и 5xx, неизвестный исход только у app_unavailable и timeout', () => {
   const { _comment, ...codes } = errors.apps;
   for (const [code, status] of Object.entries(codes)) expect(status, code).toBeGreaterThanOrEqual(400);
-  expect([codes.contract_changed, codes.call_cycle, codes.call_too_deep]).toEqual([409, 409, 409]);
-  expect(_comment).toContain('app_unavailable и timeout: исход неизвестен');
-  expect(new AppCallError('x', { code: 'timeout', status: codes.timeout, app: 'crm', fn: 'a.b' }).appUrl).toBeNull();
+  expect([codes.platform_contract_changed, codes.platform_call_cycle, codes.platform_call_too_deep]).toEqual([409, 409, 409]);
+  expect(_comment).toContain('platform_app_unavailable и platform_timeout: исход неизвестен');
+  expect(new AppCallError('x', { code: 'timeout', status: codes.platform_timeout, app: 'crm', fn: 'a.b' }).appUrl).toBeNull();
 });
 
 describe('сверка контракта (apps.json)', () => {

@@ -90,7 +90,7 @@ describe('исходники версии', () => {
     patch(dir, 'schema.ts', 'import { defineSchema', '// @ts-ignore\nimport { DONE } from "./lib/fields.mjs";\nimport { BY } from "./lib/tables";\nimport { defineSchema');
     patch(dir, 'schema.ts', '.index("by_owner"', '.index(`${BY}_${DONE}` as "by_done", ["done"]).index("by_owner"');
     writeFileSync(join(dir, 'browser.ts'), 'import { defineBrowser } from "@pachca/app-sdk";\nimport { about } from "./lib/about";\n\nexport default defineBrowser({ hosts: about ? ["cdn.example.com"] : [] });\n');
-    patch(dir, 'server/tasks.ts', 'import { AppError', 'import type { Row } from "./lib/types";\nimport { unused } from "./lib/unused";\nimport rates from "./lib/rates.json";\nexport const usd = rates.usd;\nexport const row: Row = { id: 1 };\nvoid unused;\nimport { AppError');
+    patch(dir, 'server/tasks.ts', 'import { ok, err', 'import type { Row } from "./lib/types";\nimport { unused } from "./lib/unused";\nimport rates from "./lib/rates.json";\nexport const usd = rates.usd;\nexport const row: Row = { id: 1 };\nvoid unused;\nimport { ok, err');
     patch(dir, 'index.html', '<title>', '<link rel="icon" href="/src/img/icon.svg" />\n    <style>@import "./src/css/page.css";</style>\n    <title>');
     patch(dir, 'index.html', '<div id="root">', '<img src="./src/img/html.svg" alt="" />\n    <div id="root">');
     writeFileSync(
@@ -275,7 +275,7 @@ test('исходники: папка на .local в графе сборки ос
   const dir = copy('tasks', 'sources-dot-local');
   add(dir, { 'server/lib/config.local/host.ts': 'export const HOST = "api.example.com";\n', 'public/keys.local': 'secret\n', 'src/text.local': 'текст\n', 'src/keys.local': 'secret\n' });
   patch(dir, 'src/main.tsx', 'import "./styles.css";', 'import "./styles.css";\nimport text from "./text.local?raw";\ndocument.title = text;');
-  patch(dir, 'server/tasks.ts', 'import { AppError', 'import { HOST } from "./lib/config.local/host";\nexport const host = HOST;\nimport { AppError');
+  patch(dir, 'server/tasks.ts', 'import { ok, err', 'import { HOST } from "./lib/config.local/host";\nexport const host = HOST;\nimport { ok, err');
   const { files } = await built(dir);
   expect(files).toEqual(expect.arrayContaining(['server/lib/config.local/host.ts', 'src/text.local']));
   expect(files.filter((f) => f.endsWith('/keys.local'))).toEqual([]);
@@ -297,7 +297,7 @@ test('исходники: файл вне папки и за символиче�
   symlinkSync(join(dir, 'AGENTS.md'), join(dir, 'CLAUDE.md'));
   symlinkSync(join(tmp('sources-links-out'), 'a.txt'), join(dir, 'public/a.txt'));
   patch(dir, 'src/main.tsx', 'import "./styles.css";', 'import "./styles.css";\nimport { real } from "./link";\n// @ts-ignore\nimport { ext } from "../../sources-links-out/ext";\ndocument.title = String(real + ext);');
-  patch(dir, 'server/tasks.ts', 'import { AppError', '// @ts-ignore\nimport { out } from "../../sources-links-out/server";\nexport const half = out;\nimport { AppError');
+  patch(dir, 'server/tasks.ts', 'import { ok, err', '// @ts-ignore\nimport { out } from "../../sources-links-out/server";\nexport const half = out;\nimport { ok, err');
   const { warnings } = await built(dir);
   const link = 'символическая ссылка, в исходники версии она не попадёт, и pull её не вернёт';
   const outside = 'вошёл в сборку, но лежит вне папки приложения, pull его не вернёт';

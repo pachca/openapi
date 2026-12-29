@@ -4843,20 +4843,36 @@ actions:
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
         release_failed: "The apps platform failed while uploading the version: repeating the same upload usually does not help"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
-        invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
-        invalid_result: "The app function returned a result that does not fit its schema or is larger than 1 MB"
-        unknown_function: "The app has no such function, or it has no uploaded version"
-        caller_forbidden: "The app function is not open to the external API (`callers`)"
-        not_in_audience: "The caller cannot see the app or is in none of the function audiences"
-        method_not_allowed: "A function that changes data (mutation, action or job) was called with the read method"
-        read_only: "A read function tried to change the app data"
-        function_error: "The app function failed: details are in the app log"
-        app_error: "The app function refused by itself: its message is in `message`"
-        scope_required: "The token lacks the scope to call the function or the Pachca scopes its call chain needs"
-        rate_limited: "Too many app function calls: repeat after `Retry-After` seconds"
-        app_unavailable: "The app cannot run the function right now: repeat later, after a `502` check the result first"
-        idempotency_in_progress: "A function call with this repeat key is still running"
-        idempotency_conflict: "The repeat key was already used with other function arguments"
+        platform_invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
+        platform_invalid_result: "The app function returned a result that does not fit its schema or is larger than 2 MiB"
+        platform_unknown_function: "The app has no such function, or it has no uploaded version"
+        platform_caller_forbidden: "The app function is not open to the external API (`callers`)"
+        platform_not_in_audience: "The caller cannot see the app or is in none of the function audiences"
+        platform_method_not_allowed: "A function that changes data (mutation, action or job) was called with the read method"
+        platform_read_only: "A read function tried to change the app data"
+        platform_function_error: "The app function failed: details are in the app log"
+        platform_app_error: "The app function refused by itself: its message is in `message`"
+        platform_scope_required: "The token lacks the scope to call the function or the Pachca scopes its call chain needs"
+        platform_rate_limited: "Too many app function calls: repeat after `Retry-After` seconds"
+        platform_app_unavailable: "The app cannot run the function right now: repeat later, after a `502` check the result first"
+        platform_idempotency_in_progress: "A function call with this repeat key is still running"
+        platform_idempotency_conflict: "The repeat key was already used with other function arguments"
+        platform_consent_required: "The employee must open the app and grant consent"
+        platform_unauthorized: "App invocation token could not be verified"
+        platform_access_denied: "The caller no longer has access to the app"
+        platform_bot_not_connected: "A required bot is not connected"
+        platform_bot_scope_missing: "A connected bot lacks a required scope"
+        platform_connector_consent_required: "The employee must connect the external service"
+        platform_connector_user_required: "A personal connector requires an employee"
+        platform_timeout: "The call timed out. Check its outcome before retrying"
+        platform_unavailable: "The platform could not start the function"
+        platform_transaction_rolled_back: "A failed write or scheduling operation rolled back the transaction"
+        platform_contract_changed: "The function contract changed. Refresh the types and rebuild"
+        platform_quota_exceeded: "An app operation exceeded the workspace quota"
+        platform_ref_missing: "Referenced document was not found"
+        platform_ref_in_use: "The document is still referenced"
+        platform_file_too_large: "File size exceeds the limit"
+        platform_response_too_large: "Response size exceeds the limit"
   - target: $.components.schemas.ViewBlock
     update:
       description: View block for forms (base model, use specific block types)
@@ -6164,9 +6180,9 @@ actions:
       description: |-
         Call a read function
 
-        Calls an app function of the `query` kind on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). This method does not call a function that changes data: it responds `405` with the `method_not_allowed` code, such a function is called with [Call a function](POST /app_functions/{app_id}/{fn}).
+        Calls an app function of the `query` kind on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). This method does not call a function that changes data: it responds `405` with the `platform_method_not_allowed` code, such a function is called with [Call a function](POST /app_functions/{app_id}/{fn}).
 
-        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 
         The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/app_functions/{app_id}/{fn}'].get.parameters[?(@.name=='app_id')]
@@ -6185,11 +6201,11 @@ actions:
 
         Calls an app function of the `mutation`, `action` or `job` kind (or `query`) on behalf of the caller and returns its result in `data`. For a `job`, `data` holds the job number rather than the result, because the job runs after the response. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). The function may change the app data, write to Pachca as the app bot and reach the hosts from the `fetch` of its declaration.
 
-        With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
+        With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `platform_idempotency_conflict` code, and while the first call is running, `409` with the `platform_idempotency_in_progress` code.
 
         After a `502` the function may have run: it did not finish in time, or its response did not arrive. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: for 10 minutes it returns the same refusal and does not run the function. If the result is not there, call the function with a new key.
 
-        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 
         The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/app_functions/{app_id}/{fn}'].post.parameters[?(@.name=='app_id')]
@@ -6231,12 +6247,15 @@ actions:
   - target: $.components.schemas.AppFunction.properties.args
     update:
       description: "JSON Schema of the function arguments"
+  - target: $.components.schemas.AppFunction.properties.errors
+    update:
+      description: "Known error codes inferred from the handler return type. Other codes are possible."
   - target: $.components.schemas.AppFunction.properties.returns
     update:
       description: "JSON Schema of the function result"
   - target: $.components.schemas.AppFunction.properties.consent_required
     update:
-      description: "The app uses the caller's scopes, and the caller has not approved them yet: a call responds `403` with the `consent_required` code until the caller opens the app in Pachca and agrees. Without the field no consent is needed."
+      description: "The app uses the caller's scopes, and the caller has not approved them yet: a call responds `403` with the `platform_consent_required` code until the caller opens the app in Pachca and agrees. Without the field no consent is needed."
   - target: $.components.schemas.AppFunctionCallers
     update:
       description: "Who calls the function"
@@ -6262,6 +6281,9 @@ actions:
   - target: $.components.schemas.AppFunctionContract.properties.args
     update:
       description: "JSON Schema of the arguments"
+  - target: $.components.schemas.AppFunctionContract.properties.errors
+    update:
+      description: "Known error codes inferred from the handler return type. Other codes are possible."
   - target: $.components.schemas.AppFunctionContract.properties.returns
     update:
       description: "JSON Schema of the result. For a job it is the outcome of the run, and the call returns the job number."

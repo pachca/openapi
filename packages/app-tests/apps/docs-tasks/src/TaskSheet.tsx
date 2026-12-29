@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
@@ -29,7 +30,7 @@ import { Comments } from "./Comments";
 import { columns, dueTone } from "./looks";
 import { TaskFields, useTaskForm } from "./TaskForm";
 
-type Task = NonNullable<ReturnType<typeof useQuery<typeof api.tasks.get>>>;
+type Task = NonNullable<(typeof api.tasks.get)["_return"]>;
 
 /** Описание, чек-лист и комментарии вкладками сразу под названием: вкладки остаются наверху панели, пока листают длинный список. */
 function Tabbed({ task }: { task: Task }) {
@@ -103,20 +104,24 @@ function Tabbed({ task }: { task: Task }) {
 
 /** Комментарии грузятся, только когда открыта их вкладка. */
 function TaskComments({ task }: { task: Id<"tasks"> }) {
-  const comments = useQuery(api.comments.list, { task });
+  const commentsResult = useQuery(api.comments.list, { task });
+  const comments = commentsResult?.isOk() ? commentsResult.value : undefined;
   const add = useMutation(api.comments.add);
+  if (commentsResult && commentsResult.isErr()) return <ErrorScreen error={commentsResult.error} />;
   return <Comments data={comments} placeholder="Комментарий к задаче" maxLength={LIMITS.comment} onSend={(text) => add({ task, text })} />;
 }
 
 /** Панель задачи: что сделать, кто и к какому сроку, чек-лист и обсуждение. Правят её в той же панели автор и исполнитель. */
 export function TaskSheet({ id, onClose }: { id: Id<"tasks">; onClose: () => void }) {
-  const task = useQuery(api.tasks.get, { id });
+  const taskResult = useQuery(api.tasks.get, { id });
+  const task = taskResult?.isOk() ? taskResult.value : undefined;
   const move = useMutation(api.tasks.move);
   const take = useMutation(api.tasks.take);
   const remove = useMutation(api.tasks.remove);
   const [editing, setEditing] = useState(false);
   const { form, save, restart } = useTaskForm(task ?? undefined);
 
+  if (taskResult && taskResult.isErr()) return <ErrorScreen error={taskResult.error} />;
   if (task === undefined) {
     return (
       <Sheet title="Задача" onClose={onClose}>
@@ -135,7 +140,8 @@ export function TaskSheet({ id, onClose }: { id: Id<"tasks">; onClose: () => voi
   const ask = async () => {
     const yes = await confirm({ title: "Удаление задачи", text: `Задача «${task.title}» пропадёт у всех вместе с чек-листом и комментариями. Действие нельзя отменить.`, confirm: "Удалить", danger: true });
     if (yes) {
-      await remove({ id });
+      const removeResult = await remove({ id });
+      if (removeResult.isErr()) return removeResult;
       onClose();
     }
   };

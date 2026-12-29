@@ -1,3 +1,4 @@
+import { err, ok } from "@pachca/app-sdk";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
@@ -1108,7 +1109,7 @@ test("Form: отказ строкой над кнопками, введённо�
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   (globalThis as { pachca?: unknown }).pachca = { FunctionError };
   let fail = true;
-  const send = vi.fn(() => (fail ? Promise.reject(new FunctionError("Такая заявка уже есть")) : Promise.resolve()));
+  const send = vi.fn(async () => (fail ? err({ code: "duplicate", message: "Такая заявка уже есть" }) : ok()));
   await render(
     <Form submit="Создать" onSubmit={send}>
       <Held start="Отпуск">{(value, set) => <Input label="Название" value={value} onChange={set} />}</Held>
@@ -1387,6 +1388,23 @@ test("FormDialog: отказ оставляет окно с введённым, 
   await click(button("Отменить"));
   await pause(300);
   expect(closed).toHaveBeenCalledTimes(1);
+  expect(opened()).toBe(0);
+});
+
+test("FormDialog: err сохраняет данные и показывает отказ, ok закрывает окно после повтора", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const send = vi.fn().mockReturnValueOnce(err({ code: "taken", message: "Название уже занято" })).mockResolvedValueOnce(ok());
+  await render(<Window onSubmit={send} />);
+  await click(button("Открыть"));
+  await pause(50);
+  await type(labelled("Название"), "Командировка");
+  await click(button("Создать"));
+  await pause(20);
+  expect(opened()).toBe(1);
+  expect(labelled("Название").value).toBe("Командировка");
+  expect(one(".pui-form-alert").textContent).toBe("Название уже занято");
+  await click(button("Создать"));
+  await pause(300);
   expect(opened()).toBe(0);
 });
 

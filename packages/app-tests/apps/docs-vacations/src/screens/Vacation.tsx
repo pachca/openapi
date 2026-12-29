@@ -82,7 +82,8 @@ export function Vacation({ vacation, me, onClose, onBack, onPerson }: Props) {
   const drop = async () => {
     const text = `Запись «${kind.name}, ${periodName(from, to)}» пропадёт из календаря. Действие нельзя отменить.`;
     if (!(await confirm({ title: "Удаление записи", text, confirm: "Удалить", danger: true }))) return;
-    await remove({ id });
+    const removeResult = await remove({ id });
+    if (removeResult.isErr()) return removeResult;
     onClose();
   };
 

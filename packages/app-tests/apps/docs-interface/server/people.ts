@@ -1,4 +1,4 @@
-import { AppError } from "@pachca/app-sdk/server";
+import { err, ok } from "@pachca/app-sdk/server";
 import { action } from "../_generated/server";
 
 export const me = action({
@@ -7,8 +7,10 @@ export const me = action({
   pachca: { bot: ["users:read"] },
   args: {},
   handler: async (ctx) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    const { data } = await ctx.pachca.bot.users.getUser({ path: { id: Number(ctx.actor.id) } });
-    return { name: `${data.firstName} ${data.lastName}`, photo: data.imageUrl };
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    const getUserResult = await ctx.pachca.bot.users.getUser({ path: { id: Number(ctx.actor.id) } });
+    if (getUserResult.isErr()) return err(getUserResult.error);
+    const { data } = getUserResult.value;
+    return ok({ name: `${data.firstName} ${data.lastName}`, photo: data.imageUrl });
   },
 });

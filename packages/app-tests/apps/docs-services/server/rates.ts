@@ -1,4 +1,4 @@
-import { AppError, connection, doc, v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, connection, doc, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, mutation, query } from "../_generated/server";
 import schema from "../schema";
@@ -12,13 +12,17 @@ export const refresh = action({
   fetch: [ratesApi],
   calls: [internal.rates.save],
   args: { code: v.string() },
-  handler: async (ctx, args): Promise<void> => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    if (!/^[A-Z]{3}$/.test(args.code)) throw new AppError("Код валюты это три буквы: USD", { code: "bad_code" });
-    const res = await ctx.fetch(`https://api.example.com/rates?code=${encodeURIComponent(args.code)}`);
-    if (!res.ok) throw new AppError("Курс не получен", { code: "rate_unavailable" });
+  handler: async (ctx, args): Promise<Result<null, AppFailure>> => {
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    if (!/^[A-Z]{3}$/.test(args.code)) return err({ code: "bad_code", message: "Код валюты это три буквы: USD" });
+    const resResult = await ctx.fetch(`https://api.example.com/rates?code=${encodeURIComponent(args.code)}`);
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "rate_unavailable", message: "Курс не получен" });
     const { rate } = (await res.json()) as { rate: number };
-    await ctx.runMutation(internal.rates.save, { code: args.code, rate });
+    const runMutationResult = await ctx.runMutation(internal.rates.save, { code: args.code, rate });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -27,9 +31,15 @@ export const save = mutation({
   db: { write: ["rates"] },
   args: { code: v.string(), rate: v.number() },
   handler: async (ctx, args) => {
-    const old = await ctx.db.query("rates").withIndex("by_code", (q) => q.eq("code", args.code)).first();
-    if (old) await ctx.db.patch("rates", old._id, { rate: args.rate });
-    else await ctx.db.insert("rates", args);
+    const old = await ctx.db.query("rates").withIndex("by_code", (q) => q.eq("code", args.code)).first().unwrapOr(null);
+    if (old) {
+      const patchResult = await ctx.db.patch("rates", old._id, { rate: args.rate });
+      if (patchResult.isErr()) return err(patchResult.error);
+    } else {
+      const insertResult = await ctx.db.insert("rates", args);
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });
 

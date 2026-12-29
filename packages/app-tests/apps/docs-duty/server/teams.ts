@@ -1,4 +1,4 @@
-import { AppError, audience, PachcaError, v, type Id } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, audience, PachcaError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, mutation, query, type Ctx } from "../_generated/server";
 import { today } from "../shared/dates";
@@ -13,14 +13,14 @@ const MEMBERS = 50;
 
 /** Состоит ли сотрудник в команде. */
 export async function isMember(ctx: Ctx<{ db: { read: ["members"] } }>, team: Id<"teams">, userId: string): Promise<boolean> {
-  const rows = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", userId)).take(TEAMS);
+  const rows = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("userId", userId)).take(TEAMS).unwrapOr([]);
   return rows.some((row) => row.team === team);
 }
 
-function checkName(name: string): string {
+function checkName(name: string): Result<string, AppFailure> {
   const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 40) throw new AppError("Назовите команду короче 40 символов", { code: "bad_name" });
-  return trimmed;
+  if (!trimmed || trimmed.length > 40) return err({ code: "bad_name", message: "Назовите команду короче 40 символов" });
+  return ok(trimmed);
 }
 
 export const list = query({
@@ -29,13 +29,15 @@ export const list = query({
   db: { read: ["teams"] },
   args: {},
   handler: async (ctx) => {
-    const me = employee(ctx.actor);
-    const teams = await ctx.db.query("teams").take(TEAMS);
-    return {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const teams = await ctx.db.query("teams").take(TEAMS).unwrapOr([]);
+    return ok({
       teams: teams.map((team) => ({ _id: team._id, name: team.name })),
       // Экрану, чтобы показать кнопки координатора. Права всё равно проверяет платформа по `audiences` функций
       coordinator: me.audiences.includes("coordinators"),
-    };
+    });
   },
 });
 
@@ -45,10 +47,11 @@ export const members = query({
   db: { read: ["members", "people"] },
   args: { team: v.id("teams") },
   handler: async (ctx, { team }) => {
-    employee(ctx.actor);
-    const rows = await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(MEMBERS);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const rows = await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(MEMBERS).unwrapOr([]);
     const names = await membersOf(ctx, rows.map((row) => row.userId));
-    return rows.map((row) => ({ id: row.userId, ...names.get(row.userId)! })).sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    return ok(rows.map((row) => ({ id: row.userId, ...names.get(row.userId)! })).sort((a, b) => a.name.localeCompare(b.name, "ru")));
   },
 });
 
@@ -58,11 +61,16 @@ export const create = mutation({
   audiences: [coordinators],
   db: { write: ["teams"] },
   args: { name: v.string() },
-  handler: async (ctx, { name }): Promise<Id<"teams">> => {
-    employee(ctx.actor);
-    if ((await ctx.db.query("teams").take(TEAMS)).length >= TEAMS) throw new AppError(`Команд не больше ${TEAMS}`, { code: "too_many" });
-    const id = await ctx.db.insert("teams", { name: checkName(name) });
-    return id;
+  handler: async (ctx, { name }): Promise<Result<Id<"teams">, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if ((await ctx.db.query("teams").take(TEAMS).unwrapOr([])).length >= TEAMS) return err({ code: "too_many", message: `Команд не больше ${TEAMS}` });
+    const checkNameResult = checkName(name);
+    if (checkNameResult.isErr()) return err(checkNameResult.error);
+    const idResult = await ctx.db.insert("teams", { name: checkNameResult.value });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    return ok(id);
   },
 });
 
@@ -72,10 +80,15 @@ export const rename = mutation({
   audiences: [coordinators],
   db: { write: ["teams"] },
   args: { id: v.id("teams"), name: v.string() },
-  handler: async (ctx, { id, name }): Promise<void> => {
-    employee(ctx.actor);
-    if (!(await ctx.db.get("teams", id))) throw new AppError("Команда не найдена", { code: "not_found", status: 404 });
-    await ctx.db.patch("teams", id, { name: checkName(name) });
+  handler: async (ctx, { id, name }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!(await ctx.db.get("teams", id).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Команда не найдена" });
+    const checkNameResult = checkName(name);
+    if (checkNameResult.isErr()) return err(checkNameResult.error);
+    const patchResult = await ctx.db.patch("teams", id, { name: checkNameResult.value });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -87,12 +100,15 @@ export const colleagues = action({
   pachca: { bot: ["users:read"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const found: { id: string; name: string; src?: string; description?: string }[] = [];
     let cursor: string | undefined;
     // До 500 человек: в пространстве больше этого ищут по имени в самом списке
     for (let page = 0; page < 10; page++) {
-      const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+      const listUsersResult = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+      if (listUsersResult.isErr()) return err(listUsersResult.error);
+      const { data, meta } = listUsersResult.value;
       for (const user of data) {
         if (user.bot || user.suspended || user.role === "guest" || user.role === "multi_guest") continue;
         const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.nickname;
@@ -101,7 +117,7 @@ export const colleagues = action({
       cursor = meta.paginate.nextPage ?? undefined;
       if (!cursor) break;
     }
-    return found.sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    return ok(found.sort((a, b) => a.name.localeCompare(b.name, "ru")));
   },
 });
 
@@ -113,19 +129,23 @@ export const addMember = action({
   pachca: { bot: ["users:read"] },
   calls: [internal.people.save, internal.teams.insert],
   args: { team: v.id("teams"), userId: v.string() },
-  handler: async (ctx, { team, userId }): Promise<void> => {
-    employee(ctx.actor);
-    let user;
-    try {
-      ({ data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(userId) } }));
-    } catch (e) {
-      if (e instanceof PachcaError && e.status === 404) throw new AppError("Сотрудник не найден", { code: "not_found", status: 404 });
-      throw e;
+  handler: async (ctx, { team, userId }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const getUserResult = await ctx.pachca.bot.users.getUser({ path: { id: Number(userId) } });
+    if (getUserResult.isErr()) {
+      const e = getUserResult.error;
+      if (e instanceof PachcaError && e.status === 404) return err({ code: "not_found", status: 404, message: "Сотрудник не найден" });
+      return err(e);
     }
-    if (user.bot || user.suspended) throw new AppError("Дежурить может только действующий сотрудник", { code: "inactive" });
+    const { data: user } = getUserResult.value;
+    if (user.bot || user.suspended) return err({ code: "inactive", message: "Дежурить может только действующий сотрудник" });
     const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.nickname;
-    await ctx.runMutation(internal.people.save, { userId, name, photo: user.imageUrl ?? undefined });
-    await ctx.runMutation(internal.teams.insert, { team, userId });
+    const runMutationResult = await ctx.runMutation(internal.people.save, { userId, name, photo: user.imageUrl ?? undefined });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    const runMutationResult2 = await ctx.runMutation(internal.teams.insert, { team, userId });
+    if (runMutationResult2.isErr()) return err(runMutationResult2.error);
+    return ok();
   },
 });
 
@@ -133,12 +153,14 @@ export const insert = mutation({
   docs: "Записывает сотрудника в состав команды, если его там ещё нет",
   db: { read: ["teams"], write: ["members"] },
   args: { team: v.id("teams"), userId: v.string() },
-  handler: async (ctx, { team, userId }): Promise<void> => {
-    if (!(await ctx.db.get("teams", team))) throw new AppError("Команда не найдена", { code: "not_found", status: 404 });
-    if (await isMember(ctx, team, userId)) throw new AppError("Сотрудник уже в команде", { code: "member", status: 409 });
-    const count = (await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(MEMBERS)).length;
-    if (count >= MEMBERS) throw new AppError(`В команде не больше ${MEMBERS} человек`, { code: "too_many" });
-    await ctx.db.insert("members", { team, userId });
+  handler: async (ctx, { team, userId }): Promise<Result<null, AppFailure>> => {
+    if (!(await ctx.db.get("teams", team).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Команда не найдена" });
+    if (await isMember(ctx, team, userId)) return err({ code: "member", status: 409, message: "Сотрудник уже в команде" });
+    const count = (await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(MEMBERS).unwrapOr([])).length;
+    if (count >= MEMBERS) return err({ code: "too_many", message: `В команде не больше ${MEMBERS} человек` });
+    const insertResult = await ctx.db.insert("members", { team, userId });
+    if (insertResult.isErr()) return err(insertResult.error);
+    return ok();
   },
 });
 
@@ -152,20 +174,33 @@ export const remove = mutation({
   audiences: [coordinators],
   db: { write: ["teams", "members", "shifts", "swaps", "calls"] },
   args: { id: v.id("teams") },
-  handler: async (ctx, { id }): Promise<void> => {
-    employee(ctx.actor);
-    if (!(await ctx.db.get("teams", id))) return;
-    const shifts = await ctx.db.query("shifts").withIndex("by_team", (q) => q.eq("team", id)).take(500);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!(await ctx.db.get("teams", id).unwrapOr(null))) return ok();
+    const shifts = await ctx.db.query("shifts").withIndex("by_team", (q) => q.eq("team", id)).take(500).unwrapOr([]);
     if (shifts.some((x) => x.to >= today())) {
-      throw new AppError("У команды есть дежурства впереди. Уберите их из графика, потом удалите команду", { code: "has_shifts", status: 409 });
+      return err({ code: "has_shifts", status: 409, message: "У команды есть дежурства впереди. Уберите их из графика, потом удалите команду" });
     }
     for (const shift of shifts) {
-      for (const swap of await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", shift._id)).take(50)) await ctx.db.delete("swaps", swap._id);
-      await ctx.db.delete("shifts", shift._id);
+      for (const swap of await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", shift._id)).take(50).unwrapOr([])) {
+        const deleteResult = await ctx.db.delete("swaps", swap._id);
+        if (deleteResult.isErr()) return err(deleteResult.error);
+      }
+      const deleteResult2 = await ctx.db.delete("shifts", shift._id);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
     }
-    for (const call of await ctx.db.query("calls").withIndex("by_team", (q) => q.eq("team", id)).take(500)) await ctx.db.delete("calls", call._id);
-    for (const member of await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", id)).take(MEMBERS)) await ctx.db.delete("members", member._id);
-    await ctx.db.delete("teams", id);
+    for (const call of await ctx.db.query("calls").withIndex("by_team", (q) => q.eq("team", id)).take(500).unwrapOr([])) {
+      const deleteResult3 = await ctx.db.delete("calls", call._id);
+      if (deleteResult3.isErr()) return err(deleteResult3.error);
+    }
+    for (const member of await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", id)).take(MEMBERS).unwrapOr([])) {
+      const deleteResult4 = await ctx.db.delete("members", member._id);
+      if (deleteResult4.isErr()) return err(deleteResult4.error);
+    }
+    const deleteResult5 = await ctx.db.delete("teams", id);
+    if (deleteResult5.isErr()) return err(deleteResult5.error);
+    return ok();
   },
 });
 
@@ -175,15 +210,18 @@ export const removeMember = mutation({
   audiences: [coordinators],
   db: { read: ["shifts"], write: ["members"] },
   args: { team: v.id("teams"), userId: v.string() },
-  handler: async (ctx, { team, userId }): Promise<void> => {
-    employee(ctx.actor);
-    const row = (await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(MEMBERS)).find((x) => x.userId === userId);
-    if (!row) return;
+  handler: async (ctx, { team, userId }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const row = (await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(MEMBERS).unwrapOr([])).find((x) => x.userId === userId);
+    if (!row) return ok();
     const now = today();
-    const shifts = await ctx.db.query("shifts").withIndex("by_user", (q) => q.eq("userId", userId)).order("desc").take(50);
+    const shifts = await ctx.db.query("shifts").withIndex("by_user", (q) => q.eq("userId", userId)).order("desc").take(50).unwrapOr([]);
     if (shifts.some((x) => x.team === team && x.to >= now)) {
-      throw new AppError("У сотрудника есть дежурства впереди. Передайте их другому, потом уберите его из команды", { code: "has_shifts", status: 409 });
+      return err({ code: "has_shifts", status: 409, message: "У сотрудника есть дежурства впереди. Передайте их другому, потом уберите его из команды" });
     }
-    await ctx.db.delete("members", row._id);
+    const deleteResult = await ctx.db.delete("members", row._id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+    return ok();
   },
 });

@@ -137,7 +137,7 @@ async function closedToBot(io: Io, a: Api, bot: number, functions: BuiltFunction
     if (!closed.length) continue;
     out.push({
       app: name, fns: closed,
-      text: `боту ${bot} не ${closed.length > 1 ? 'открыты' : 'открыта'} ${closed.join(', ')} (${name}), вызовы получат not_in_audience`,
+      text: `боту ${bot} не ${closed.length > 1 ? 'открыты' : 'открыта'} ${closed.join(', ')} (${name}), вызовы получат platform_not_in_audience`,
       fix: `Владелец или администратор выполняет:\n${commands.map((x) => `      ${x}`).join('\n')}`,
     });
   }

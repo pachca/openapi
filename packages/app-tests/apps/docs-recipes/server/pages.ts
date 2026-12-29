@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, type Result, type AppFailure, ok, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { requireEmployee } from "./lib/access";
 
@@ -8,7 +8,8 @@ export const get = query({
   db: { read: ["pages"] },
   args: { id: v.id("pages") },
   handler: async (ctx, { id }) => {
-    requireEmployee(ctx);
+    const requireEmployeeResult = requireEmployee(ctx);
+    if (requireEmployeeResult.isErr()) return err(requireEmployeeResult.error);
     return ctx.db.get("pages", id);
   },
 });
@@ -18,13 +19,17 @@ export const save = mutation({
   callers: { ui: true },
   db: { write: ["pages"] },
   args: { id: v.id("pages"), revision: v.number(), text: v.string() },
-  handler: async (ctx, { id, revision, text }): Promise<void> => {
-    const me = requireEmployee(ctx);
-    const page = await ctx.db.get("pages", id);
-    if (!page) throw new AppError("Этой инструкции уже нет", { code: "not_found", status: 404 });
+  handler: async (ctx, { id, revision, text }): Promise<Result<null, AppFailure>> => {
+    const meResult = requireEmployee(ctx);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const page = await ctx.db.get("pages", id).unwrapOr(null);
+    if (!page) return err({ code: "not_found", status: 404, message: "Этой инструкции уже нет" });
     if (page.revision !== revision) {
-      throw new AppError("Инструкцию уже поменяли. Скопируйте свой текст и откройте её заново.", { code: "changed", status: 409 });
+      return err({ code: "changed", status: 409, message: "Инструкцию уже поменяли. Скопируйте свой текст и откройте её заново." });
     }
-    await ctx.db.patch("pages", id, { text, editor: me.id, revision: revision + 1 });
+    const patchResult = await ctx.db.patch("pages", id, { text, editor: me.id, revision: revision + 1 });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ok, err, ResultAsync, type Result } from "@pachca/app-sdk";
 import type {
   FunctionError,
   FunctionRef,
@@ -21,10 +22,10 @@ const client = (): Pachca => {
   return p;
 };
 
-/** Ошибка вызова функции: `code` из `AppError` сервера, `connection_lost`, `version_changed` и другие. */
+/** Отказ вызова функции с кодом приложения или платформы. */
 export function isFunctionError(e: unknown): e is FunctionError {
   const p = (globalThis as { pachca?: Pachca }).pachca;
-  return p ? e instanceof p.FunctionError : false;
+  return p?.FunctionError ? e instanceof p.FunctionError : false;
 }
 
 type AnyRef<K extends "query" | "mutation" | "action" | "job"> = FunctionRef<K, any, any>;
@@ -35,35 +36,62 @@ type OptionalArgs<A> = {} extends A ? [args?: A] : [args: A];
 
 const keyOf = (name: string, args: unknown) => `${name}\u0000${JSON.stringify(args)}`;
 
-/**
- * Живое значение запроса: `undefined`, пока грузится, дальше каждое изменение данных на сервере. Ошибка запроса
- * бросается при рендере и ловится ближайшим Error Boundary. `"skip"` вместо аргументов не подписывается (значение `undefined`).
- *
- *   const notes = useQuery(api.notes.list);
- *   const task = useQuery(api.tasks.get, id ? { id } : "skip");
- */
+type QueryResult<F> = Result<ResultOf<F>, FunctionError>;
+
+/** Подписка на результат запроса. До первого ответа и при `"skip"` возвращает `undefined`. */
 export function useQuery<F extends AnyRef<"query">>(
   ref: F,
   ...rest: {} extends ArgsOf<F> ? [args?: ArgsOf<F> | "skip"] : [args: ArgsOf<F> | "skip"]
-): ResultOf<F> | undefined {
+): QueryResult<F> | undefined {
   const args = rest[0] ?? {};
-  const skip = args === "skip";
-  const key = skip ? null : keyOf(ref._name, args);
-  const [state, setState] = useState<{ key: string | null; value?: unknown; error?: FunctionError }>({ key: null });
+  const key = args === "skip" ? null : keyOf(ref._name, args);
+  const [state, setState] = useState<{ key: string; result: QueryResult<F> }>();
   useEffect(() => {
     if (key === null) return;
-    return client().subscribe(ref, args as ArgsOf<F>, (value) => setState({ key, value }), {
-      onError: (error) => setState({ key, error }),
+    return client().subscribe(ref, args as ArgsOf<F>, (value) => setState({ key, result: ok(value) }), {
+      onError: (error) => setState({ key, result: err(error) }),
     });
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (key === null || state.key !== key) return undefined;
-  if (state.error) throw state.error;
-  return state.value as ResultOf<F>;
+  return state?.key === key ? state.result : undefined;
+}
+
+// До первого commit эффекты ещё не работают. Первый ответ нужен повторному рендеру Suspense,
+// а не открытая подписка, которую некому снять, если экран так и не смонтируется.
+const firstReads = new WeakMap<Pachca, Map<string, Promise<Result<unknown, FunctionError>>>>();
+
+/** Живой запрос с загрузкой в ближайшем Suspense. Ожидаемый отказ приходит как `err`. */
+export function useSuspenseQuery<F extends AnyRef<"query">>(ref: F, ...rest: OptionalArgs<ArgsOf<F>>): QueryResult<F> {
+  const args = (rest[0] ?? {}) as ArgsOf<F>;
+  const live = useQuery(ref, args);
+  const p = client();
+  const key = keyOf(ref._name, args);
+  const first = useMemo(() => {
+    let cache = firstReads.get(p);
+    if (!cache) firstReads.set(p, cache = new Map());
+    let pending = cache.get(key);
+    if (!pending) {
+      pending = Promise.resolve(p.query(ref, args));
+      cache.set(key, pending);
+      // Если рендер отменён, cleanup эффекта не случится. Ограничиваем и число зависших запросов.
+      if (cache.size > 100) cache.delete(cache.keys().next().value!);
+      const forget = () => {
+        if (cache.get(key) === pending) cache.delete(key);
+      };
+      void pending.then(() => setTimeout(forget, 30000), forget);
+    }
+    return pending;
+  }, [p, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const cache = firstReads.get(p);
+    if (cache?.get(key) === first) cache.delete(key);
+  }, [p, key, first]);
+  const initial = use(first) as QueryResult<F>;
+  return live ?? initial;
 }
 
 /** Функция мутации; `withOptimisticUpdate` даёт её же с оптимистичным обновлением живых запросов. */
 export interface ReactMutation<F extends AnyRef<"mutation">> {
-  (...args: OptionalArgs<ArgsOf<F>>): Promise<ResultOf<F>>;
+  (...args: OptionalArgs<ArgsOf<F>>): ResultAsync<ResultOf<F>, FunctionError>;
   /**
    * Та же мутация, но сразу показывает ожидаемый результат: `update` меняет живые запросы через `store.setQuery`.
    * Ожидаемое значение держится, пока сервер не подтвердит запись, потом его сменяет настоящее, а при отказе оно просто пропадает.
@@ -79,8 +107,7 @@ function makeMutation<F extends AnyRef<"mutation">>(ref: F, update?: (store: Opt
 }
 
 /**
- * Мутация. Выполняется ровно один раз, даже если связь оборвалась, и по порядку вызовов. Промис отклоняется
- * `FunctionError` с `code` из `AppError`, если сервер отказал.
+ * Мутация. Выполняется ровно один раз, даже если связь оборвалась, и по порядку вызовов. Отказ приходит как `err`.
  *
  *   const add = useMutation(api.notes.add).withOptimisticUpdate((store, { text }) => { … });
  *   await add({ text });
@@ -91,22 +118,22 @@ export function useMutation<F extends AnyRef<"mutation">>(ref: F): ReactMutation
 
 /**
  * Действие: внешний вызов, повтор которого безвреден (поиск, чтение). Выполняется не больше одного раза, при обрыве связи
- * промис отклоняется с кодом `connection_lost`. То, что нельзя повторять (письмо, платёж), делайте `job` и `useJob`.
+ * возвращает отказ `platform_connection_lost`. То, что нельзя повторять (письмо, платёж), делайте `job` и `useJob`.
  */
-export function useAction<F extends AnyRef<"action">>(ref: F): (...args: OptionalArgs<ArgsOf<F>>) => Promise<ResultOf<F>> {
+export function useAction<F extends AnyRef<"action">>(ref: F): (...args: OptionalArgs<ArgsOf<F>>) => ResultAsync<ResultOf<F>, FunctionError> {
   return useCallback(
     (args?: ArgsOf<F>) => client().action(ref, (args ?? {}) as ArgsOf<F>),
     [ref._name] // eslint-disable-line react-hooks/exhaustive-deps
-  ) as (...args: OptionalArgs<ArgsOf<F>>) => Promise<ResultOf<F>>;
+  ) as (...args: OptionalArgs<ArgsOf<F>>) => ResultAsync<ResultOf<F>, FunctionError>;
 }
 
 export interface WidgetView {
   /** Блоки виджета: `undefined`, пока грузятся. После `press` и `refresh` прежние остаются, пока не придут новые. */
   readonly data: WidgetResult | undefined;
-  /** Почему виджета нет. Отказ повторного запроса прежние блоки не убирает. */
+  /** При отказе, в том числе после повторного запроса, вместо прежних блоков приходит ошибка. */
   readonly error: Error | undefined;
-  /** Вызывает `action` кнопки или голосования и запрашивает виджет заново. `picked` добавляет выбор в аргументы. Отказ функции отклоняет промис. */
-  press(action: WidgetAction, picked?: { readonly value: unknown }): Promise<void>;
+  /** Вызывает `action` кнопки или голосования и запрашивает виджет заново. `picked` добавляет выбор в аргументы. При отказе возвращает `err`. */
+  press(action: WidgetAction, picked?: { readonly value: unknown }): Promise<Result<null, FunctionError>>;
   /** Запрашивает виджет заново. */
   refresh(): Promise<void>;
 }
@@ -122,11 +149,13 @@ export function useWidget<A>(ref: FunctionRef<"widget", A, WidgetResult>, args: 
   const refresh = useCallback(async () => {
     const n = ++last.current;
     try {
-      const data = await client().action(ref, args);
-      if (last.current === n) setState({ key, data });
+      const response = await client().action(ref, args);
+      if (response.isErr()) {
+        if (last.current === n) setState({ key, error: response.error });
+      } else if (last.current === n) setState({ key, data: response.value });
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
-      if (last.current === n) setState((s) => (s.key === key && s.data ? s : { key, error }));
+      if (last.current === n) setState({ key, error });
     }
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -139,8 +168,10 @@ export function useWidget<A>(ref: FunctionRef<"widget", A, WidgetResult>, args: 
       // уходит действием: при обрыве связи он не повторится. fromWidget говорит просмотру не сверять вид.
       const _name = typeof action.fn === "string" ? action.fn : action.fn._name;
       const fn = { _name, fromWidget: true } as unknown as FunctionRef<"action", unknown, unknown>;
-      await client().action(fn, { ...action.args, ...picked });
+      const result = await client().action(fn, { ...action.args, ...picked });
+      if (result.isErr()) return err(result.error);
       await refresh();
+      return ok();
     },
     [refresh]
   );
@@ -148,19 +179,19 @@ export function useWidget<A>(ref: FunctionRef<"widget", A, WidgetResult>, args: 
   return { data: current.data, error: current.error, press, refresh };
 }
 
-/** Ошибка задания или его запуска: код и текст `AppError` обработчика, иначе `job_failed`, а если запуск не дошёл до платформы, `start_failed`. */
+/** Ошибка принятого задания или чтения его статуса. */
 export type JobError = { readonly code: string; readonly message: string };
 
 export interface JobStatusView<R> {
-  /** Состояние: `starting` пока платформа принимает запуск, дальше как в `_scheduled`. `undefined` до запуска. */
-  readonly state: JobState | "starting" | undefined;
+  /** Состояние: `starting` пока платформа принимает запуск, `missing` для недоступного или удалённого запуска. `undefined` до запуска. */
+  readonly state: JobState | "starting" | "missing" | undefined;
   /** Имя шага из `steps`, на котором сейчас задание. `undefined` у входа, до запуска и после конца. */
   readonly step: string | undefined;
   /** Чем занято незаконченное задание: `waiting` ждёт срока или вложенное задание, `ready` ждёт места в очереди, `running` работает. */
   readonly phase: JobPhase | undefined;
   /** Результат после `success` (то, что вернул обработчик). */
   readonly result: R | undefined;
-  /** Ошибка после `failed` или отказа запуска (неверные аргументы, `AppError` при постановке). */
+  /** Ошибка после `failed`. Отказ при постановке возвращает сам `start`. */
   readonly error: JobError | undefined;
   /** Задание ещё не закончилось: `starting`, `pending` или `running`. */
   readonly isRunning: boolean;
@@ -171,14 +202,14 @@ export interface ReactJob<F extends AnyRef<"job">> extends JobStatusView<ResultO
   readonly id: JobId<ResultOf<F>> | undefined;
   /**
    * Запускает задание и следит за ним. Платформа выполнит его не больше одного раза; запуск, как мутация, не теряется при
-   * обрыве связи. Промис не отклоняется: отказ запуска попадает в `error`, номер задания приходит в промисе и в `id`.
+   * обрыве связи. При успехе возвращает номер задания в `ok`, при отказе в постановке возвращает `err`.
    */
-  start(...args: OptionalArgs<ArgsOf<F>>): Promise<JobId<ResultOf<F>> | undefined>;
+  start(...args: OptionalArgs<ArgsOf<F>>): ResultAsync<JobId<ResultOf<F>>, FunctionError>;
   /**
    * Отменяет задание, пока оно не закончилось: следующий шаг уже не начнётся, а то, что шаг успел сделать, остаётся. `true`,
    * если отменено.
    */
-  cancel(): Promise<boolean>;
+  cancel(): ResultAsync<boolean, FunctionError>;
   /** Забывает задание: хук снова готов к запуску. Само задание это не отменяет. */
   reset(): void;
 }
@@ -187,6 +218,7 @@ const NO_STATUS: JobStatusView<never> = { state: undefined, step: undefined, pha
 
 function view<R>(status: JobStatus<R> | null | undefined, error?: JobError): JobStatusView<R> {
   if (error) return { ...NO_STATUS, state: "failed", error };
+  if (status === null) return { ...NO_STATUS, state: "missing" };
   if (!status) return NO_STATUS;
   const running = status.state === "pending" || status.state === "running";
   return {
@@ -216,7 +248,7 @@ function useJobLive<R>(id: JobId<R> | undefined | null) {
 
 /**
  * Живой статус задания по номеру, например сохранённому в базе или `localStorage`. Видно только своё задание: чужое и
- * несуществующее дают `state: undefined`.
+ * несуществующее дают `state: "missing"`.
  */
 export function useJobStatus<R = unknown>(id: JobId<R> | undefined | null): JobStatusView<R> {
   return useJobLive(id).view;
@@ -265,10 +297,10 @@ const stored = {
 export function useJob<F extends AnyRef<"job">>(ref: F, options?: UseJobOptions): ReactJob<F> {
   type R = ResultOf<F>;
   const key = options?.key === undefined ? ref._name : options.key;
-  type Run = { n: number; key: string | null; id?: JobId<R>; restored?: boolean; starting?: boolean; error?: JobError };
+  type Run = { n: number; key: string | null; id?: JobId<R>; starting?: boolean };
   const restore = (n: number): Run => {
     const id = stored.get(key) as JobId<R> | undefined;
-    return id == null ? { n, key } : { n, key, id, restored: true };
+    return id == null ? { n, key } : { n, key, id };
   };
   const [state, setRun] = useState<Run>(() => restore(0));
   const counter = useRef(0);
@@ -277,30 +309,29 @@ export function useJob<F extends AnyRef<"job">>(ref: F, options?: UseJobOptions)
   const live = useJobLive<R>(run.id);
 
   useEffect(() => {
-    if (!run.restored || !live.missing) return;
-    stored.set(key, undefined);
-    setRun((r) => (r.n === run.n ? { n: ++counter.current, key } : r));
-  }, [run.restored, run.n, live.missing, key]);
+    if (live.missing) stored.set(key, undefined);
+  }, [live.missing, key]);
 
-  const start = useCallback(async (args?: ArgsOf<F>) => {
+  const start = useCallback((args?: ArgsOf<F>) => {
     const n = ++counter.current;
     stored.set(key, undefined);
     setRun({ n, key, starting: true });
-    try {
-      const id = (await client().mutation(ref, (args ?? {}) as ArgsOf<F>)) as JobId<R>;
+    const accepted = client().mutation(ref, (args ?? {}) as ArgsOf<F>) as ResultAsync<JobId<R>, FunctionError>;
+    return accepted.map((id) => {
       if (counter.current === n) {
         stored.set(key, id);
         setRun({ n, key, id });
       }
       return id;
-    } catch (e) {
-      const error = isFunctionError(e) ? { code: e.code, message: e.message } : { code: "start_failed", message: String((e as Error)?.message ?? e) };
-      if (counter.current === n) setRun({ n, key, error });
-      return undefined;
-    }
+    }).mapErr((error) => {
+      if (counter.current === n) setRun({ n, key });
+      return error;
+    });
   }, [ref._name, key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cancel = useCallback(async () => (run.id == null ? false : client().mutation(jobsApi.cancel, { id: run.id })), [run.id]);
+  const cancel = useCallback(() => run.id == null
+    ? ResultAsync.fromSafePromise<boolean, FunctionError>(Promise.resolve(false))
+    : client().mutation(jobsApi.cancel, { id: run.id }), [run.id]);
   const reset = useCallback(() => {
     stored.set(key, undefined);
     setRun({ n: ++counter.current, key });
@@ -308,11 +339,9 @@ export function useJob<F extends AnyRef<"job">>(ref: F, options?: UseJobOptions)
 
   const status: JobStatusView<R> = run.starting
     ? { ...NO_STATUS, state: "starting", isRunning: true }
-    : run.error
-      ? view<R>(null, run.error)
-      : run.id != null && live.view.state === undefined && !live.missing
-        ? { ...NO_STATUS, state: "pending", isRunning: true }
-        : live.view;
+    : run.id != null && live.view.state === undefined
+      ? { ...NO_STATUS, state: "pending", isRunning: true }
+      : live.view;
   return { ...status, id: run.id, start: start as ReactJob<F>["start"], cancel, reset };
 }
 

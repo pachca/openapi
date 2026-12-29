@@ -1,4 +1,3 @@
-/** Разница часового пояса с UTC в момент at, в миллисекундах. Для Europe/Moscow это 3 часа. */
 function zoneOffset(at: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone,

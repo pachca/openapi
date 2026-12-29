@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { ColorPicker, Field, ListInput, FormDialog, Input, confirm, type ListInputItem, useForm, type MenuItem } from "@pachca/app-react/ui";
+import { ErrorScreen, ColorPicker, Field, ListInput, FormDialog, Input, confirm, type ListInputItem, useForm, type MenuItem } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { DEFAULT_COLOR, LIMITS, MAX_STAGES, type Stage } from "../../shared/board";
 
@@ -35,7 +35,7 @@ export function useStageMenu(onEdit: (stage: Stage) => void) {
     const stage = stages[i]!;
     const ask = async () => {
       if (count === 0 && !(await confirm({ title: "Удаление этапа", text: `Этап «${stage.name}» пропадёт с доски. Действие нельзя отменить.`, confirm: "Удалить", danger: true }))) return;
-      await remove({ key: stage.key });
+      return remove({ key: stage.key });
     };
     return [
       { label: "Изменить", icon: "edit", onSelect: () => onEdit(stage) },
@@ -49,7 +49,9 @@ export function useStageMenu(onEdit: (stage: Stage) => void) {
 /** Окно «Этапы»: все колонки доски по порядку, правка по нажатию, новый этап кнопкой внизу. */
 /** Окно «Настройки» доски: этапы как варианты опроса. Сохранённые переставляют и убирают, у нового выбирают цвет и название; сохраняют разом. Переименовать этап: «Изменить» в меню колонки. */
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
-  const stages = useQuery(api.stages.list);
+  const stagesResult = useQuery(api.stages.list);
+  if (stagesResult && stagesResult.isErr()) return <ErrorScreen error={stagesResult.error} />;
+  const stages = stagesResult?.value;
   return stages === undefined ? null : <SettingsForm stages={stages} onClose={onClose} />;
 }
 

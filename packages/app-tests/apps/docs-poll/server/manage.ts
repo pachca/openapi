@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, ok, err, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query } from "../_generated/server";
 import { remindAt } from "../shared/terms";
@@ -9,10 +9,11 @@ import { isOpen, pollOf } from "./lib/polls";
 const YEAR = 365 * 86_400_000;
 
 /** Срок опроса: не в прошлом и не дальше года. */
-function checkTerm(now: number, closesAt: number | undefined): void {
-  if (closesAt === undefined) return;
-  if (closesAt < now + 60_000) throw new AppError("Время окончания уже прошло", { code: "bad_date" });
-  if (closesAt > now + YEAR) throw new AppError("Опрос идёт не дольше года", { code: "bad_date" });
+function checkTerm(now: number, closesAt: number | undefined): Result<null, AppFailure> {
+  if (closesAt === undefined) return ok();
+  if (closesAt < now + 60_000) return err({ code: "bad_date", message: "Время окончания уже прошло" });
+  if (closesAt > now + YEAR) return err({ code: "bad_date", message: "Опрос идёт не дольше года" });
+  return ok();
 }
 
 /** Адрес загрузки картинки для варианта ответа. */
@@ -22,9 +23,10 @@ export const upload = mutation({
   files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: async (ctx, args) => {
-    employee(ctx.actor);
-    if (!IMAGE_TYPES.includes(args.contentType)) throw new AppError("Подойдёт PNG, JPEG, GIF или WebP", { code: "bad_file" });
-    if (args.size > LIMITS.image) throw new AppError("Картинка до 5 МБ", { code: "bad_file" });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!IMAGE_TYPES.includes(args.contentType)) return err({ code: "bad_file", message: "Подойдёт PNG, JPEG, GIF или WebP" });
+    if (args.size > LIMITS.image) return err({ code: "bad_file", message: "Картинка до 5 МБ" });
     return ctx.files.generateUploadUrl(args);
   },
 });
@@ -54,35 +56,38 @@ export const create = mutation({
     closesAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const me = employee(ctx.actor);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
     const question = args.question.trim();
     const description = args.description?.trim();
-    if (!question || question.length > LIMITS.question) throw new AppError(`Вопрос до ${LIMITS.question} символов`, { code: "bad_question" });
-    if (description && description.length > LIMITS.description) throw new AppError(`Описание до ${LIMITS.description} символов`, { code: "bad_question" });
+    if (!question || question.length > LIMITS.question) return err({ code: "bad_question", message: `Вопрос до ${LIMITS.question} символов` });
+    if (description && description.length > LIMITS.description) return err({ code: "bad_question", message: `Описание до ${LIMITS.description} символов` });
     // Пояснение есть только у викторины: в обычном опросе правильного ответа нет
     const explanation = args.quiz ? args.explanation?.trim() : undefined;
-    if (explanation && explanation.length > LIMITS.explanation) throw new AppError(`Пояснение до ${LIMITS.explanation} символов`, { code: "bad_question" });
+    if (explanation && explanation.length > LIMITS.explanation) return err({ code: "bad_question", message: `Пояснение до ${LIMITS.explanation} символов` });
 
     const options = args.options.map((o) => ({ ...o, label: o.label.trim() })).filter((o) => o.label || o.image);
-    if (options.length < 2 || options.length > LIMITS.options) throw new AppError(`Нужно от двух до ${LIMITS.options} вариантов`, { code: "bad_options" });
-    if (options.some((o) => o.label.length > LIMITS.option)) throw new AppError(`Вариант до ${LIMITS.option} символов`, { code: "bad_options" });
+    if (options.length < 2 || options.length > LIMITS.options) return err({ code: "bad_options", message: `Нужно от двух до ${LIMITS.options} вариантов` });
+    if (options.some((o) => o.label.length > LIMITS.option)) return err({ code: "bad_options", message: `Вариант до ${LIMITS.option} символов` });
     const labels = options.filter((o) => o.label && !o.image).map((o) => o.label.toLowerCase());
-    if (new Set(labels).size !== labels.length) throw new AppError("Есть одинаковые варианты", { code: "bad_options" });
+    if (new Set(labels).size !== labels.length) return err({ code: "bad_options", message: "Есть одинаковые варианты" });
     const right = options.filter((o) => o.correct).length;
-    if (args.quiz && (right === 0 || (!args.multiple && right > 1))) throw new AppError("Отметьте правильный вариант", { code: "bad_options" });
+    if (args.quiz && (right === 0 || (!args.multiple && right > 1))) return err({ code: "bad_options", message: "Отметьте правильный вариант" });
 
     const now = Date.now();
-    checkTerm(now, args.closesAt);
+    const checkTermResult = checkTerm(now, args.closesAt);
+    if (checkTermResult.isErr()) return err(checkTermResult.error);
     const invited = [...new Set([me.id, ...args.invited])];
     const chat = args.everyone ? undefined : args.chat;
     if (!args.everyone && (invited.length < 2 || invited.length > LIMITS.invited)) {
-      throw new AppError(chat ? "В этом чате, кроме вас, отвечать некому" : "Выберите, кого спрашиваете", { code: "bad_audience" });
+      return err({ code: "bad_audience", message: chat ? "В этом чате, кроме вас, отвечать некому" : "Выберите, кого спрашиваете" });
     }
 
     // Напомнить получится не всегда: у опроса короче двух часов времени на это нет
     const remindsAt = args.autoRemind && args.closesAt !== undefined ? remindAt(now, args.closesAt) : null;
 
-    const id = await ctx.db.insert("polls", {
+    const idResult = await ctx.db.insert("polls", {
       question,
       description: description || undefined,
       explanation: explanation || undefined,
@@ -103,17 +108,28 @@ export const create = mutation({
       voters: 0,
       reminders: 0,
     });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
     for (const [order, option] of options.entries()) {
-      await ctx.db.insert("options", { poll: id, order, label: option.label, image: option.image, correct: args.quiz ? !!option.correct : undefined, votes: 0 });
+      const insertResult = await ctx.db.insert("options", { poll: id, order, label: option.label, image: option.image, correct: args.quiz ? !!option.correct : undefined, votes: 0 });
+      if (insertResult.isErr()) return err(insertResult.error);
     }
-    if (!args.everyone) for (const userId of invited) await ctx.db.insert("invites", { poll: id, userId });
+    if (!args.everyone) for (const userId of invited) {
+      const insertResult2 = await ctx.db.insert("invites", { poll: id, userId });
+      if (insertResult2.isErr()) return err(insertResult2.error);
+    }
     if (args.closesAt !== undefined) {
       // Расписания лежат в опросе: новый срок отменит их и поставит свои
-      const closing = await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: args.closesAt }, at: args.closesAt });
-      const reminding = remindsAt ? await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.auto, args: { id }, at: remindsAt }) : undefined;
-      await ctx.db.patch("polls", id, { closing, reminding });
+      const closingResult = await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: args.closesAt }, at: args.closesAt });
+      if (closingResult.isErr()) return err(closingResult.error);
+      const closing = closingResult.value;
+      const createResult = (remindsAt) ? await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.auto, args: { id }, at: remindsAt }) : null;
+      if (createResult && createResult.isErr()) return err(createResult.error);
+      const reminding = createResult?.value;
+      const patchResult = await ctx.db.patch("polls", id, { closing, reminding });
+      if (patchResult.isErr()) return err(patchResult.error);
     }
-    return id;
+    return ok(id);
   },
 });
 
@@ -124,12 +140,16 @@ export const template = query({
   db: { read: ["polls", "options", "invites"] },
   args: { id: v.id("polls") },
   handler: async (ctx, { id }) => {
-    const me = employee(ctx.actor);
-    const poll = await pollOf(ctx, id);
-    if (!manages(me, poll.author)) throw new AppError("Повторить опрос может его автор", { code: "forbidden", status: 403 });
-    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options);
-    const invites = poll.everyone ? [] : await ctx.db.query("invites").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.invited);
-    return {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
+    if (!manages(me, poll.author)) return err({ code: "forbidden", status: 403, message: "Повторить опрос может его автор" });
+    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options).unwrapOr([]);
+    const invites = poll.everyone ? [] : await ctx.db.query("invites").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.invited).unwrapOr([]);
+    return ok({
       question: poll.question,
       description: poll.description,
       explanation: poll.explanation,
@@ -146,7 +166,7 @@ export const template = query({
       shuffle: poll.shuffle,
       quiz: poll.quiz,
       afterClose: poll.afterClose,
-    };
+    });
   },
 });
 
@@ -158,11 +178,12 @@ export const expire = job({
   args: { id: v.id("polls"), at: v.number() },
   returns: v.null(),
   handler: async (ctx, { id, at }) => {
-    const poll = await ctx.db.get("polls", id);
-    if (!poll || poll.closedAt || poll.closesAt !== at) return null;
-    await ctx.db.patch("polls", id, { closedAt: at });
-    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options);
-    const votes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.people * 3);
+    const poll = await ctx.db.get("polls", id).unwrapOr(null);
+    if (!poll || poll.closedAt || poll.closesAt !== at) return ok(null);
+    const patchResult = await ctx.db.patch("polls", id, { closedAt: at });
+    if (patchResult.isErr()) return err(patchResult.error);
+    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options).unwrapOr([]);
+    const votes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.people * 3).unwrapOr([]);
     const counts = options.map((o) => ({ label: o.label || `Вариант ${o.order + 1}`, votes: votes.filter((vote) => vote.option === o._id).length }));
     const best = Math.max(...counts.map((c) => c.votes));
     const leaders = best ? counts.filter((c) => c.votes === best).map((c) => c.label) : [];
@@ -176,10 +197,11 @@ export const expire = job({
       pachca: { bot: ["messages:create"] },
       args: { userId: v.string(), id: v.id("polls"), content: v.string() },
       handler: async (ctx, { userId, id, content }) => {
-        await ctx.pachca.bot.messages.createMessage({
+        const createMessageResult = await ctx.pachca.bot.messages.createMessage({
           body: { message: { entityType: "user", entityId: Number(userId), content, buttons: [[{ text: "Посмотреть итоги", url: `${ctx.app.url}/polls/${id}` }]] } },
         });
-        return null;
+        if (createMessageResult.isErr()) return err(createMessageResult.error);
+        return ok(null);
       },
     },
   },
@@ -190,11 +212,19 @@ export const close = mutation({
   callers: { ui: true },
   db: { write: ["polls"] },
   args: { id: v.id("polls") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const poll = await pollOf(ctx, id);
-    if (!manages(me, poll.author)) throw new AppError("Завершает опрос его автор", { code: "forbidden", status: 403 });
-    if (isOpen(poll)) await ctx.db.patch("polls", id, { closedAt: Date.now() });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
+    if (!manages(me, poll.author)) return err({ code: "forbidden", status: 403, message: "Завершает опрос его автор" });
+    if (isOpen(poll)) {
+      const patchResult = await ctx.db.patch("polls", id, { closedAt: Date.now() });
+      if (patchResult.isErr()) return err(patchResult.error);
+    }
+    return ok();
   },
 });
 
@@ -205,21 +235,38 @@ export const reschedule = mutation({
   db: { write: ["polls"] },
   schedules: { bot: [internal.manage.expire, internal.remind.auto] },
   args: { id: v.id("polls"), closesAt: v.optional(v.number()), autoRemind: v.boolean() },
-  handler: async (ctx, { id, closesAt, autoRemind }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const poll = await pollOf(ctx, id);
-    if (!manages(me, poll.author)) throw new AppError("Срок меняет автор опроса", { code: "forbidden", status: 403 });
+  handler: async (ctx, { id, closesAt, autoRemind }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
+    if (!manages(me, poll.author)) return err({ code: "forbidden", status: 403, message: "Срок меняет автор опроса" });
     // Правильный ответ завершённой викторины уже видели все: открыть её заново значит раздать ответ
-    if (poll.quiz && !isOpen(poll)) throw new AppError("Викторину заново не открыть: правильный ответ уже видели все", { code: "bad_date" });
+    if (poll.quiz && !isOpen(poll)) return err({ code: "bad_date", message: "Викторину заново не открыть: правильный ответ уже видели все" });
     const now = Date.now();
-    checkTerm(now, closesAt);
+    const checkTermResult = checkTerm(now, closesAt);
+    if (checkTermResult.isErr()) return err(checkTermResult.error);
     const remindsAt = autoRemind && closesAt !== undefined ? remindAt(now, closesAt) : null;
     // Расписания прежнего срока отменяем: у нового срока свои
-    if (poll.closing) await ctx.schedules.cancel(poll.closing);
-    if (poll.reminding) await ctx.schedules.cancel(poll.reminding);
-    const closing = closesAt === undefined ? null : await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: closesAt }, at: closesAt });
-    const reminding = remindsAt ? await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.auto, args: { id }, at: remindsAt }) : null;
-    await ctx.db.patch("polls", id, { closesAt: closesAt ?? null, closedAt: null, remindsAt, closing, reminding });
+    if (poll.closing) {
+      const cancelResult = await ctx.schedules.cancel(poll.closing);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
+    if (poll.reminding) {
+      const cancelResult2 = await ctx.schedules.cancel(poll.reminding);
+      if (cancelResult2.isErr()) return err(cancelResult2.error);
+    }
+    const createResult = !(closesAt === undefined) ? await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: closesAt }, at: closesAt }) : null;
+    if (createResult && createResult.isErr()) return err(createResult.error);
+    const closing = createResult?.value ?? null;
+    const createResult2 = (remindsAt) ? await ctx.schedules.create({ name: "Напомнить об опросе", as: "bot", handler: internal.remind.auto, args: { id }, at: remindsAt }) : null;
+    if (createResult2 && createResult2.isErr()) return err(createResult2.error);
+    const reminding = remindsAt ? createResult2!.value : null;
+    const patchResult = await ctx.db.patch("polls", id, { closesAt: closesAt ?? null, closedAt: null, remindsAt, closing, reminding });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -229,16 +276,32 @@ export const remove = mutation({
   db: { write: ["polls", "options", "votes", "invites"] },
   files: "write",
   args: { id: v.id("polls") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const poll = await pollOf(ctx, id);
-    if (!manages(me, poll.author)) throw new AppError("Удаляет опрос его автор", { code: "forbidden", status: 403 });
-    for (const vote of await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", id)).collect()) await ctx.db.delete("votes", vote._id);
-    for (const invite of await ctx.db.query("invites").withIndex("by_poll", (q) => q.eq("poll", id)).collect()) await ctx.db.delete("invites", invite._id);
-    for (const option of await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).collect()) {
-      await ctx.db.delete("options", option._id);
-      if (option.image) await ctx.files.delete(option.image);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
+    if (!manages(me, poll.author)) return err({ code: "forbidden", status: 403, message: "Удаляет опрос его автор" });
+    for (const vote of await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", id)).collect().unwrapOr([])) {
+      const deleteResult = await ctx.db.delete("votes", vote._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
     }
-    await ctx.db.delete("polls", id);
+    for (const invite of await ctx.db.query("invites").withIndex("by_poll", (q) => q.eq("poll", id)).collect().unwrapOr([])) {
+      const deleteResult2 = await ctx.db.delete("invites", invite._id);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
+    }
+    for (const option of await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).collect().unwrapOr([])) {
+      const deleteResult3 = await ctx.db.delete("options", option._id);
+      if (deleteResult3.isErr()) return err(deleteResult3.error);
+      if (option.image) {
+        const deleteResult4 = await ctx.files.delete(option.image);
+        if (deleteResult4.isErr()) return err(deleteResult4.error);
+      }
+    }
+    const deleteResult5 = await ctx.db.delete("polls", id);
+    if (deleteResult5.isErr()) return err(deleteResult5.error);
+    return ok();
   },
 });

@@ -127,20 +127,20 @@ export interface FetchResponse {
   ok: boolean;
   /** Заголовки ответа, имя в любом регистре. `Set-Cookie`, `Content-Length` и `Content-Encoding` платформа не передаёт. */
   headers: Headers;
-  /** Тело читают один раз, любым из четырёх методов. Ответ приходит целиком, до 5 МБ. */
+  /** Тело читают один раз, любым из четырёх методов. Ответ приходит целиком, до 2 МиБ. */
   text(): Promise<string>;
   json(): Promise<unknown>;
   arrayBuffer(): Promise<ArrayBuffer>;
   blob(): Promise<Blob>;
 }
-/** Тело запроса `ctx.fetch`: текст, байты, файл или форма, до 5 МБ. Поток не передать. */
+/** Тело запроса `ctx.fetch`: текст, байты, файл или форма, до 2 МиБ. Поток не передать. */
 export type FetchBody = string | Uint8Array | ArrayBuffer | Blob | FormData | URLSearchParams;
 export interface FetchInit {
   method?: string;
   headers?: Record<string, string> | Headers;
   /** У строки тип задайте заголовком `Content-Type`, у формы, `URLSearchParams` и `Blob` он ставится сам. */
   body?: FetchBody;
-  /** Отмена запроса: `AbortSignal.timeout(30_000)` или свой `AbortController`. Отменённый запрос отклоняется причиной сигнала. */
+  /** Отмена запроса: `AbortSignal.timeout(30_000)` или свой `AbortController`. Отменённый запрос возвращает отказ `platform_canceled`. */
   signal?: AbortSignal;
 }
 

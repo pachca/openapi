@@ -1,4 +1,4 @@
-import { cron, PachcaError, v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, cron, PachcaError, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query } from "../_generated/server";
 
@@ -19,18 +19,29 @@ export const refresh = job({
   pachca: { bot: ["messages:read", "reactions:read"] },
   calls: [internal.reach.oldest, internal.reach.save],
   args: {},
-  handler: async (ctx): Promise<void> => {
-    for (const post of await ctx.runQuery(internal.reach.oldest, {})) {
-      try {
-        const path = { id: post.message };
-        const { data: readers } = await ctx.pachca.bot.readMembers.listReadMembers({ path });
-        const { data: reactions } = await ctx.pachca.bot.reactions.listReactions({ path });
-        await ctx.runMutation(internal.reach.save, { id: post._id, readers: readers.length, reactions: reactions.length });
-      } catch (e) {
-        if (e instanceof PachcaError && e.status === 429) return; // остальные проверит следующий запуск
-        throw e;
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const runQueryResult = await ctx.runQuery(internal.reach.oldest, {});
+    if (runQueryResult.isErr()) return err(runQueryResult.error);
+    for (const post of runQueryResult.value) {
+      const path = { id: post.message };
+      const listReadMembersResult = await ctx.pachca.bot.readMembers.listReadMembers({ path });
+      if (listReadMembersResult.isErr()) {
+        const e = listReadMembersResult.error;
+        if (e instanceof PachcaError && e.status === 429) return ok(); // остальные проверит следующий запуск
+        return err(e);
       }
+      const { data: readers } = listReadMembersResult.value;
+      const listReactionsResult = await ctx.pachca.bot.reactions.listReactions({ path });
+      if (listReactionsResult.isErr()) {
+        const e = listReactionsResult.error;
+        if (e instanceof PachcaError && e.status === 429) return ok(); // остальные проверит следующий запуск
+        return err(e);
+      }
+      const { data: reactions } = listReactionsResult.value;
+      const runMutationResult = await ctx.runMutation(internal.reach.save, { id: post._id, readers: readers.length, reactions: reactions.length });
+      if (runMutationResult.isErr()) return err(runMutationResult.error);
     }
+    return ok();
   },
 });
 
@@ -46,7 +57,11 @@ export const save = mutation({
   db: { write: ["posts"] },
   args: { id: v.id("posts"), readers: v.number(), reactions: v.number() },
   handler: async (ctx, { id, ...counts }) => {
-    const post = await ctx.db.get("posts", id);
-    if (post) await ctx.db.patch("posts", id, { ...counts, checkedAt: Date.now(), fresh: post.sentAt > Date.now() - WEEK });
+    const post = await ctx.db.get("posts", id).unwrapOr(null);
+    if (post) {
+      const patchResult = await ctx.db.patch("posts", id, { ...counts, checkedAt: Date.now(), fresh: post.sentAt > Date.now() - WEEK });
+      if (patchResult.isErr()) return err(patchResult.error);
+    }
+    return ok();
   },
 });

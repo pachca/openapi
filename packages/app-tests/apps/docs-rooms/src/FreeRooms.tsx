@@ -1,5 +1,5 @@
 import { useQuery } from "@pachca/app-react";
-import { Button, DateInput, Dialog, List, ListItem, NumberInput, Row, Select, Stack, Text, TimeInput, today, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, DateInput, Dialog, List, ListItem, NumberInput, Row, Select, Stack, Text, TimeInput, today, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { isDate } from "../shared/dates";
@@ -22,8 +22,10 @@ export function FreeRooms({ office, onPick, onClose }: { office: Id<"offices">; 
   const { date, start, length, seats } = form.values;
   const end = isTime(start) ? timeAt(minutes(start) + Number(length)) : undefined;
   const ready = isDate(date) && date >= today() && !!end && !!seats;
-  const rooms = useQuery(api.bookings.free, ready ? { office, date, start, end, seats } : "skip");
+  const roomsResult = useQuery(api.bookings.free, ready ? { office, date, start, end, seats } : "skip");
 
+  if (roomsResult && roomsResult.isErr()) return <ErrorScreen error={roomsResult.error} />;
+  const rooms = roomsResult?.value;
   return (
     <Dialog title="Свободная переговорка" onClose={onClose}>
       <Stack gap={16}>

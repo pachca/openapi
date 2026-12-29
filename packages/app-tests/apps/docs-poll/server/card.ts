@@ -1,4 +1,4 @@
-import { v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { api } from "../_generated/api";
 import { widget } from "../_generated/server";
 import { pollBlocks } from "../shared/card";
@@ -12,7 +12,9 @@ export const poll = widget({
   calls: [api.polls.get, api.polls.vote],
   args: { id: v.id("polls") },
   handler: async (ctx, { id }) => {
-    const poll = await ctx.runQuery(api.polls.get, { id });
-    return { blocks: pollBlocks(id, poll) };
+    const pollResult = await ctx.runQuery(api.polls.get, { id });
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
+    return ok({ blocks: pollBlocks(id, poll) });
   },
 });

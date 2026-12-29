@@ -23,7 +23,9 @@ export function Share({ id, link, onClose }: Props) {
       submit="Отправить"
       onClose={onClose}
       onSubmit={async () => {
-        const from = await send({ id, chatId: chat });
+        const fromResult = await send({ id, chatId: chat });
+        if (fromResult.isErr()) return fromResult;
+        const from = fromResult.value;
         toast(from === "bot" ? "Бот отправил доску в чат" : "Доска отправлена в чат от вашего имени", { tone: "success" });
       }}
     >

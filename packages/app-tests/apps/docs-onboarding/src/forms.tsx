@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { DateInput, FormDialog, Input, PeopleSelect, Segments, Select, toast, today, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, DateInput, FormDialog, Input, PeopleSelect, Segments, Select, toast, today, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { KINDS } from "../shared/plans";
@@ -16,12 +16,18 @@ export const useOpenForm = () => useContext(FormsContext);
 /** Новичок: кто, когда выходит, кто наставник и по какому шаблону план. */
 export function NewNewcomer({ onClose }: { onClose: () => void }) {
   const add = useMutation(api.newcomers.add);
-  const team = useQuery(api.team.list);
-  const templates = useQuery(api.templates.list);
+  const teamResult = useQuery(api.team.list);
+  const templatesResult = useQuery(api.templates.list);
   const navigate = useNavigate();
   const form = useForm({ userId: "", startsOn: today(), mentor: "", template: "" });
+  if (teamResult && teamResult.isErr()) return <ErrorScreen error={teamResult.error} />;
+  const team = teamResult?.value;
+  if (templatesResult && templatesResult.isErr()) return <ErrorScreen error={templatesResult.error} />;
+  const templates = templatesResult?.value;
   const submit = async () => {
-    const id = await add({ ...form.values, template: Number(form.values.template) as Id<"templates"> });
+    const idResult = await add({ ...form.values, template: Number(form.values.template) as Id<"templates"> });
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
     onClose();
     toast("Новичок добавлен", { tone: "success", description: "В день выхода бот поздоровается с ним и напомнит наставнику" });
     await navigate({ to: "/newcomers/$id", params: { id: String(id) } });
@@ -48,7 +54,9 @@ export function NewTemplate({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const form = useForm({ title: "" });
   const submit = async () => {
-    const id = await create(form.values);
+    const idResult = await create(form.values);
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
     onClose();
     await navigate({ to: "/settings/templates/$id", params: { id: String(id) } });
   };

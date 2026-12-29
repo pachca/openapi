@@ -1,3 +1,7 @@
+import type { Result, ResultAsync, AppFailure } from "./result.js";
+import type { http, FetchRequest } from "./http.js";
+export { ok, err, Result, ResultAsync, safeTry, type AppFailure } from "./result.js";
+export { http, type FetchRequest } from "./http.js";
 import type { EventActor, EventMatch, IsDirect, PachcaEvents } from "./events.js";
 import type { WebhookSignature } from "./webhooks.js";
 import type { WidgetResult } from "./widgets.js";
@@ -162,9 +166,9 @@ export interface IndexRange<D, K extends readonly string[]> {
 }
 export interface OrderedQuery<D> {
   order(direction: "asc" | "desc"): OrderedQuery<D>;
-  collect(): Promise<D[]>;
-  take(n: number): Promise<D[]>;
-  first(): Promise<D | null>;
+  collect(): ResultAsync<D[], never>;
+  take(n: number): ResultAsync<D[], never>;
+  first(): ResultAsync<D | null, never>;
 }
 export interface QueryBuilder<D, I extends IndexMap> extends OrderedQuery<D> {
   withIndex<N extends keyof I & string>(
@@ -183,15 +187,15 @@ declare const writesRight: unique symbol;
 export interface DbReader<S extends Schema, T extends TableName<S> = TableName<S>> {
   readonly [tablesRight]?: (table: T) => void;
   query<N extends T>(table: N): QueryBuilder<Doc<S, N>, IndexesOf<S, N>>;
-  get<N extends T>(table: N, id: Id<N>): Promise<Doc<S, N> | null>;
+  get<N extends T>(table: N, id: Id<N>): ResultAsync<Doc<S, N> | null, never>;
 }
 /** Чтение таблиц `T` и запись в таблицы `W` из `db.write`. */
 export interface DbWriter<S extends Schema, T extends TableName<S> = TableName<S>, W extends TableName<S> = T> extends DbReader<S, T> {
   readonly [writesRight]?: (table: W) => void;
-  insert<N extends W>(table: N, doc: Infer<FieldsOf<S, N>>): Promise<Id<N>>;
+  insert<N extends W>(table: N, doc: Infer<FieldsOf<S, N>>, options?: WriteOptions): Operation<Id<N>>;
   /** Меняет названные поля. Необязательное поле очищает только `null`: `undefined` и пропущенное поле оставляют прежнее значение. */
-  patch<N extends W>(table: N, id: Id<N>, fields: PatchOf<FieldsOf<S, N>>): Promise<void>;
-  delete<N extends W>(table: N, id: Id<N>): Promise<void>;
+  patch<N extends W>(table: N, id: Id<N>, fields: PatchOf<FieldsOf<S, N>>, options?: WriteOptions): Operation<null>;
+  delete<N extends W>(table: N, id: Id<N>, options?: WriteOptions): Operation<null>;
 }
 
 /**
@@ -229,23 +233,14 @@ export interface Actor {
 }
 
 
-/** Ожидаемый отказ функции (не найдено, уже занято, нельзя): клиент получает код 4xx с `code` и `message`, а в журнале
- *  приложения это не «Internal Server Error». Любая другая брошенная ошибка остаётся 500. Мутация откатывается в обоих случаях. */
-export class AppError extends Error {
-  // Признак для платформы: приложение и SDK собираются в разные бандлы, `instanceof` между ними не работает.
-  /** Служебный признак ошибки приложения. */
-  readonly isAppError = true;
-  readonly code: string;
-  readonly status: number;
+type Operation<T> = ResultAsync<T, AppFailure>;
+type Returned<T> = Result<T, AppFailure> | PromiseLike<Result<T, AppFailure>> | ResultAsync<T, AppFailure>;
+type ValueOf<T> = T extends { readonly value: infer V } ? V extends void ? null : V : never;
 
-  constructor(message: string, options: { code?: string; status?: number } = {}) {
-    super(message);
-    this.name = "AppError";
-    this.code = options.code ?? "app_error";
-    this.status = options.status !== undefined && options.status >= 400 && options.status < 500 ? options.status : 400;
-  }
+/** По умолчанию отказ записи отменяет всю транзакцию. */
+export interface WriteOptions {
+  readonly rollback?: boolean;
 }
-
 
 export const FUNCTION_KINDS = ["query", "mutation", "action", "webhook", "pachcaEvent", "job", "widget"] as const;
 export type FunctionKind = (typeof FUNCTION_KINDS)[number];
@@ -255,7 +250,8 @@ interface Def<K extends FunctionKind, A, R> {
   /** Описание аргументов и результата: платформа проверяет по нему вызов и ответ, `A` и `R` выведены из него. */
   readonly args: FieldsDef;
   readonly returns?: AnyValidator;
-  readonly handler: (ctx: never, args: A) => R | Promise<R>;
+  readonly _value: R;
+  readonly handler: (ctx: never, args: A) => Returned<R>;
 }
 export type QueryDef<A = any, R = any> = Def<"query", A, R>;
 export type MutationDef<A = any, R = any> = Def<"mutation", A, R>;
@@ -265,7 +261,7 @@ export interface WebhookDef<B = string> extends Def<"webhook", WebhookRequest<B>
   /** Описание тела (`body`): платформа разбирает JSON и проверяет его до запуска обработчика. */
   readonly body?: AnyValidator;
   /** Синхронная проверка адреса при подключении сервиса. */
-  readonly verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+  readonly verify?: (req: WebhookVerifyRequest) => Result<WebhookVerifyReply | null, AppFailure>;
   /** Ответ сервису на принятый запрос. */
   readonly reply?: WebhookReply;
 }
@@ -424,18 +420,18 @@ declare const scheduleRights: unique symbol;
 type Granted<E> = { readonly [N in NameOf<E>]: true };
 interface SchedulesList {
   /** Личные расписания сотрудника и расписания бота приложения. Без сотрудника только расписания бота. */
-  list(): Promise<readonly ScheduleInfo[]>;
+  list(): Operation<readonly ScheduleInfo[]>;
   /**
    * Расписание из тех же, что в `list`, с аргументами. `null`, если его нет или это личное расписание другого сотрудника.
    * Ссылка на задание задаёт тип `args`. Если расписание запускает другое задание или сохранённые аргументы не подходят под
    * его `args`, вызов бросает ошибку с `code` `incompatible`.
    */
-  get<A>(id: string, handler: FunctionRef<"job", A, unknown>): Promise<ScheduleDetails<A> | null>;
+  get<A>(id: string, handler: FunctionRef<"job", A, unknown>): Operation<ScheduleDetails<A> | null>;
   /**
    * Расписание из тех же, что в `list`, с аргументами. `null`, если его нет или это личное расписание другого сотрудника. Без
    * ссылки на задание тип `args` неизвестен.
    */
-  get(id: string): Promise<ScheduleDetails | null>;
+  get(id: string): Operation<ScheduleDetails | null>;
 }
 /**
  * Меняет личные расписания сотрудника и расписания бота. На личное расписание другого сотрудника ответ `false`, как на
@@ -443,18 +439,18 @@ interface SchedulesList {
  */
 interface SchedulesStop {
   /** Останавливает будущие запуски и снимает ожидающий. Начатый запуск завершится сам. `false`, если расписания нет. */
-  pause(id: string): Promise<boolean>;
+  pause(id: string): Operation<boolean>;
   /** Отменяет расписание окончательно, вместе с текущим запуском. `false`, если расписания нет. */
-  cancel(id: string): Promise<boolean>;
+  cancel(id: string): Operation<boolean>;
 }
 interface SchedulesManage<User, Bot> extends SchedulesStop {
   readonly [scheduleRights]: { readonly user: Granted<User>; readonly bot: Granted<Bot> };
   /** Создаёт расписание и возвращает его id. Запустить сразу: `delay: 0`. */
-  create<A>(input: ScheduleInput<User, Bot, A>): Promise<string>;
+  create<A>(input: ScheduleInput<User, Bot, A>, options?: WriteOptions): Operation<string>;
   /** Меняет расписание: id, исполнитель и ключ повтора остаются. `false`, если расписания нет. */
-  update<A>(id: string, input: ScheduleInput<User, Bot, A>): Promise<boolean>;
+  update<A>(id: string, input: ScheduleInput<User, Bot, A>): Operation<boolean>;
   /** Возобновляет со следующего срока, пропущенное не повторяется. Разовое, чей срок прошёл на паузе, закончится без запуска. */
-  resume(id: string): Promise<boolean>;
+  resume(id: string): Operation<boolean>;
 }
 /**
  * Что функция делает с расписаниями: `read` только читает (запрос и виджет), `stop` приостанавливает и отменяет (задание),
@@ -480,9 +476,9 @@ export interface JobCall<R> {
   readonly [jobCall]: R;
 }
 /** Что возвращает обработчик задания: итог, переход к шагу или вложенное задание с таким же итогом. */
-export type JobOutcome<R> = R | JobNext | JobCall<R>;
+export type JobOutcome<R> = Result<R, AppFailure> | JobNext | JobCall<R>;
 /** Аргументы шага: значения или вложенное задание на месте одного из полей. */
-type NextArgs<A> = { [K in keyof A]: A[K] | JobCall<A[K]> };
+type NextArgs<A> = { [K in keyof A]: A[K] | (Extract<A[K], { isOk(): boolean }> extends never ? never : JobCall<ValueOf<A[K]>>) };
 export interface JobDelay {
   /** Не раньше чем через столько миллисекунд, по умолчанию 0. Ожидание входит в общий срок задания. */
   readonly delay?: number;
@@ -515,13 +511,16 @@ export interface JobInfo {
 }
 
 /** `ctx.job`: текущий запуск, переход к шагам `Steps` и вызов вложенных заданий из `calls` и `apps`. */
-export interface JobCtx<Steps, Calls extends string> extends JobInfo {
+export interface JobCtx<Steps, Calls extends string, Hosts extends string = never> extends JobInfo {
   /** Переход к шагу этого задания: `return ctx.job.next("save", args)`. Без `return` ничего не происходит. */
   next<N extends keyof Steps & string>(step: N, args: Steps[N] extends FieldsDef ? NextArgs<Infer<Steps[N]>> : never, options?: Hinted<"delay">): JobNext;
   /**
    * Вложенное задание: `return ctx.job.call(internal.reports.collect, args)` или одно поле в аргументах `ctx.job.next`. Цель это
    * ссылка из `calls` или `ctx.apps(crmApp).user.sales.collect` из `apps`.
    */
+  call(target: [Hosts] extends [never] ? never : typeof http.fetch, request: FetchRequest, options?: Hinted<"delay">): JobCall<FetchResponse>;
+  call(target: import("./pachca.js").PachcaFileMethods["saveFile"], args: Parameters<typeof target>[0], options?: Hinted<"delay">): JobCall<import("./pachca.js").PachcaSavedFile>;
+  call(target: import("./pachca.js").PachcaFileMethods["uploadFile"], uuid: string, options?: Hinted<"delay">): JobCall<import("./pachca.js").PachcaUploadedFile>;
   call<A, R>(job: FunctionRef<"job", A, R, Calls> | AppJob<A, R>, args: NoInfer<A>, options?: Hinted<"delay">): JobCall<R>;
 }
 
@@ -568,9 +567,9 @@ export interface FilesReader {
    * положить в `<img src>`. Картинки отдаются как есть, остальное как `attachment`. Одно окно времени даёт один и тот же адрес.
    * `{ download: true }` даёт адрес для `pachca.download`: по нему и картинки отдаются как `attachment`.
    */
-  url(id: FileId | string, options?: { download?: boolean }): Promise<string>;
+  url(id: FileId | string, options?: { download?: boolean }): Operation<string>;
   /** Описание загруженного файла этого приложения; `null`, если нет такого или загрузка не подтверждена. */
-  metadata(id: FileId | string): Promise<FileMetadata | null>;
+  metadata(id: FileId | string): Operation<FileMetadata | null>;
 }
 
 /** Файлы приложения: запись. Размер файла и квота компании ограничены платформой. */
@@ -583,9 +582,9 @@ export interface FilesWriter extends FilesReader {
    * `temporary: true` открывает временный файл для `pachca.download(via, blob)`: он живёт час, занимает квоту, в `v.file()`
    * не записывается. Вызывается из функции загрузки, которую экран передаёт в `pachca.files.upload` и `pachca.download`.
    */
-  generateUploadUrl(input: { filename: string; size: number; contentType: string; checksum?: string; temporary?: boolean }): Promise<UploadSession>;
+  generateUploadUrl(input: { filename: string; size: number; contentType: string; checksum?: string; temporary?: boolean }): Operation<UploadSession>;
   /** Удаляет файл: место в квоте освобождается сразу. Откат мутации возвращает файл. */
-  delete(id: FileId | string): Promise<void>;
+  delete(id: FileId | string): Operation<null>;
 }
 
 /**
@@ -626,14 +625,14 @@ type RunNames<C> = C extends FunctionRef<"job", any, any> ? never : NameOf<C>;
 export type CallsCtx<C> = Present<RunNames<C>> extends false
   ? {}
   : {
-      runQuery<A, R>(ref: FunctionRef<"query", A, R, RunNames<C>>, args: A): Promise<R>;
+      runQuery<A, R>(ref: FunctionRef<"query", A, R, RunNames<C>>, args: A): Operation<R>;
       /** Действие не пишет в базу напрямую: оно вызывает мутации. */
-      runMutation<A, R>(ref: FunctionRef<"mutation", A, R, RunNames<C>>, args: A): Promise<R>;
+      runMutation<A, R>(ref: FunctionRef<"mutation", A, R, RunNames<C>>, args: A): Operation<R>;
     };
 
 /** `ctx.fetch` по `fetch`: только `https://` на объявленные хосты, в том числе хосты коннекторов. Ключ подключения и токен сотрудника платформа добавит сама. */
 export type FetchCtx<F> =
-  Present<HostOf<F>> extends false ? {} : Hinted<"fetch", (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Promise<FetchResponse>>;
+  Present<HostOf<F>> extends false ? {} : Hinted<"fetch", (url: FetchUrl<HostOf<F>>, init?: FetchInit) => Operation<FetchResponse>>;
 
 /**
  * `ctx.pachca` по `pachca`: `bot` от бота приложения, `user` от имени пользователя (после его согласия). Методы и типы из
@@ -662,11 +661,12 @@ type AppFunctionsOf<E, Id extends string> = { readonly [F in E as F extends AppF
  * Как вызывается функция другого приложения. Задание внутри своего `job` это цель `ctx.job.call`, и от имени сотрудника оно
  * запускается только так. От бота вне `job` вызов запускает его и возвращает номер.
  */
+type AppOperation<T, E extends string> = ResultAsync<T, AppFailure<E | (string & {})>>;
 type AppCall<E, Side extends "user" | "bot", InJob> =
-  E extends AppFunction<string, string, infer K, infer A, infer R>
+  E extends AppFunction<string, string, infer K, infer A, infer R, boolean, infer Codes>
     ? K extends "job"
-      ? InJob extends true ? AppJob<Infer<A>, R> : Side extends "user" ? AppJob<Infer<A>, R> : (args: Infer<A>, options?: AppCallOptions) => Promise<number>
-      : (args: Infer<A>, options?: AppCallOptions) => Promise<R>
+      ? InJob extends true ? AppJob<Infer<A>, R> : Side extends "user" ? AppJob<Infer<A>, R> : (args: Infer<A>, options?: AppCallOptions) => AppOperation<number, Codes>
+      : (args: Infer<A>, options?: AppCallOptions) => AppOperation<R, Codes>
     : never;
 type ModuleOf<N> = N extends `${infer M}.${string}` ? M : never;
 type AppModules<Fns, Side extends "user" | "bot", InJob> = {
@@ -805,13 +805,13 @@ type DeclaredDef<D, K extends FunctionKind, V, U> = D & (K extends "action" ? { 
 interface Builder<S extends Schema, Api, Names extends string, K extends Caps, Kind extends "query" | "mutation" | "action"> {
   <A extends FieldsDef, R, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
     def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & Hinted<"args", A> & Hinted<"returns", Validator<R, boolean>> &
-      Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => NoInfer<R> | Promise<NoInfer<R>>>
+      Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => Returned<NoInfer<R>>>
   ): DeclaredDef<Def<Kind, Infer<A>, R>, Kind, V, NeedsUser<P, Ap, F>>;
-  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
-    this: KnownResult<R>,
+  <A extends FieldsDef, R extends Returned<unknown> = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
+    this: KnownResult<ValueOf<Awaited<R>>>,
     def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & Hinted<"args", A> &
-      Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => R | Promise<R>> & WithoutReturns
-  ): DeclaredDef<Def<Kind, Infer<A>, Awaited<R>>, Kind, V, NeedsUser<P, Ap, F>>;
+      Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => R> & WithoutReturns
+  ): DeclaredDef<Def<Kind, Infer<A>, ValueOf<Awaited<R>>>, Kind, V, NeedsUser<P, Ap, F>>;
 }
 
 /** Цель `ctx.job.call` в `apps`: транзакция вызывает чужое приложение только так. */
@@ -823,11 +823,11 @@ type ByType<T, Names extends string> = T extends "mutation"
 /** Поля входа, которых нет у шага: шаг приватный, а итог у задания один. */
 type StepOnly = { callers?: never; audiences?: never; returns?: never; steps?: never };
 type Field<T, K> = K extends keyof T ? T[K] : {};
-type Outcome<R> = JobOutcome<R> | Promise<JobOutcome<R>>;
+type Outcome<R> = JobOutcome<R> | PromiseLike<JobOutcome<R>> | ResultAsync<R, AppFailure>;
 
 /** Обработчик задания: вход или шаг. */
 type JobHandler<S extends Schema, Api, A extends FieldsDef, R, Db, Fl, P, F, C, Ap, Sch, SA> =
-  (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<SA, NameOf<C>> }, args: Infer<A>) => Outcome<R>;
+  (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<SA, NameOf<C>, HostOf<ItemOf<F>>> }, args: Infer<A>) => Outcome<R>;
 
 // Каждое поле шага это свой параметр по именам шагов: так `ctx` шага выводится из его собственных объявлений.
 /** Шаги задания: у каждого свои `docs`, `type`, `args`, права и обработчик. */
@@ -848,7 +848,7 @@ type ItemOf<L> = L extends readonly (infer E)[] ? E : never;
 
 type StepsNeedUser<SP, SF, SAp> = { [K in keyof SP | keyof SF | keyof SAp]: NeedsUser<Field<SP, K>, Field<SAp, K>, Field<SF, K>> }[keyof SP | keyof SF | keyof SAp];
 type JobDeclared<A extends FieldsDef, R, V, P, Ap, F, Steps = never> = DeclaredDef<JobDef<Infer<A>, R>, "job", V, true extends NeedsUser<P, Ap, F> | Steps ? true : false>;
-type ResultOf<R> = R extends JobCall<infer X> ? X : Exclude<R, JobNext>;
+type ResultOf<R> = R extends JobCall<infer X> ? X : ValueOf<R>;
 
 /**
  * Задание: долгая работа со статусом и результатом. Вызов с экрана или через внешний API ставит его в очередь и возвращает
@@ -865,10 +865,10 @@ interface JobBuilder<S extends Schema, Api, Names extends string> {
       steps?: StepsInput<S, Api, Names, R, SA, ST, SDb, SFl, SP, SF, SC, SAp, SSch>;
     }
   ): JobDeclared<A, R, V, P, Ap, F, StepsNeedUser<SP, SF, SAp>>;
-  <A extends FieldsDef, const T extends HandlerType, R = never, const Db = {}, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<JobCaps["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
-    this: KnownResult<R>,
+  <A extends FieldsDef, const T extends HandlerType, R extends JobOutcome<unknown> = never, const Db = {}, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<JobCaps["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
+    this: KnownResult<ResultOf<Awaited<R>>>,
     def: DeclInput<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, Names> & ByType<T, Names> & Visibility<"job", V> & Hinted<"args", A> &
-      Hinted<"jobHandler", (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<{}, NameOf<C>> }, args: Infer<A>) => R | Promise<R>> & {
+      Hinted<"jobHandler", (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<{}, NameOf<C>, HostOf<ItemOf<F>>> }, args: Infer<A>) => R | PromiseLike<R>> & {
       type: T;
       steps?: undefined;
     } & WithoutReturns
@@ -891,7 +891,7 @@ interface BackgroundOnly {
  * идентификатора (`id`, без него по хэшу тела), упавший обработчик не повторяется. `body` описывает JSON-тело на языке `v`:
  * платформа проверяет его и при ошибке отвечает 400, а `req.body` приходит объектом (лишние поля допускаются). `verify`
  * отвечает сервису на проверку адреса при подключении (`url_verification` у Slack, `hub.challenge` у Meta): без базы и
- * сети, две секунды; вернул `undefined`, значит запрос обычный. `reply` задаёт ответ на принятый запрос и повтор: статус
+ * сети, две секунды; вернул `ok()`, значит запрос обычный. `reply` задаёт ответ на принятый запрос и повтор: статус
  * 200, 201, 202 или 204, тип и тело до 1 КБ; без него 200 и `{"ok":true}`.
  */
 interface WebhookBuilder<S extends Schema, Api, Names extends string> {
@@ -899,18 +899,18 @@ interface WebhookBuilder<S extends Schema, Api, Names extends string> {
     def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch, Names> & BackgroundOnly &
       WebhookAuth & {
         body: B;
-        verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+        verify?: (req: WebhookVerifyRequest) => Result<WebhookVerifyReply | null, AppFailure>;
         reply?: WebhookReply;
-        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: null }, req: WebhookRequest<TypeOf<B>>) => unknown | Promise<unknown>;
+        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: null }, req: WebhookRequest<TypeOf<B>>) => Returned<unknown>;
       }
   ): WebhookDef<TypeOf<B>>;
   <const P = {}, const F extends readonly BackgroundFetchEntry[] = [], const C extends CallTarget<EventCaps["calls"], Names> = never, const Fl extends FilesDecl = never, const Ap = {}, const Sch = {}>(
     def: DeclInput<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch, Names> & BackgroundOnly &
       WebhookAuth & {
         body?: undefined;
-        verify?: (req: WebhookVerifyRequest) => WebhookVerifyReply | void;
+        verify?: (req: WebhookVerifyRequest) => Result<WebhookVerifyReply | null, AppFailure>;
         reply?: WebhookReply;
-        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: null }, req: WebhookRequest) => unknown | Promise<unknown>;
+        handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: null }, req: WebhookRequest) => Returned<unknown>;
       }
   ): WebhookDef;
 }
@@ -930,7 +930,7 @@ interface PachcaEventBuilder<S extends Schema, Api, Names extends string> {
       match: M;
       /** Запускать только на события, автор которых входит хотя бы в одну аудиторию. Без `audiences` на события всех, кто видит приложение. */
       audiences?: Audiences;
-      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: EventActor<M, Actor> }, event: PachcaEvents[M["event"]]) => unknown | Promise<unknown>;
+      handler: (ctx: FnCtx<S, Api, EventCaps, {}, Fl, P, F, C, Ap, Sch> & { readonly actor: EventActor<M, Actor> }, event: PachcaEvents[M["event"]]) => Returned<unknown>;
     }
   ): PachcaEventDef<M>;
 }
@@ -949,7 +949,7 @@ interface WidgetBuilder<S extends Schema, Api, Names extends string> {
       audiences?: Audiences;
       args: A;
       /** `ctx.actor` это тот, кто смотрит: у виджета он есть всегда. */
-      handler: (ctx: FnCtx<S, Api, WidgetCaps, {}, Fl, P, F, C, {}, Sch>, args: Infer<A>) => WidgetResult | Promise<WidgetResult>;
+      handler: (ctx: FnCtx<S, Api, WidgetCaps, {}, Fl, P, F, C, {}, Sch>, args: Infer<A>) => Returned<WidgetResult>;
     }
   ): WidgetDef<Infer<A>>;
 }

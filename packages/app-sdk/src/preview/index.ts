@@ -3,7 +3,7 @@
 import type { JobPhase } from "../jobs.js";
 import type { Actor as FnActor, FunctionRef } from "../server.js";
 
-/** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). Функция с `audiences` вне них отказывает `not_in_audience`. */
+/** Сотрудник просмотра: как `ctx.actor`, аудитории можно не указывать (по умолчанию ни одной). Функция с `audiences` вне них отказывает `platform_not_in_audience`. */
 export type Actor = Omit<FnActor, "audiences" | "via"> & { readonly audiences?: readonly string[]; readonly via?: FnActor["via"] };
 
 declare const PENDING: unique symbol;
@@ -20,7 +20,7 @@ export interface Unfinished {
   readonly [UNFINISHED]: true;
 }
 
-/** Отказ функции: экран получает FunctionError с этим кодом и статусом, как от AppError в Пачке. */
+/** Отказ функции: экран получает FunctionError с этим кодом и статусом, как от err в Пачке. */
 export interface Failure {
   readonly [FAILURE]: true;
   readonly code: string;
@@ -45,7 +45,9 @@ export interface PreviewCtx {
 
 type Fn<A, T> = (args: Plain<A>, ctx: PreviewCtx) => T;
 type QueryAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure>;
-type CallAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, Plain<R> | Pending | Failure | Promise<Plain<R>>>;
+// Образец мутации без данных может просто изменить записи, как обработчик с ok().
+type CallValue<R> = Plain<R> | ([R] extends [null] ? void : never);
+type CallAnswer<A, R> = Plain<R> | Pending | Failure | Fn<A, CallValue<R> | Pending | Failure | Promise<CallValue<R>>>;
 type JobAnswer<A, R> = Plain<R> | Pending | Unfinished | Failure | Fn<A, Plain<R> | Pending | Unfinished | Failure>;
 
 /** Блоки виджета собраны из готовых типов, меток Id в них нет: ответ той же формы, что у функции. */
@@ -134,7 +136,7 @@ export function running(at: { readonly step?: string; readonly phase?: JobPhase 
   return unfinished({ state: "running", step: at.step ?? null, phase: at.phase ?? "running" });
 }
 
-/** Отказ функции с кодом, текстом и статусом (по умолчанию 400), как `AppError` в Пачке. */
+/** Отказ функции с кодом, текстом и статусом (по умолчанию 400), как `err` в Пачке. */
 export function fail(code: string, message?: string, status = 400): Failure {
   if (!Number.isInteger(status) || status < 0 || status > 599) throw new Error(`fail("${code}"): статус от 0 до 599`);
   return Object.freeze({ [FAILURE_KEY]: true, code, message: message ?? code, status }) as unknown as Failure;

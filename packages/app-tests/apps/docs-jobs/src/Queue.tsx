@@ -1,11 +1,15 @@
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Heading, IconButton, List, ListItem } from "@pachca/app-react/ui";
+import { ErrorScreen, Heading, IconButton, List, ListItem } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function Queue() {
-  const waiting = useQuery(api.queue.list, { state: "pending" });
-  const failed = useQuery(api.queue.list, { state: "failed" });
+  const waitingResult = useQuery(api.queue.list, { state: "pending" });
+  const failedResult = useQuery(api.queue.list, { state: "failed" });
   const cancel = useMutation(api.queue.cancel);
+  if (waitingResult && waitingResult.isErr()) return <ErrorScreen error={waitingResult.error} />;
+  const waiting = waitingResult?.value;
+  if (failedResult && failedResult.isErr()) return <ErrorScreen error={failedResult.error} />;
+  const failed = failedResult?.value;
   return (
     <>
       <Heading>Ждут</Heading>

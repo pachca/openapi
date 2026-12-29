@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
@@ -31,8 +32,9 @@ import { useMe } from "../useMe";
 const MONTHS = ["январе", "феврале", "марте", "апреле", "мае", "июне", "июле", "августе", "сентябре", "октябре", "ноябре", "декабре"];
 
 export function DealsScreen() {
-  const me = useMe();
-  const board = useQuery(api.deals.board);
+  const meResult = useMe();
+  const boardResult = useQuery(api.deals.board);
+  const board = boardResult?.isOk() ? boardResult.value : undefined;
   // Карточка переезжает сразу. Если сервер откажет, она вернётся на место сама
   const move = useMutation(api.deals.move).withOptimisticUpdate((store, { id, stage }) => {
     const all = store.getQuery(api.deals.board, {});
@@ -43,7 +45,10 @@ export function DealsScreen() {
   const [search, setSearch] = useState("");
   const [dueOnly, setDueOnly] = useState(false);
   const [adding, setAdding] = useState(false);
+  const me = meResult?.isOk() ? meResult.value : undefined;
   const [losing, setLosing] = useState<{ id: Id<"deals">; done: () => void }>();
+  if (boardResult && boardResult.isErr()) return <ErrorScreen error={boardResult.error} />;
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
 
   if (me === undefined) return <Page><Loading /></Page>;
   const day = today();

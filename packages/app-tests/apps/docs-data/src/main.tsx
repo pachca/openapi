@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { useQuery } from "@pachca/app-react";
-import { Card, Loading, Page } from "@pachca/app-react/ui";
+import { ErrorScreen, Card, Loading, Page } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 import { Countdown } from "./Countdown";
 import { ImportTasks } from "./ImportTasks";
@@ -9,7 +9,9 @@ import { TaskList } from "./TaskList";
 import "./styles.css";
 
 function App() {
-  const projects = useQuery(api.projects.list);
+  const projectsResult = useQuery(api.projects.list);
+  if (projectsResult && projectsResult.isErr()) return <ErrorScreen error={projectsResult.error} />;
+  const projects = projectsResult?.value;
   return (
     <Page width="narrow">
       <Countdown />

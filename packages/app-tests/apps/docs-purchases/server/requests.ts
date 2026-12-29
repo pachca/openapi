@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { action, mutation, query } from "../_generated/server";
 import { CATEGORIES, LIMITS } from "../shared/board";
 import { employee, isEditor } from "./lib/access";
@@ -12,14 +12,15 @@ export const board = query({
   db: { read: ["requests", "people", "stages"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const stages = await stagesOf(ctx);
     const columns = await Promise.all(
-      stages.map(({ key }) => ctx.db.query("requests").withIndex("by_status", (q) => q.eq("status", key)).order("desc").take(1000))
+      stages.map(({ key }) => ctx.db.query("requests").withIndex("by_status", (q) => q.eq("status", key)).order("desc").take(1000).unwrapOr([]))
     );
     const requests = columns.flat();
     const members = await membersOf(ctx, requests.map((r) => r.author));
-    return { stages, editor: isEditor(ctx.actor), requests: requests.map((r) => ({ ...r, authorName: members.get(r.author)!.name, authorPhoto: members.get(r.author)!.src })) };
+    return ok({ stages, editor: isEditor(ctx.actor), requests: requests.map((r) => ({ ...r, authorName: members.get(r.author)!.name, authorPhoto: members.get(r.author)!.src })) });
   },
 });
 
@@ -30,11 +31,11 @@ const fields = { title: v.string(), sum: v.number(), category: v.string(), comme
 function checked(args: { title: string; sum: number; category: string; comment?: string }) {
   const title = args.title.trim();
   const comment = args.comment?.trim() ?? "";
-  if (!title || title.length > LIMITS.title) throw new AppError(`Название от 1 до ${LIMITS.title} символов`, { code: "bad_title" });
-  if (!Number.isInteger(args.sum) || args.sum < 1 || args.sum > 1e9) throw new AppError("Сумма в рублях, без копеек", { code: "bad_sum" });
-  if (!Object.hasOwn(CATEGORIES, args.category)) throw new AppError("Выберите категорию", { code: "bad_category" });
-  if (comment.length > LIMITS.explanation) throw new AppError(`Пояснение до ${LIMITS.explanation} символов`, { code: "bad_comment" });
-  return { title, sum: args.sum, category: args.category, comment };
+  if (!title || title.length > LIMITS.title) return err({ code: "bad_title", message: `Название от 1 до ${LIMITS.title} символов` });
+  if (!Number.isInteger(args.sum) || args.sum < 1 || args.sum > 1e9) return err({ code: "bad_sum", message: "Сумма в рублях, без копеек" });
+  if (!Object.hasOwn(CATEGORIES, args.category)) return err({ code: "bad_category", message: "Выберите категорию" });
+  if (comment.length > LIMITS.explanation) return err({ code: "bad_comment", message: `Пояснение до ${LIMITS.explanation} символов` });
+  return ok({ title, sum: args.sum, category: args.category, comment });
 }
 
 export const create = mutation({
@@ -42,14 +43,20 @@ export const create = mutation({
   callers: { ui: true },
   db: { read: ["stages"], write: ["requests"] },
   args: { ...fields, status: v.optional(v.string()) }, // этап, где заявку добавили с доски
-  handler: async (ctx, { status, ...args }): Promise<void> => {
-    const me = employee(ctx.actor);
+  handler: async (ctx, { status, ...args }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
     const stages = await stagesOf(ctx);
     const first = stages[0]!;
     status ??= first.key;
-    if (!stages.some((s) => s.key === status)) throw new AppError("Такого этапа уже нет", { code: "bad_status" });
-    const { comment, ...request } = checked(args);
-    await ctx.db.insert("requests", { ...request, status, author: me.id, comments: 0, ...(comment && { comment }) });
+    if (!stages.some((s) => s.key === status)) return err({ code: "bad_status", message: "Такого этапа уже нет" });
+    const checkedResult = checked(args);
+    if (checkedResult.isErr()) return err(checkedResult.error);
+    const { comment, ...request } = checkedResult.value;
+    const insertResult = await ctx.db.insert("requests", { ...request, status, author: me.id, comments: 0, ...(comment && { comment }) });
+    if (insertResult.isErr()) return err(insertResult.error);
+    return ok();
   },
 });
 
@@ -59,13 +66,19 @@ export const update = mutation({
   callers: { ui: true },
   db: { write: ["requests"] },
   args: { id: v.id("requests"), ...fields },
-  handler: async (ctx, { id, ...args }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const { comment, ...changed } = checked(args);
-    const request = await ctx.db.get("requests", id);
-    if (!request) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
+  handler: async (ctx, { id, ...args }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const checkedResult = checked(args);
+    if (checkedResult.isErr()) return err(checkedResult.error);
+    const { comment, ...changed } = checkedResult.value;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    if (!request) return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
     // пустой комментарий убирает поле: очищает только null
-    await ctx.db.patch("requests", id, { ...changed, comment: comment || null });
+    const patchResult = await ctx.db.patch("requests", id, { ...changed, comment: comment || null });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -75,11 +88,14 @@ export const move = mutation({
   callers: { ui: true },
   db: { read: ["stages"], write: ["requests"] },
   args: { id: v.id("requests"), status: v.string() },
-  handler: async (ctx, { id, status }): Promise<void> => {
-    employee(ctx.actor);
-    if (!(await stagesOf(ctx)).some((s) => s.key === status)) throw new AppError("Такого этапа уже нет", { code: "bad_status" });
-    if (!(await ctx.db.get("requests", id))) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    await ctx.db.patch("requests", id, { status });
+  handler: async (ctx, { id, status }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!(await stagesOf(ctx)).some((s) => s.key === status)) return err({ code: "bad_status", message: "Такого этапа уже нет" });
+    if (!(await ctx.db.get("requests", id).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
+    const patchResult = await ctx.db.patch("requests", id, { status });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -90,15 +106,25 @@ export const remove = mutation({
   db: { write: ["requests", "comments"] },
   files: "write",
   args: { id: v.id("requests") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const request = await ctx.db.get("requests", id);
-    if (!request) return;
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    if (!request) return ok();
     // комментарии ссылаются на заявку: сначала они, потом она
-    const comments = await ctx.db.query("comments").withIndex("by_request", (q) => q.eq("request", id)).collect();
-    for (const c of comments) await ctx.db.delete("comments", c._id);
-    await ctx.db.delete("requests", id);
-    if (request.invoice) await ctx.files.delete(request.invoice);
+    const comments = await ctx.db.query("comments").withIndex("by_request", (q) => q.eq("request", id)).collect().unwrapOr([]);
+    for (const c of comments) {
+      const deleteResult = await ctx.db.delete("comments", c._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    const deleteResult2 = await ctx.db.delete("requests", id);
+    if (deleteResult2.isErr()) return err(deleteResult2.error);
+    if (request.invoice) {
+      const deleteResult3 = await ctx.files.delete(request.invoice);
+      if (deleteResult3.isErr()) return err(deleteResult3.error);
+    }
+    return ok();
   },
 });
 
@@ -111,9 +137,10 @@ export const invoiceUpload = action({
   files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: async (ctx, file) => {
-    employee(ctx.actor);
-    if (!INVOICE_TYPES.includes(file.contentType)) throw new AppError("Подойдёт PDF, PNG или JPEG", { code: "bad_file" });
-    if (file.size > 10 * 1024 * 1024) throw new AppError("Файл до 10 МБ", { code: "bad_file" });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!INVOICE_TYPES.includes(file.contentType)) return err({ code: "bad_file", message: "Подойдёт PDF, PNG или JPEG" });
+    if (file.size > 10 * 1024 * 1024) return err({ code: "bad_file", message: "Файл до 10 МБ" });
     return ctx.files.generateUploadUrl(file);
   },
 });
@@ -125,12 +152,18 @@ export const setInvoice = mutation({
   db: { write: ["requests"] },
   files: "write",
   args: { id: v.id("requests"), file: v.union(v.file(), v.null()) },
-  handler: async (ctx, { id, file }): Promise<void> => {
-    employee(ctx.actor);
-    const request = await ctx.db.get("requests", id);
-    if (!request) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    await ctx.db.patch("requests", id, { invoice: file });
-    if (request.invoice && request.invoice !== file) await ctx.files.delete(request.invoice);
+  handler: async (ctx, { id, file }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    if (!request) return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
+    const patchResult = await ctx.db.patch("requests", id, { invoice: file });
+    if (patchResult.isErr()) return err(patchResult.error);
+    if (request.invoice && request.invoice !== file) {
+      const deleteResult = await ctx.files.delete(request.invoice);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    return ok();
   },
 });
 
@@ -142,10 +175,15 @@ export const invoice = query({
   files: "read",
   args: { id: v.id("requests") },
   handler: async (ctx, { id }) => {
-    employee(ctx.actor);
-    const request = await ctx.db.get("requests", id);
-    const meta = request?.invoice ? await ctx.files.metadata(request.invoice) : null;
-    if (!request?.invoice || !meta) return null;
-    return { name: meta.name, size: meta.size, url: await ctx.files.url(request.invoice, { download: true }) };
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    const metadataResult = (request?.invoice) ? await ctx.files.metadata(request.invoice) : null;
+    if (metadataResult && metadataResult.isErr()) return err(metadataResult.error);
+    const meta = metadataResult?.value ?? null;
+    if (!request?.invoice || !meta) return ok(null);
+    const urlResult = await ctx.files.url(request.invoice, { download: true });
+    if (urlResult.isErr()) return err(urlResult.error);
+    return ok({ name: meta.name, size: meta.size, url: urlResult.value });
   },
 });

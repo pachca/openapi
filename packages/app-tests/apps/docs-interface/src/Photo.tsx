@@ -6,7 +6,7 @@ import { api } from "../_generated/api";
 export function Photo() {
   const me = useAction(api.people.me);
   const [user, setUser] = useState<{ name: string; photo: string | null }>();
-  useEffect(() => void me({}).then(setUser, () => setUser(undefined)), [me]);
+  useEffect(() => void me({}).match(setUser, () => setUser(undefined)), [me]);
   // Без фото Avatar рисует инициалы
   return user ? <Avatar name={user.name} src={user.photo} /> : null;
 }

@@ -1,16 +1,19 @@
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Card, DateInput, Form, Input, List, ListItem, Row, TimeInput, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Card, DateInput, Form, Input, List, ListItem, Row, TimeInput, useForm } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function Reminder() {
   const add = useMutation(api.reminders.add);
-  const reminders = useQuery(api.reminders.list);
+  const remindersResult = useQuery(api.reminders.list);
   const form = useForm({ text: "", day: "", time: "10:00" });
 
   // День и время без пояса: браузер прочтёт их во времени сотрудника
+  if (remindersResult && remindersResult.isErr()) return <ErrorScreen error={remindersResult.error} />;
+  const reminders = remindersResult?.value;
   const save = async () => {
     const { text, day, time } = form.values;
-    await add({ text, at: new Date(`${day}T${time}`).getTime() });
+    const addResult = await add({ text, at: new Date(`${day}T${time}`).getTime() });
+    if (addResult.isErr()) return addResult;
     form.reset();
   };
 

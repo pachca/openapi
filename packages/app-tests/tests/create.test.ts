@@ -126,9 +126,9 @@ describe('код заготовки', () => {
       take: (n: number) => (asked.push(n), []),
     };
     const list = (actor: unknown) => functions['notes.list'].handler({ actor, db: { query: () => query } }, {});
-    await expect((async () => list(null))()).rejects.toMatchObject({ code: 'unauthorized', status: 401, message: expect.stringContaining('Нужен сотрудник') });
+    expect(await list(null)).toMatchObject({ ok: false, error: { code: 'unauthorized', status: 401, message: expect.stringContaining('Нужен сотрудник') } });
     expect(asked).toEqual([]);
-    expect(await list({ id: '7', role: 'user' })).toEqual([]);
+    expect(await list({ id: '7', role: 'user' })).toEqual({ ok: true, value: [] });
     expect(asked).toEqual(['by_owner', 'owner', '7', 100]);
   });
 
@@ -143,11 +143,11 @@ describe('код заготовки', () => {
     const screen = (error: unknown) =>
       renderToStaticMarkup(createElement(router.options.defaultErrorComponent, { error, reset: () => {} }));
     expect(screen(new FunctionError(404, 'not_found', 'Этой заметки уже нет'))).toContain('Этой заметки уже нет');
-    for (const e of [new FunctionError(500, 'function_error', 'SECRET at line 5'), new TypeError('SECRET is undefined')]) {
+    for (const e of [new FunctionError(500, 'platform_function_error', 'SECRET at line 5'), new TypeError('SECRET is undefined')]) {
       expect(screen(e)).toContain('Что-то пошло не так');
       expect(screen(e)).not.toContain('SECRET');
     }
-    expect(screen(new FunctionError(429, 'rate_limited', 'rate limit exceeded'))).not.toContain('rate limit');
+    expect(screen(new FunctionError(429, 'platform_rate_limited', 'rate limit exceeded'))).not.toContain('rate limit');
   });
 
   test('роутер: «/» ведёт в раздел заметок, его вкладка выбрана и на экране заметки', async () => {

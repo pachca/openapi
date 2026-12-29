@@ -1,3 +1,4 @@
+import { type Result, type AppFailure, ok, err } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { query, pachcaEvent } from "../_generated/server";
 
@@ -18,12 +19,14 @@ export const onMessage = pachcaEvent({
   match: { event: "message.new", addressing: ["direct", "mention", "reply", "none"] },
   pachca: { bot: ["messages:create"] },
   calls: [internal.status.failed],
-  handler: async (ctx, event): Promise<void> => {
+  handler: async (ctx, event): Promise<Result<null, AppFailure>> => {
     // Только в копии: в рабочем приложении состояние заданий не показываем
-    if (import.meta.env.MODE === "production" || event.content !== "/status") return;
-    const jobs = await ctx.runQuery(internal.status.failed, {});
+    if (import.meta.env.MODE === "production" || event.content !== "/status") return ok();
+    const jobsResult = await ctx.runQuery(internal.status.failed, {});
+    if (jobsResult.isErr()) return err(jobsResult.error);
+    const jobs = jobsResult.value;
     const lines = jobs.map((job) => `${job.fn}: ${job.errorCode}, ${job.error}`);
-    await ctx.pachca.bot.messages.createMessage({
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: {
         message: {
           entityType: "discussion",
@@ -32,5 +35,7 @@ export const onMessage = pachcaEvent({
         },
       },
     });
+    if (createMessageResult.isErr()) return err(createMessageResult.error);
+    return ok();
   },
 });

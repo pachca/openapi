@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Outlet, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Badge, Board, BoardCard, Button, EmojiIcon, Empty, Icon, Person, plural, Row, SearchInput, Segments, Select, Table, Text, Toolbar, toast } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Badge, Board, BoardCard, Button, EmojiIcon, Empty, Icon, Person, plural, Row, SearchInput, Segments, Select, Table, Text, Toolbar, toast } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { STATUSES, facts } from "../../shared/requests";
@@ -16,10 +16,12 @@ export type Whose = "mine" | "approve" | "all";
  * справа вид: таблица или доска по статусам. Что ждёт моего решения, стоит сверху, и решить его можно прямо из строки таблицы.
  */
 export function RequestsScreen() {
-  const me = useQuery(api.people.me);
+  const meResult = useQuery(api.people.me);
+  const me = meResult?.isOk() ? meResult.value : undefined;
   const { whose = "mine" } = useSearch({ from: "/requests" });
-  const requests = useQuery(api.requests.list, { whose: whose === "all" && me?.manager === false ? "mine" : whose });
-  const types = useQuery(api.types.list, {});
+  const requestsResult = useQuery(api.requests.list, { whose: whose === "all" && me?.manager === false ? "mine" : whose });
+  const requests = requestsResult?.isOk() ? requestsResult.value : undefined;
+  const typesResult = useQuery(api.types.list, {});
   const decide = useMutation(api.approvals.decide);
   const [status, setStatus] = useState("");
   const [view, setView] = useState<"table" | "board">("table");
@@ -27,6 +29,10 @@ export function RequestsScreen() {
   const [rejecting, setRejecting] = useState<Id<"requests">>();
   const navigate = useNavigate();
   const start = useNewRequest();
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  if (requestsResult && requestsResult.isErr()) return <ErrorScreen error={requestsResult.error} />;
+  if (typesResult && typesResult.isErr()) return <ErrorScreen error={typesResult.error} />;
+  const types = typesResult?.value;
   const open = (id: Id<"requests">) => navigate({ to: "/requests/$id", params: { id: String(id) }, search: { whose } });
 
   const text = search.trim().toLowerCase();
@@ -109,7 +115,8 @@ export function RequestsScreen() {
                     label: "Согласовать",
                     icon: "check",
                     onSelect: async () => {
-                      await decide({ request: r.id, approve: true });
+                      const decideResult = await decide({ request: r.id, approve: true });
+                      if (decideResult.isErr()) return decideResult;
                       toast("Заявка согласована", { tone: "success" });
                     },
                   },

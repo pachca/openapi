@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, type Result, type AppFailure, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation } from "../_generated/server";
 
@@ -8,7 +8,7 @@ export const plan = mutation({
   schedules: { user: [internal.status.put] },
   args: { at: v.number() },
   handler: (ctx, args) => {
-    if (args.at <= Date.now()) throw new AppError("Это время уже прошло", { code: "past" });
+    if (args.at <= Date.now()) return err({ code: "past", message: "Это время уже прошло" });
     return ctx.schedules.create({
       name: "Статус «В отъезде»",
       as: "user", // задание сработает от имени того, кто нажал кнопку
@@ -24,7 +24,9 @@ export const put = job({
   type: "action",
   pachca: { user: ["profile_status:write"] },
   args: {},
-  handler: async (ctx): Promise<void> => {
-    await ctx.pachca.user.profile.updateStatus({ body: { status: { emoji: "✈️", title: "В отъезде" } } });
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const updateStatusResult = await ctx.pachca.user.profile.updateStatus({ body: { status: { emoji: "✈️", title: "В отъезде" } } });
+    if (updateStatusResult.isErr()) return err(updateStatusResult.error);
+    return ok();
   },
 });

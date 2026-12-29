@@ -9,11 +9,12 @@ import { PollsScreen } from "./screens/Polls";
 import { useMe } from "./useMe";
 
 function Root() {
-  useMe(); // при открытии сервер обновляет имя сотрудника
+  const meResult = useMe(); // при открытии сервер обновляет имя сотрудника
   const refresh = useMutation(api.team.refresh);
   useEffect(() => {
-    refresh({}).catch(() => {}); // список команды останется прежним
+    void refresh({}).unwrapOr(null); // список команды останется прежним
   }, [refresh]);
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
   return <Outlet />;
 }
 

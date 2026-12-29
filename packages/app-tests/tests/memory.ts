@@ -129,10 +129,10 @@ export async function memory(dir: string, outside: Outside = {}) {
   const stop = (scheduleId: string, states: string[]) => {
     for (const run of tables._scheduled!) if (run.scheduleId === scheduleId && states.includes(run.state)) finish(run._id, { state: 'canceled' });
   };
-  /** Правило, доступное вызову: расписание бота или своё личное. */
+  /** Только расписания текущего исполнителя, включая бота в фоновом вызове. */
   const ruleFor = (id: string, actor: Person | null) => {
     const rule = rules.get(id);
-    return rule && (!rule.actor || rule.actor.id === actor?.id) ? rule : undefined;
+    return rule?.actor?.id === actor?.id ? rule : undefined;
   };
   const schedulesFor = (actor: Person | null, inJob: boolean) => ({
     create: async (input: Time & { handler: string; args: unknown; as: 'user' | 'bot' }) => {
@@ -167,10 +167,18 @@ export async function memory(dir: string, outside: Outside = {}) {
       actor, db, job, schedules: schedulesFor(actor, inJob), runQuery: inner, runMutation: inner, fetch: outside.fetch, pachca: { bot: { request } },
       app: { id: '1', url: 'https://app.pachca.com/app/1' },
     };
-    if (type !== 'mutation') return handler(ctx, args);
+    // Протокол обработчика возвращает Result, кроме переходов задания. При отказе откатываем мутацию.
+    const invoke = async () => {
+      const result = await handler(ctx, args);
+      if (result instanceof Next || result instanceof Call) return result;
+      const outcome = result as { ok: true; value: unknown } | { ok: false; error: { code: string; message: string } };
+      if (!outcome.ok) throw Object.assign(new Error(outcome.error.message), outcome.error);
+      return outcome.value;
+    };
+    if (type !== 'mutation') return invoke();
     const before = structuredClone({ tables, rules, work });
     try {
-      return await handler(ctx, args);
+      return await invoke();
     } catch (e) {
       ({ tables, rules, work } = before);
       throw e;
@@ -192,8 +200,8 @@ export async function memory(dir: string, outside: Outside = {}) {
     patch('_scheduled', id, { ...end, result: end.result === undefined ? undefined : JSON.stringify(end.result), phase: null, finishedAt: Date.now() });
     const waiting = parent && work.get(parent.run);
     if (!parent || !waiting) return;
-    if (end.state !== 'success' || !parent.field) return finish(parent.run, end);
-    waiting.args = { ...waiting.args, [parent.field]: end.result };
+    if (!parent.field || end.state === 'canceled') return finish(parent.run, end);
+    waiting.args = { ...waiting.args, [parent.field]: end.state === 'success' ? { ok: true, value: end.result } : { ok: false, error: { code: end.errorCode, message: end.error } } };
     waiting.readyAt = Math.max(waiting.readyAt, Date.now());
   }
 

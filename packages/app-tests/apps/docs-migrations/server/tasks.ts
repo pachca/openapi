@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { err, ok, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import schema from "../schema";
 
@@ -12,13 +12,13 @@ export const list = query({
   returns: v.array(v.object({ ...doc(schema, "tasks").fields, priority: v.number() })),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
-    if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!me) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     const tasks = await ctx.db
       .query("tasks")
       .withIndex("by_owner", (q) => q.eq("owner", me))
       .order("desc")
-      .take(100);
-    return tasks.map((task) => ({ ...task, priority: task.priority ?? DEFAULT_PRIORITY }));
+      .take(100).unwrapOr([]);
+    return ok(tasks.map((task) => ({ ...task, priority: task.priority ?? DEFAULT_PRIORITY })));
   },
 });
 
@@ -30,9 +30,9 @@ export const add = mutation({
   returns: v.id("tasks"),
   handler: async (ctx, args) => {
     const me = ctx.actor?.id;
-    if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!me) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     const title = args.title.trim();
-    if (!title) throw new AppError("Введите название", { code: "bad_title", status: 422 });
+    if (!title) return err({ code: "bad_title", status: 422, message: "Введите название" });
     return ctx.db.insert("tasks", { owner: me, title, priority: args.priority ?? DEFAULT_PRIORITY });
   },
 });

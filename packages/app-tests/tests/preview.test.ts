@@ -219,10 +219,10 @@ describe('preview --shots', () => {
     expect(problems('panel')).toContainEqual({ kind: 'sample', name: 'people.hello', message: 'пример сломан' });
   });
 
-  test('аудитории: виджет и экран сотрудника вне аудитории функции это заглушка и отказ not_in_audience, замечание в отчёте', async (ctx) => {
+  test('аудитории: виджет и экран сотрудника вне аудитории функции это заглушка и отказ platform_not_in_audience, замечание в отчёте', async (ctx) => {
     if (!browser) return ctx.skip();
     const d = copy('docs-poll', 'preview-audiences');
-    patch(d, 'server/card.ts', 'import { v } from "@pachca/app-sdk/server";', 'import { audience, v } from "@pachca/app-sdk/server";\n\nexport const voters = audience({ name: "Голосующие", docs: "Кто видит опросы" });');
+    patch(d, 'server/card.ts', 'import { err, ok, v } from "@pachca/app-sdk/server";', 'import { audience, err, ok, v } from "@pachca/app-sdk/server";\n\nexport const voters = audience({ name: "Голосующие", docs: "Кто видит опросы" });');
     patch(d, 'server/card.ts', '  calls: [api.polls.get, api.polls.vote],', '  calls: [api.polls.get, api.polls.vote],\n  audiences: [voters],');
     patch(d, 'server/polls.ts', 'import { audienceOf,', 'import { voters } from "./card";\nimport { audienceOf,');
     patch(d, 'server/polls.ts', 'export const list = query({\n', 'export const list = query({\n  audiences: [voters],\n');
@@ -235,7 +235,7 @@ describe('preview --shots', () => {
     const outside = (n: string) => n.startsWith('снимок как у сотрудника вне аудитории');
     expect(notes('list').some(outside)).toBe(false);
     expect(notes('message').some(outside)).toBe(false);
-    expect(notes('list-outsider')).toContain('снимок как у сотрудника вне аудитории: polls.list открыта аудиториям voters, у сотрудника снимка аудиторий нет, вызов отклонён not_in_audience');
+    expect(notes('list-outsider')).toContain('снимок как у сотрудника вне аудитории: polls.list открыта аудиториям voters, у сотрудника снимка аудиторий нет, вызов отклонён platform_not_in_audience');
     expect(notes('message-vote')).toContain('снимок как у сотрудника вне аудитории: виджет card.poll открыт аудиториям voters, у сотрудника снимка аудиторий нет, в чате на месте виджета заглушка');
     // Заглушка той же высоты, что у виджета: снимок не меньше карточки
     const message = rep.shots.find((s) => s.name === 'message')!.views[0]!;

@@ -14,6 +14,7 @@ const binDir = tmp('cli-bin');
 let api: FakeApi;
 let dir: string;
 const home = tmp('cli-home');
+const jobsWarning = expect.stringContaining('tasks.jobs: чтение _scheduled');
 
 const envOf = (): Record<string, string | undefined> => ({
   PATH: `${binDir}:/usr/bin:/bin`,
@@ -138,7 +139,7 @@ describe('ship', () => {
     const r = await run(['ship', '--json', '--html', 'schema.ts/consent.html']);
     expect(r.code).toBe(4);
     expect(r.stderr).toContain('! Отчёт не записан: E');
-    expect(JSON.parse(r.stdout)).toMatchObject({ status: 'consent_required', html: null, warnings: [expect.stringContaining('Отчёт не записан: E')] });
+    expect(JSON.parse(r.stdout)).toMatchObject({ status: 'consent_required', html: null, warnings: [jobsWarning, expect.stringContaining('Отчёт не записан: E')] });
   });
 
   test('с подтверждением: версия загружена, папка запомнила её номер', async () => {
@@ -150,7 +151,8 @@ describe('ship', () => {
     // изменения базы видны до загрузки, после неё не повторяются
     expect(r.stderr).toMatch(/✔ Права         подтверждены\n[\s\S]*! База          после загрузки:\n    · Таблица tasks создана\n[\s\S]*✔ Загрузка      версия 1 /);
     expect(r.stderr.match(/База  /g)).toHaveLength(1);
-    expect(r.stderr).not.toContain('_scheduled');
+    expect(r.stderr).toContain('tasks.jobs: чтение _scheduled');
+    expect(r.stderr).not.toMatch(/(?:Таблица |Индекс )_scheduled|_scheduled[.]/);
     expect(r.stderr).toContain('  ! Не заданы секреты: ORDERS_SECRET. ');
     expect(r.stderr).toContain('Задать:\n    npx pachca-app secret set ORDERS_SECRET\n');
     expect(stateOf(dir).production).toEqual({ id: app!.id, version: 1 });
@@ -170,7 +172,7 @@ describe('ship', () => {
     expect(JSON.parse(r.stdout)).toEqual({
       status: 'released', exitCode: 0, mode: 'production', app: stateOf(dir).production!.id, web: null, version: 2,
       items: [{ kind: 'bot', text: 'Отправка сообщений', scope: 'messages:create', new: false }],
-      entries: expect.arrayContaining([{ fn: 'tasks.crm', kind: 'webhook', rights: { callers: ['webhook'] } }]), diff: [], migrations: [], queue: [], affected: [], warnings: [],
+      entries: expect.arrayContaining([{ fn: 'tasks.crm', kind: 'webhook', rights: { callers: ['webhook'] } }]), diff: [], migrations: [], queue: [], affected: [], warnings: [jobsWarning],
       approve: null, command: null, html: null, error: null,
     });
     expect(r.stderr).toContain('✔ Отчёт         не нужен, права подтверждены\n');
@@ -446,7 +448,8 @@ describe('ship', () => {
     api.migrations = undefined;
     expect(r.code).toBe(0);
     expect(r.stderr).toMatch(/! База          после загрузки:\n    · Таблица notes создана\n[\s\S]*✔ Загрузка      версия 6 /);
-    expect(r.stderr).not.toContain('_scheduled');
+    expect(r.stderr).toContain('tasks.jobs: чтение _scheduled');
+    expect(r.stderr).not.toMatch(/(?:Таблица |Индекс )_scheduled|_scheduled[.]/);
     expect(stateOf(dir).production!.version).toBe(6);
   });
 
@@ -467,7 +470,7 @@ describe('ship', () => {
     expect(shipped.stderr).toContain('Задать:\n    npx pachca-app secret set ORDERS_SECRET --mode staging\n');
     expect(JSON.parse(shipped.stdout)).toMatchObject({
       status: 'released', mode: 'staging', app: id, version: 1,
-      warnings: [expect.stringMatching(/^Не заданы секреты: ORDERS_SECRET\. .+ Задать:\n {4}npx pachca-app secret set ORDERS_SECRET --mode staging$/)],
+      warnings: [jobsWarning, expect.stringMatching(/^Не заданы секреты: ORDERS_SECRET\. .+ Задать:\n {4}npx pachca-app secret set ORDERS_SECRET --mode staging$/)],
     });
     expect(api.apps.get(id)!.version).toBe(1);
   });
@@ -736,7 +739,7 @@ describe('папка занята', () => {
 
 test('предупреждения check: в выводе, код и загрузка прежние', async () => {
   const warned = copy('tasks', 'cli-warned');
-  patch(warned, 'server/tasks.ts', 'return { total: tasks.length,', 'void fetch("https://api.example.com");\n    return { total: tasks.length,');
+  patch(warned, 'server/tasks.ts', 'return ok({ total: tasks.length,', 'void fetch("https://api.example.com");\n    return ok({ total: tasks.length,');
   const text = /^ +! server\/tasks\.ts:\d+: глобальный fetch на платформе не работает/m;
   const checked = await run(['check'], { cwd: warned });
   expect(checked.code).toBe(0);

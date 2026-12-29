@@ -1,4 +1,4 @@
-import { AppError, audience, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, audience, v } from "@pachca/app-sdk/server";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
@@ -8,7 +8,7 @@ export const managers = audience({ name: "Настройка согласова�
 
 /** Правила согласования. Пока администратор их не задал, отпуск записывается сразу. */
 export async function rulesOf(ctx: Ctx<{ db: { read: ["settings"] } }>) {
-  const row = await ctx.db.query("settings").first();
+  const row = await ctx.db.query("settings").first().unwrapOr(null);
   return { approver: row?.approver };
 }
 
@@ -18,12 +18,13 @@ export const get = query({
   db: { read: ["settings", "people"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const { approver } = await rulesOf(ctx);
     const member = approver && (await membersOf(ctx, [approver])).get(approver);
     // Кнопку «Настройки» экран показывает тем, кто в аудитории: остальным функция всё равно откажет
     const canEdit = ctx.actor?.audiences.includes("managers") ?? false;
-    return { approver: approver && member ? { id: approver, name: member.name, src: member.src } : null, canEdit };
+    return ok({ approver: approver && member ? { id: approver, name: member.name, src: member.src } : null, canEdit });
   },
 });
 
@@ -34,13 +35,20 @@ export const save = mutation({
   audiences: [managers],
   db: { read: ["people"], write: ["settings"] },
   args: { approver: v.union(v.string(), v.null()) },
-  handler: async (ctx, { approver }): Promise<void> => {
-    employee(ctx.actor); // остальное решает аудитория managers у функции
-    if (approver && !(await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", approver)).first())) {
-      throw new AppError("Такого сотрудника нет в пространстве", { code: "bad_approver" });
+  handler: async (ctx, { approver }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error); // остальное решает аудитория managers у функции
+    if (approver && !(await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", approver)).first().unwrapOr(null))) {
+      return err({ code: "bad_approver", message: "Такого сотрудника нет в пространстве" });
     }
-    const row = await ctx.db.query("settings").first();
-    if (row) await ctx.db.patch("settings", row._id, { approver });
-    else await ctx.db.insert("settings", { ...(approver && { approver }) });
+    const row = await ctx.db.query("settings").first().unwrapOr(null);
+    if (row) {
+      const patchResult = await ctx.db.patch("settings", row._id, { approver });
+      if (patchResult.isErr()) return err(patchResult.error);
+    } else {
+      const insertResult = await ctx.db.insert("settings", { ...(approver && { approver }) });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });

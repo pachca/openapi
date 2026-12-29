@@ -1,3 +1,4 @@
+import { ok } from '../src/server.ts';
 // Расписания и исполнитель: кто создаёт правила, чьими правами работает задание, что доходит до платформы.
 import { describe, expect, test, vi } from 'vitest';
 import { artifactProblems, type BuiltApp, type BuiltFunction } from '../src/app.ts';
@@ -101,7 +102,7 @@ test('cron из кода: имя задания, правило времени �
   const bad: [Partial<typeof spec> & Record<string, unknown>, string][] = [
     [{ interval: 60_000 }, 'нужно ровно одно из interval (миллисекунды) и cron (пять полей в UTC)'],
     [{ cron: undefined }, 'нужно ровно одно из interval (миллисекунды) и cron (пять полей в UTC)'],
-    [{ cron: undefined, interval: 0.5 }, 'interval: нужно целое число миллисекунд от 1'],
+    [{ cron: undefined, interval: 0.5 }, 'interval: нужно целое число миллисекунд от 60000'],
     [{ timezone: 'Europe/Moscow' }, 'часового пояса у расписания нет, поля cron в UTC'],
     [{ name: ' ' }, 'нужен name, название правила'],
     [{ name: 'я'.repeat(251) }, 'name больше 500 байт'],
@@ -148,17 +149,17 @@ describe('ctx.schedules в сборке', () => {
   const schedules = (def: Record<string, unknown>, s = raw()) => declaredCtx('m.f', def as Parameters<typeof declaredCtx>[1], { schedules: s }).schedules as Schedules | undefined;
   const input = { name: 'Загрузка', as: 'bot', args: { page: 1 }, delay: 0 };
 
-  test('платформе уходит имя задания, проверенное один раз', () => {
+  test('платформе уходит имя задания, проверенное один раз', async () => {
     const s = raw();
     const ctx = schedules({ kind: 'mutation', schedules: { bot: ['m.step'] } }, s)!;
     let reads = 0;
     const handler = { get _name() { return reads++ ? 'm.other' : 'm.step'; } };
-    expect(ctx.create!({ ...input, handler })).toBe('create');
-    expect(s.create).toHaveBeenCalledWith({ ...input, handler: 'm.step' });
+    expect(await ctx.create!({ ...input, handler })).toMatchObject({value:'create'});
+    expect(s.create).toHaveBeenCalledWith({ ...input, handler: 'm.step' }, undefined);
     ctx.update!('s-1', { ...input, handler: 'm.step', delay: 5000 });
     expect(s.update).toHaveBeenCalledWith('s-1', { ...input, handler: 'm.step', delay: 5000 });
     for (const method of ['pause', 'resume', 'cancel']) {
-      expect(ctx[method]!('s-1')).toBe(method);
+      expect(await ctx[method]!('s-1')).toMatchObject({value: method});
       expect(s[method]).toHaveBeenCalledWith('s-1');
     }
   });
@@ -173,12 +174,12 @@ describe('ctx.schedules в сборке', () => {
         return [(e as { code?: string }).code, (e as Error).message];
       }
     };
-    expect(refused(() => ctx.create!({ ...input, handler: 'm.plan' }))).toEqual(['undeclared', 'm.f: задания m.plan от бота нет в объявлении функции, добавьте schedules: { bot: [internal.m.plan] }']);
+    expect(refused(() => ctx.create!({ ...input, handler: 'm.plan' }))).toEqual(['platform_undeclared', 'm.f: задания m.plan от бота нет в объявлении функции, добавьте schedules: { bot: [internal.m.plan] }']);
     expect(refused(() => ctx.update!('s-1', { ...input, as: 'user', handler: 'm.step' }))).toEqual([
-      'undeclared', 'm.f: задания m.step от сотрудника нет в объявлении функции, добавьте schedules: { user: [internal.m.step] }',
+      'platform_undeclared', 'm.f: задания m.step от сотрудника нет в объявлении функции, добавьте schedules: { user: [internal.m.step] }',
     ]);
-    expect(refused(() => ctx.list!())).toEqual(['undeclared', 'm.f: чтения расписаний нет в объявлении функции, добавьте schedules: { list: true }']);
-    expect(refused(() => ctx.get!('s-1', { _name: 'm.step' }))).toEqual(['undeclared', 'm.f: чтения расписаний нет в объявлении функции, добавьте schedules: { list: true }']);
+    expect(refused(() => ctx.list!())).toEqual(['platform_undeclared', 'm.f: чтения расписаний нет в объявлении функции, добавьте schedules: { list: true }']);
+    expect(refused(() => ctx.get!('s-1', { _name: 'm.step' }))).toEqual(['platform_undeclared', 'm.f: чтения расписаний нет в объявлении функции, добавьте schedules: { list: true }']);
     for (const method of ['create', 'update', 'list', 'get']) expect(s[method], method).not.toHaveBeenCalled();
   });
 
@@ -189,10 +190,10 @@ describe('ctx.schedules в сборке', () => {
     }
   });
 
-  test('get: id и имя задания из ссылки, без ссылки только id', () => {
+  test('get: id и имя задания из ссылки, без ссылки только id', async () => {
     const s = raw();
     const ctx = schedules({ kind: 'query', schedules: { list: true } }, s)!;
-    expect(ctx.get!('s-1', { _name: 'm.step' })).toBe('get');
+    expect(await ctx.get!('s-1', { _name: 'm.step' })).toMatchObject({value:'get'});
     ctx.get!('s-1');
     expect(s.get!.mock.calls).toEqual([['s-1', 'm.step'], ['s-1', undefined]]);
   });
@@ -204,13 +205,13 @@ test('withDeclarations: ссылки в calls и schedules становятся 
   const mutation = withDeclarations('m.plan', { kind: 'mutation', schedules: { user: [ref('m.run')], bot: ['m.step'] }, handler: (ctx: any) => ctx.schedules.create({ as: 'user', handler: ref('m.run') }) });
   expect(mutation.schedules).toEqual({ user: ['m.run'], bot: ['m.step'] });
   await mutation.handler({ schedules: s }, {});
-  expect(s.create).toHaveBeenCalledWith({ as: 'user', handler: 'm.run' });
+  expect(s.create).toHaveBeenCalledWith({ as: 'user', handler: 'm.run' }, undefined);
   const job = withDeclarations('m.run', {
     kind: 'job', type: 'action', calls: [ref('m.get')], handler: () => null,
-    steps: { save: { type: 'mutation', calls: [ref('m.step')], db: { write: ['notes'] }, handler: (ctx: any) => Object.keys(ctx).sort() } },
+    steps: { save: { type: 'mutation', calls: [ref('m.step')], db: { write: ['notes'] }, handler: (ctx: any) => ok(Object.keys(ctx).sort()) } },
   }) as unknown as { calls: string[]; steps: Record<string, { calls: string[]; handler: (ctx: object, args: object) => unknown }> };
   expect([job.calls, job.steps.save!.calls]).toEqual([['m.get'], ['m.step']]);
   // У шага свои права, входа они не касаются
-  expect(await job.steps.save!.handler({ db: { insert: vi.fn() }, runQuery: vi.fn(), fetch: vi.fn(), job: {}, schedules: raw() }, {})).toEqual(['actor', 'app', 'db', 'job', 'schedules']);
+  expect(await job.steps.save!.handler({ db: { insert: vi.fn() }, runQuery: vi.fn(), fetch: vi.fn(), job: {}, schedules: raw() }, {})).toEqual({ok:true,value:['actor', 'app', 'db', 'job', 'schedules']});
 });
 const raw = () => ({ pause: vi.fn(), cancel: vi.fn() });

@@ -1,4 +1,4 @@
-import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, v, type Doc, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { query, mutation, type Ctx } from "../_generated/server";
 import type schema from "../schema";
@@ -12,10 +12,10 @@ type Task = Doc<typeof schema, "tasks">;
 /** Правят, переносят и удаляют задачу её автор и исполнитель, они же отмечают пункты чек-листа. */
 const canChange = (task: Task, userId: string) => task.author === userId || task.assignee === userId;
 
-async function found(ctx: Ctx<{ db: { read: ["tasks"] } }>, id: Task["_id"]): Promise<Task> {
-  const task = await ctx.db.get("tasks", id);
-  if (!task) throw new AppError("Задачу уже удалили", { code: "not_found", status: 404 });
-  return task;
+async function found(ctx: Ctx<{ db: { read: ["tasks"] } }>, id: Task["_id"]): Promise<Result<Task, AppFailure>> {
+  const task = await ctx.db.get("tasks", id).unwrapOr(null);
+  if (!task) return err({ code: "not_found", status: 404, message: "Задачу уже удалили" });
+  return ok(task);
 }
 
 /** Доска целиком: из последней колонки сто недавно законченных, из остальных до пятисот. */
@@ -25,13 +25,14 @@ export const board = query({
   db: { read: ["tasks", "people"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const columns = await Promise.all(
-      Object.keys(COLUMNS).map((status) => ctx.db.query("tasks").withIndex("by_status", (q) => q.eq("status", status)).order("desc").take(status === LAST_COLUMN ? 100 : 500))
+      Object.keys(COLUMNS).map((status) => ctx.db.query("tasks").withIndex("by_status", (q) => q.eq("status", status)).order("desc").take(status === LAST_COLUMN ? 100 : 500).unwrapOr([]))
     );
     const tasks = columns.flat();
     const members = await membersOf(ctx, tasks.flatMap((t) => (t.assignee ? [t.assignee] : [])));
-    return tasks.map((t) => ({ ...t, assigneeName: t.assignee && members.get(t.assignee)!.name, assigneePhoto: t.assignee && members.get(t.assignee)!.src }));
+    return ok(tasks.map((t) => ({ ...t, assigneeName: t.assignee && members.get(t.assignee)!.name, assigneePhoto: t.assignee && members.get(t.assignee)!.src })));
   },
 });
 
@@ -42,12 +43,14 @@ export const get = query({
   db: { read: ["tasks", "checks", "people"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, { id }) => {
-    const me = employee(ctx.actor);
-    const task = await ctx.db.get("tasks", id);
-    if (!task) return null;
-    const checks = await ctx.db.query("checks").withIndex("by_task", (q) => q.eq("task", id)).take(LIMITS.checks);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const task = await ctx.db.get("tasks", id).unwrapOr(null);
+    if (!task) return ok(null);
+    const checks = await ctx.db.query("checks").withIndex("by_task", (q) => q.eq("task", id)).take(LIMITS.checks).unwrapOr([]);
     const members = await membersOf(ctx, [task.author, ...(task.assignee ? [task.assignee] : [])]);
-    return {
+    return ok({
       ...task,
       authorName: members.get(task.author)!.name,
       authorPhoto: members.get(task.author)!.src,
@@ -55,7 +58,7 @@ export const get = query({
       assigneePhoto: task.assignee && members.get(task.assignee)!.src,
       checklist: checks.map((c) => ({ id: c._id, text: c.text, done: c.done })),
       canChange: canChange(task, me.id),
-    };
+    });
   },
 });
 
@@ -65,10 +68,10 @@ export const byId = query({
   db: { read: ["tasks", "people"] },
   args: { id: v.id("tasks") },
   handler: async (ctx, { id }) => {
-    const task = await ctx.db.get("tasks", id);
-    if (!task) return null;
+    const task = await ctx.db.get("tasks", id).unwrapOr(null);
+    if (!task) return ok(null);
     const members = await membersOf(ctx, [task.author, ...(task.assignee ? [task.assignee] : [])]);
-    return { ...task, authorName: members.get(task.author)!.name, assigneeName: task.assignee && members.get(task.assignee)!.name };
+    return ok({ ...task, authorName: members.get(task.author)!.name, assigneeName: task.assignee && members.get(task.assignee)!.name });
   },
 });
 
@@ -88,13 +91,13 @@ function checked(args: { title: string; text?: string; project: string; urgent: 
   const title = args.title.trim();
   const text = args.text?.trim() || undefined;
   const checklist = args.checklist.map((c) => ({ id: c.id, text: c.text.trim() })).filter((c) => c.text);
-  if (!title || title.length > LIMITS.title) throw new AppError(`Название от 1 до ${LIMITS.title} символов`, { code: "bad_title" });
-  if (text && text.length > LIMITS.text) throw new AppError(`Описание до ${LIMITS.text} символов`, { code: "bad_text" });
-  if (!Object.hasOwn(PROJECTS, args.project)) throw new AppError("Выберите проект", { code: "bad_project" });
-  if (args.dueOn && !isDate(args.dueOn)) throw new AppError("Срок указан неверно", { code: "bad_due" });
-  if (checklist.length > LIMITS.checks) throw new AppError(`В чек-листе до ${LIMITS.checks} пунктов`, { code: "bad_checklist" });
-  if (checklist.some((c) => c.text.length > LIMITS.check)) throw new AppError(`Пункт чек-листа до ${LIMITS.check} символов`, { code: "bad_checklist" });
-  return { task: { title, text, project: args.project, urgent: args.urgent, dueOn: args.dueOn || undefined, assignee: args.assignee || undefined }, checklist };
+  if (!title || title.length > LIMITS.title) return err({ code: "bad_title", message: `Название от 1 до ${LIMITS.title} символов` });
+  if (text && text.length > LIMITS.text) return err({ code: "bad_text", message: `Описание до ${LIMITS.text} символов` });
+  if (!Object.hasOwn(PROJECTS, args.project)) return err({ code: "bad_project", message: "Выберите проект" });
+  if (args.dueOn && !isDate(args.dueOn)) return err({ code: "bad_due", message: "Срок указан неверно" });
+  if (checklist.length > LIMITS.checks) return err({ code: "bad_checklist", message: `В чек-листе до ${LIMITS.checks} пунктов` });
+  if (checklist.some((c) => c.text.length > LIMITS.check)) return err({ code: "bad_checklist", message: `Пункт чек-листа до ${LIMITS.check} символов` });
+  return ok({ task: { title, text, project: args.project, urgent: args.urgent, dueOn: args.dueOn || undefined, assignee: args.assignee || undefined }, checklist });
 }
 
 export const create = mutation({
@@ -104,12 +107,16 @@ export const create = mutation({
   schedules: { bot: [internal.notify.assigned] },
   args: { ...fields, status: v.optional(v.string()) }, // колонка, куда добавили задачу с доски
   handler: async (ctx, args) => {
-    const me = employee(ctx.actor);
-    const { task, checklist } = checked(args);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const checkedResult = checked(args);
+    if (checkedResult.isErr()) return err(checkedResult.error);
+    const { task, checklist } = checkedResult.value;
     const status = args.status ?? FIRST_COLUMN;
-    if (!(status in COLUMNS)) throw new AppError("Такой колонки нет", { code: "bad_status" });
-    const last = await ctx.db.query("tasks").order("desc").first();
-    const id = await ctx.db.insert("tasks", {
+    if (!(status in COLUMNS)) return err({ code: "bad_status", message: "Такой колонки нет" });
+    const last = await ctx.db.query("tasks").order("desc").first().unwrapOr(null);
+    const idResult = await ctx.db.insert("tasks", {
       ...task,
       number: (last?.number ?? 0) + 1,
       status,
@@ -119,9 +126,17 @@ export const create = mutation({
       checked: 0,
       comments: 0,
     });
-    for (const [order, { text }] of checklist.entries()) await ctx.db.insert("checks", { task: id, text, done: false, order });
-    if (task.assignee && task.assignee !== me.id) await ctx.schedules.create({ name: "Сообщить исполнителю о задаче", as: "bot", handler: internal.notify.assigned, args: { id }, delay: 0 });
-    return id;
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    for (const [order, { text }] of checklist.entries()) {
+      const insertResult = await ctx.db.insert("checks", { task: id, text, done: false, order });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    if (task.assignee && task.assignee !== me.id) {
+      const createResult = await ctx.schedules.create({ name: "Сообщить исполнителю о задаче", as: "bot", handler: internal.notify.assigned, args: { id }, delay: 0 });
+      if (createResult.isErr()) return err(createResult.error);
+    }
+    return ok(id);
   },
 });
 
@@ -131,25 +146,38 @@ export const update = mutation({
   db: { write: ["tasks", "checks"] },
   schedules: { bot: [internal.notify.assigned] },
   args: { id: v.id("tasks"), ...fields },
-  handler: async (ctx, { id, ...args }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const before = await found(ctx, id);
-    if (!canChange(before, me.id)) throw new AppError("Задачу меняют её автор и исполнитель", { code: "forbidden", status: 403 });
-    const { task, checklist } = checked(args);
+  handler: async (ctx, { id, ...args }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const beforeResult = await found(ctx, id);
+    if (beforeResult.isErr()) return err(beforeResult.error);
+    const before = beforeResult.value;
+    if (!canChange(before, me.id)) return err({ code: "forbidden", status: 403, message: "Задачу меняют её автор и исполнитель" });
+    const checkedResult = checked(args);
+    if (checkedResult.isErr()) return err(checkedResult.error);
+    const { task, checklist } = checkedResult.value;
     // Прежний пункт правится на месте и остаётся отмеченным, убранные удаляются, новые добавляются
-    const old = new Map((await ctx.db.query("checks").withIndex("by_task", (q) => q.eq("task", id)).take(LIMITS.checks)).map((c) => [c._id, c]));
+    const old = new Map((await ctx.db.query("checks").withIndex("by_task", (q) => q.eq("task", id)).take(LIMITS.checks).unwrapOr([])).map((c) => [c._id, c]));
     let checkedCount = 0;
     for (const [order, { id: checkId, text }] of checklist.entries()) {
       const was = checkId === undefined ? undefined : old.get(checkId);
       if (was) {
         old.delete(was._id);
         checkedCount += was.done ? 1 : 0;
-        await ctx.db.patch("checks", was._id, { text, order });
-      } else await ctx.db.insert("checks", { task: id, text, done: false, order });
+        const patchResult = await ctx.db.patch("checks", was._id, { text, order });
+        if (patchResult.isErr()) return err(patchResult.error);
+      } else {
+        const insertResult = await ctx.db.insert("checks", { task: id, text, done: false, order });
+        if (insertResult.isErr()) return err(insertResult.error);
+      }
     }
-    for (const gone of old.values()) await ctx.db.delete("checks", gone._id);
+    for (const gone of old.values()) {
+      const deleteResult = await ctx.db.delete("checks", gone._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
     // Пустое необязательное поле очищает только null
-    await ctx.db.patch("tasks", id, {
+    const patchResult2 = await ctx.db.patch("tasks", id, {
       ...task,
       text: task.text ?? null,
       dueOn: task.dueOn ?? null,
@@ -157,7 +185,12 @@ export const update = mutation({
       checks: checklist.length,
       checked: checkedCount,
     });
-    if (task.assignee && task.assignee !== before.assignee && task.assignee !== me.id) await ctx.schedules.create({ name: "Сообщить исполнителю о задаче", as: "bot", handler: internal.notify.assigned, args: { id }, delay: 0 });
+    if (patchResult2.isErr()) return err(patchResult2.error);
+    if (task.assignee && task.assignee !== before.assignee && task.assignee !== me.id) {
+      const createResult = await ctx.schedules.create({ name: "Сообщить исполнителю о задаче", as: "bot", handler: internal.notify.assigned, args: { id }, delay: 0 });
+      if (createResult.isErr()) return err(createResult.error);
+    }
+    return ok();
   },
 });
 
@@ -168,14 +201,23 @@ export const take = mutation({
   db: { write: ["tasks"] },
   schedules: { bot: [internal.notify.taken] },
   args: { id: v.id("tasks") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const task = await found(ctx, id);
-    if (task.assignee === me.id) return;
-    if (task.assignee) throw new AppError("Задачу уже взял другой сотрудник", { code: "taken", status: 409 });
-    if (task.status === LAST_COLUMN) throw new AppError("Задача уже готова", { code: "done", status: 409 });
-    await ctx.db.patch("tasks", id, { assignee: me.id, status: DOING });
-    if (task.author !== me.id) await ctx.schedules.create({ name: "Сообщить автору, что задачу взяли", as: "bot", handler: internal.notify.taken, args: { id }, delay: 0 });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const taskResult = await found(ctx, id);
+    if (taskResult.isErr()) return err(taskResult.error);
+    const task = taskResult.value;
+    if (task.assignee === me.id) return ok();
+    if (task.assignee) return err({ code: "taken", status: 409, message: "Задачу уже взял другой сотрудник" });
+    if (task.status === LAST_COLUMN) return err({ code: "done", status: 409, message: "Задача уже готова" });
+    const patchResult = await ctx.db.patch("tasks", id, { assignee: me.id, status: DOING });
+    if (patchResult.isErr()) return err(patchResult.error);
+    if (task.author !== me.id) {
+      const createResult = await ctx.schedules.create({ name: "Сообщить автору, что задачу взяли", as: "bot", handler: internal.notify.taken, args: { id }, delay: 0 });
+      if (createResult.isErr()) return err(createResult.error);
+    }
+    return ok();
   },
 });
 
@@ -185,13 +227,19 @@ export const move = mutation({
   callers: { ui: true },
   db: { write: ["tasks"] },
   args: { id: v.id("tasks"), status: v.string() },
-  handler: async (ctx, { id, status }): Promise<void> => {
-    const me = employee(ctx.actor);
-    if (!Object.hasOwn(COLUMNS, status)) throw new AppError("Такой колонки нет", { code: "bad_status" });
-    const task = await found(ctx, id);
-    if (!canChange(task, me.id)) throw new AppError("Задачу переносят её автор и исполнитель", { code: "forbidden", status: 403 });
-    if (task.status === status) return;
-    await ctx.db.patch("tasks", id, { status, doneOn: status === LAST_COLUMN ? today() : null });
+  handler: async (ctx, { id, status }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    if (!Object.hasOwn(COLUMNS, status)) return err({ code: "bad_status", message: "Такой колонки нет" });
+    const taskResult = await found(ctx, id);
+    if (taskResult.isErr()) return err(taskResult.error);
+    const task = taskResult.value;
+    if (!canChange(task, me.id)) return err({ code: "forbidden", status: 403, message: "Задачу переносят её автор и исполнитель" });
+    if (task.status === status) return ok();
+    const patchResult = await ctx.db.patch("tasks", id, { status, doneOn: status === LAST_COLUMN ? today() : null });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -200,15 +248,22 @@ export const check = mutation({
   callers: { ui: true },
   db: { write: ["tasks", "checks"] },
   args: { id: v.id("checks"), done: v.boolean() },
-  handler: async (ctx, { id, done }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const item = await ctx.db.get("checks", id);
-    if (!item) throw new AppError("Пункт уже убрали из чек-листа", { code: "not_found", status: 404 });
-    const task = await found(ctx, item.task);
-    if (!canChange(task, me.id)) throw new AppError("Пункты отмечают автор и исполнитель задачи", { code: "forbidden", status: 403 });
-    if (item.done === done) return;
-    await ctx.db.patch("checks", id, { done });
-    await ctx.db.patch("tasks", task._id, { checked: task.checked + (done ? 1 : -1) });
+  handler: async (ctx, { id, done }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const item = await ctx.db.get("checks", id).unwrapOr(null);
+    if (!item) return err({ code: "not_found", status: 404, message: "Пункт уже убрали из чек-листа" });
+    const taskResult = await found(ctx, item.task);
+    if (taskResult.isErr()) return err(taskResult.error);
+    const task = taskResult.value;
+    if (!canChange(task, me.id)) return err({ code: "forbidden", status: 403, message: "Пункты отмечают автор и исполнитель задачи" });
+    if (item.done === done) return ok();
+    const patchResult = await ctx.db.patch("checks", id, { done });
+    if (patchResult.isErr()) return err(patchResult.error);
+    const patchResult2 = await ctx.db.patch("tasks", task._id, { checked: task.checked + (done ? 1 : -1) });
+    if (patchResult2.isErr()) return err(patchResult2.error);
+    return ok();
   },
 });
 
@@ -217,14 +272,24 @@ export const remove = mutation({
   callers: { ui: true },
   db: { write: ["tasks", "checks", "comments"] },
   args: { id: v.id("tasks") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const task = await ctx.db.get("tasks", id);
-    if (!task) return;
-    if (!canChange(task, me.id)) throw new AppError("Задачу удаляют её автор и исполнитель", { code: "forbidden", status: 403 });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const task = await ctx.db.get("tasks", id).unwrapOr(null);
+    if (!task) return ok();
+    if (!canChange(task, me.id)) return err({ code: "forbidden", status: 403, message: "Задачу удаляют её автор и исполнитель" });
     // Пункты и комментарии ссылаются на задачу: сначала они, иначе удаление откажет
-    for (const c of await ctx.db.query("checks").withIndex("by_task", (q) => q.eq("task", id)).take(LIMITS.checks)) await ctx.db.delete("checks", c._id);
-    for (const c of await ctx.db.query("comments").withIndex("by_task", (q) => q.eq("task", id)).collect()) await ctx.db.delete("comments", c._id);
-    await ctx.db.delete("tasks", id);
+    for (const c of await ctx.db.query("checks").withIndex("by_task", (q) => q.eq("task", id)).take(LIMITS.checks).unwrapOr([])) {
+      const deleteResult = await ctx.db.delete("checks", c._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    for (const c of await ctx.db.query("comments").withIndex("by_task", (q) => q.eq("task", id)).collect().unwrapOr([])) {
+      const deleteResult2 = await ctx.db.delete("comments", c._id);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
+    }
+    const deleteResult3 = await ctx.db.delete("tasks", id);
+    if (deleteResult3.isErr()) return err(deleteResult3.error);
+    return ok();
   },
 });

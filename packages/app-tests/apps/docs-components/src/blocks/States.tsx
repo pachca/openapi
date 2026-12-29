@@ -1,10 +1,10 @@
 import { Banner, Button, Empty, ErrorScreen, Grid, Heading, List, Stack, toast } from "@pachca/app-react/ui";
 
 /**
- * Четыре состояния экрана кроме данных. Загрузка: `undefined` от `useQuery` уходит в список, таблицу, доску, график или
+ * Четыре состояния экрана кроме данных. Загрузка: `items?.value` от `useQuery` уходит в список, таблицу, доску, график или
  * календарь как есть, заготовки они рисуют сами. Пусто: `empty` списка или таблицы говорит, что сделать первым. Ошибка:
- * `ErrorScreen` стоит в `defaultErrorComponent` роутера, вкладки остаются. Нет прав: `Empty` с замком на месте экрана, а
- * то, что остаётся на экране надолго, говорит `Banner`.
+ * после хуков `if (items && items.isErr()) return <ErrorScreen error={items.error} />`, вкладки остаются. Нет прав: `Empty` с
+ * замком на месте экрана, а то, что остаётся на экране надолго, говорит `Banner`.
  */
 export function States() {
   return (

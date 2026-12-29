@@ -207,8 +207,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - Необязательное поле очищает только `null`: `ctx.db.patch("notes", id, { note: null })`. `undefined` и пропущенное поле оставляют
   прежнее значение.
 - Проверяемая ссылка `v.ref("таблица")`: тип тот же `Id<"таблица">`, но платформа следит, чтобы документ существовал.
-  `insert` и `patch` с несуществующим документом отказывают кодом `ref_missing` (422), `delete` документа, на который ссылается
-  поле `v.ref`, отказывает кодом `ref_in_use` (409): сначала удалите или поменяйте ссылающиеся документы той же мутацией.
+  `insert` и `patch` с несуществующим документом отказывают кодом `platform_ref_missing` (422), `delete` документа, на который ссылается
+  поле `v.ref`, отказывает кодом `platform_ref_in_use` (409): сначала удалите или поменяйте ссылающиеся документы той же мутацией.
   `v.id` существование не проверяет. В аргументах функций `v.ref` проверяется как `v.id`. Ссылаться на `_scheduled` нельзя.
 - Служебные поля `_id` (тип `Id<"таблица">`) и `_creationTime` добавляет платформа.
 - Индекс: `.index("имя", ["поле1", "поле2"])`. Запрос с индексом принимает равенства по началу списка полей и по порядку:
@@ -249,7 +249,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 прямо в `server/` (имя латиницей с буквы, без `_` в начале), подпапки годятся для общего кода.
 
 Каждая функция объявляет рядом с `handler`, что ей можно, литералами прямо в объекте функции. Чего нет в объявлениях, того нет в
-`ctx` (не компилируется), а обёртка в сборке отказывает кодом `undeclared` или `bad_url`, даже если типы обошли. Из объявлений всех
+`ctx` (не компилируется), а обёртка в сборке отказывает кодом `platform_undeclared` или `platform_bad_url`, даже если типы обошли. Из объявлений всех
 функций складывается список прав, который подтверждает человек. Подробно: https://dev.pachca.com/guides/apps/declarations.md.
 
     export const remind = action({
@@ -319,7 +319,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   параллельно: если за время мутации данные поменяла другая, платформа откатывает её и выполняет заново (до 8 попыток, потом
   клиент получит `platform_conflict`). Поэтому мутация зависит только от аргументов и базы: `Date.now()` и `new Date()` дают время начала
   попытки (одно на мутацию, с ним же пишется `_creationTime`), `Math.random()` годится для простых случайных значений, а
-  `crypto.getRandomValues` и `crypto.randomUUID` бросают `nondeterministic`: ключ или токен создайте в действии и передайте
+  `crypto.getRandomValues` и `crypto.randomUUID` бросают `platform_nondeterministic`: ключ или токен создайте в действии и передайте
   аргументом. Ловить ошибку конфликта незачем: попытка всё равно перезапустится.
 - Переменные модуля в `server/` не хранилище. Их видят одновременные вызовы разных сотрудников, а значение пропадает после простоя
   и новой версии. Общее и кэш ответа сервиса держите в таблице. Готовый код кэша со сроком, счётчика за час, блокировки записи,
@@ -327,8 +327,10 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - `action`: нет доступа к базе. Есть `ctx.fetch` (только хосты из `fetch` функции, https), `ctx.pachca.bot` и `ctx.pachca.user`
   (по `pachca` функции, см. ниже), `ctx.runQuery` и `ctx.runMutation` (с `calls`). Глобальный `fetch` наружу не ходит.
   Тело `ctx.fetch` это строка, байты, `Blob`, `FormData` или `URLSearchParams`, ответ приходит целиком: `text()`, `json()`,
-  `arrayBuffer()`, `blob()`. Модели зовите через AI SDK (`ai`, `@ai-sdk/openai-compatible`): в `createOpenAICompatible` передайте
-  адаптер `fetch`, который проверяет результат `ctx.fetch` и возвращает `Response`, ключ добавит подключение, `generateText` работает, `streamText` нет.
+  `arrayBuffer()`, `blob()`. Весь обмен укладывается в пять секунд обработчика, поэтому модель и другой долгий сервис зовите из `job`
+  через `ctx.job.call(http.fetch, …)` (см. ниже). AI SDK (`ai`, `@ai-sdk/openai-compatible`) ходит через `ctx.fetch` с тем же
+  сроком и годится только для заведомо коротких ответов: в `createOpenAICompatible` передайте адаптер `fetch`, который проверяет
+  результат `ctx.fetch` и возвращает `Response`, ключ добавит подключение, `generateText` работает, `streamText` нет.
 - `ctx.pachca.bot` от бота приложения, `ctx.pachca.user` от имени сотрудника после его согласия. Методы с типами и JSDoc (описание,
   скоуп) в установленном `@pachca/app-sdk`: `ctx.pachca.<раздел>.<метод>`, имена как в `@pachca/sdk`. Аргументы как в API, один
   объект `{ path, query, body }` в camelCase (SDK переводит в snake_case и обратно). Ответ как в API, целиком: `{ data }`, у списков
@@ -360,30 +362,30 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   имени, у заданий бота `null`. `return err({ code, message: "текст" })` доходит до клиента кодом и текстом, другая ошибка получает
   `platform_job_failed` без подробностей (они в журнале).
   ```ts
+  // server/mail.ts
   export const send = job({
     docs: "Отправляет письмо в офис и запоминает его номер",
     type: "action",
     callers: { ui: true },
     fetch: ["api.mail.example"],
     args: { text: v.string() },
-    returns: v.null(),
-    handler: async (ctx, { text }) => {
-      const response = await ctx.fetch("https://api.mail.example/send", { method: "POST", body: JSON.stringify({ to: "office@mail.example", text }) });
-      if (response.isErr()) return err(response.error);
-      const res = response.value;
-      if (!res.ok) return err({ code: "mail_rejected", message: "Почта не приняла письмо" });
-      return ctx.job.next("save", { text, mail: ((await res.json()) as { id: string }).id });
-    },
+    returns: v.id("letters"),
+    handler: async (ctx, { text }) =>
+      ctx.job.next("save", {
+        text,
+        reply: ctx.job.call(http.fetch, { url: "https://api.mail.example/send", method: "POST", body: JSON.stringify({ to: "office@mail.example", text }) }),
+      }),
     steps: {
       save: {
-        docs: "Записывает отправленное письмо",
+        docs: "Проверяет ответ почты и записывает письмо",
         type: "mutation",
         db: { write: ["letters"] },
-        args: { text: v.string(), mail: v.string() },
-        handler: async (ctx, letter) => {
-          const saved = await ctx.db.insert("letters", letter);
-          if (saved.isErr()) return err(saved.error);
-          return ok();
+        args: { text: v.string(), reply: v.result(v.fetchResponse()) },
+        handler: async (ctx, { text, reply }) => {
+          if (reply.isErr()) return err(reply.error); // ответа нет: сеть или срок
+          if (!reply.value.ok) return err({ code: "mail_rejected", message: "Почта не приняла письмо" });
+          const { id } = (await reply.value.json()) as { id: string };
+          return ctx.db.insert("letters", { text, mail: id });
         },
       },
     },
@@ -396,9 +398,14 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   аргументов `next` отдаёт итог шагу: `ctx.job.next("save", { month, total: ctx.job.call(internal.reports.collect, { month }) })`. Для этого поля объявите `total: v.result(v.number())` и проверьте `total.isErr()` перед чтением `total.value`. Весь
   запуск с шагами, задержками и вложенными заданиями укладывается в 10 минут, крайний срок в `ctx.job.deadline`, ещё в `ctx.job` есть
   `id`, `step`, `attempt` и `scheduledAt`. Подробно: https://dev.pachca.com/guides/apps/jobs.md.
-- Каждый обработчик, включая шаг задания, работает до пяти секунд. Для долгого HTTP в `job` верните `ctx.job.next("receive", { reply: ctx.job.call(http.fetch, request) })`.
-  Импортируйте `http` из `@pachca/app-sdk/server`. Отправляющий шаг объявляет хост в `fetch`, принимающий задаёт `reply: v.result(v.fetchResponse())`. Проверьте `reply.isErr()`, затем `reply.value.ok`.
-  Запрос и ответ до 2 МиБ каждый. Срок по умолчанию равен остатку запуска, его можно сократить через `request.timeout` в миллисекундах.
+- Каждый обработчик, включая шаг задания, работает до пяти секунд, а `ctx.job.call(http.fetch, request)` ждёт ответ между шагами, как в
+  примере выше. `http` импортируют из `@pachca/app-sdk/server`, хост в `fetch` объявляет шаг, который отправляет запрос. Запрос и
+  ответ до 2 МиБ каждый. Срок по умолчанию равен остатку запуска, его можно сократить через `request.timeout` в миллисекундах.
+  Агент с несколькими обращениями к модели это шаг, который возвращает сам себя: счётчик обращений держите в его аргументах и
+  ограничьте.
+- Большие вложения Пачки сохраняйте в `job` по одному на шаг: `ctx.job.next("attach", { file: ctx.job.call(ctx.pachca.user.saveFile, { id }) })`,
+  у шага `file: v.result(v.object({ id: v.file(), name: v.string(), size: v.number(), contentType: v.string() }))`. Так же
+  `ctx.job.call(ctx.pachca.bot.uploadFile, id)` отправляет в Пачку файл приложения.
 - Фронт запускает задание хуком `useJob(api.mail.send)`: `start(args)`, живой `state` (`starting`, `pending`, `running`, `success`,
   `failed`, `canceled`, `missing` для отсутствующей записи), `step` и `phase` (`running`, `ready`, `waiting`), `result`, `error` (`{ code, message }`) и `cancel()`. Видит и
   отменяет задание только запустивший: следующий шаг уже не начнётся, сделанное остаётся. Номер хук помнит в `localStorage`: после
@@ -473,18 +480,25 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 - Данные и действия другого приложения Пачки берите вызовом его функции, а не копией и не `ctx.fetch`. Его автор открывает функцию
   полем `callers: { api: true }`. В корне проекта создайте `apps.ts` с id из ссылки на приложение.
   ```ts
+  // apps.ts
   import { app } from "@pachca/app-sdk/server";
   export const reportsApp = app({ id: "lzvwvexo2ccq" });
   ```
-  Объявите доступ в серверной функции и вызывайте метод одним выражением.
+  Объявите доступ в `apps` функции и вызывайте метод одним выражением.
   ```ts
+  // server/sales.ts
   import { reportsApp } from "../apps";
-  // apps: { user: [reportsApp.sales.month], bot: [reportsApp.sales.refresh] } в объявлении функции
-  const sales = await ctx.apps(reportsApp).user.sales.month({ month });
-  if (sales.isErr()) return err(sales.error);
-  const { total } = sales.value;
-  const refresh = await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
-  if (refresh.isErr()) return err(refresh.error);
+  export const show = action({
+    docs: "Просит загрузить продажи за день и показывает их за месяц",
+    callers: { ui: true },
+    apps: { user: [reportsApp.sales.month], bot: [reportsApp.sales.refresh] },
+    args: { month: v.string(), day: v.string() },
+    handler: async (ctx, { month, day }) => {
+      const refresh = await ctx.apps(reportsApp).bot.sales.refresh({ day }, { idempotencyKey: `sales:${day}` });
+      if (refresh.isErr()) return err(refresh.error);
+      return ctx.apps(reportsApp).user.sales.month({ month });
+    },
+  });
   ```
   `user` от имени сотрудника, который вызвал функцию, `bot` от бота вашего приложения. Права проверяет то приложение на каждом вызове:
   сотруднику или боту должны быть открыты оно само и аудитории функции. Боту доступ дают поимённо: объявите вызов и выполните
@@ -493,12 +507,12 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   Задание другого приложения из `job` ждут вложенным вызовом, `return ctx.job.call(ctx.apps(reportsApp).bot.reports.build, { day })`, и
   получают его результат. Вне `job` бот только запускает его и получает номер. Отказ это `AppCallError` из `@pachca/app-sdk/server` (`code`, `status`, `app`, `fn`, `appUrl`), его код доступен в `result.error.code`. При расширении прав запросите согласие в исходном приложении. Если результат внешнего вызова неизвестен, повтор
   делайте с тем же `idempotencyKey`, он действует 10 минут, а «раз в день» обеспечивает само вызываемое приложение своей записью.
-  Расписание держите в одном из двух приложений. Вызов длится до 5 секунд, вернуться по кругу в функцию, которая ещё ждёт ответа, нельзя (`call_cycle`), адреса
+  Расписание держите в одном из двух приложений. Вызов длится до 5 секунд, вернуться по кругу в функцию, которая ещё ждёт ответа, нельзя (`platform_call_cycle`), адреса
   файлов другого приложения на вашем экране не откроются.
   `check`, `build`, `preview` и `ship` загружают контракты и обновляют типы до проверки кода. Без сети первые три команды могут
   взять контракты из `_generated` для того же режима и id. Для публикации всегда нужен доступ к API. При необходимости выбирайте id
   через `import.meta.env.MODE` в `apps.ts`. Если другое приложение изменило функцию так, что ваш код ей не подходит, вызов отвечает
-  `contract_changed`, а `check` показывает, где: поправьте код и загрузите версию. Подробно в https://dev.pachca.com/guides/apps/app-calls.md.
+  `platform_contract_changed`, а `check` показывает, где: поправьте код и загрузите версию. Подробно в https://dev.pachca.com/guides/apps/app-calls.md.
 - `ctx.app` это `{ id, url }` приложения, где выполняется функция, и в заданиях, и в вебхуках: id в Пачке и ссылка, которая его
   открывает (кнопка в сообщении бота). Код у копии и рабочего приложения один: id и ссылку в нём не пишите.
 - `ctx.actor` это `{ id, role, audiences, via }` сотрудника Пачки (`role`: `owner`, `admin`, `user`, `multi_guest`, `guest`;
@@ -531,7 +545,7 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   `pachca.query` адрес не обновит. Картинки отдаются inline, остальное как
   attachment, SVG и HTML не исполняются.
 - Скачать файл: `query` проверяет право и отдаёт `ctx.files.url(id, { download: true })`, экран по нажатию зовёт
-  `pachca.download(await pachca.query(api.<модуль>.fileUrl, { id }))`. Файл, собранный на экране (CSV, Excel через `write-excel-file`): функция загрузки с
+  `const url = await pachca.query(api.<модуль>.fileUrl, { id })`, при `url.isErr()` возвращает `url`, иначе `pachca.download(url.value)`. Файл, собранный на экране (CSV, Excel через `write-excel-file`): функция загрузки с
   `ctx.files.generateUploadUrl({ ...args, temporary: true })` и `pachca.download(api.<модуль>.export, blob, { filename })`, временный
   файл живёт час. `<a href>` и `window.open` на `/_files` во фрейме не скачивают.
 - PDF: ни `Lightbox`, ни браузер во фрейме его не показывают, обычно хватает скачивания. Нужно видеть прямо на экране:
@@ -541,7 +555,8 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   Сборка вырастет примерно на 2 МБ из 10.
 - `ctx.files.url`, `metadata` и `delete` владельца не проверяют: сначала найдите документ с файлом и проверьте право.
 - Удаляя документ, зовите `ctx.files.delete(id)`: ссылки платформа не считает, а файлы занимают квоту пространства. Файл до 10 МБ.
-- Ошибки: `platform_file_too_large` 413, `quota_exceeded` 422, `rate_limited` 429, `file_invalid` 422, `bad_filename` 422, `files_disabled` 503.
+- Ошибки: `platform_file_too_large` 413, `platform_quota_exceeded` 422, `platform_rate_limited` 429,
+  `platform_file_invalid` 422, `platform_bad_filename` 422, `platform_files_disabled` 503.
 
 ## Фронт (`src/`)
 
@@ -549,25 +564,37 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 под ними подставляет платформа), экраны из компонентов, см. «Вид и тема»:
 
 ```tsx
-import { useAction, useJob, useMutation, usePachca, useQuery } from "@pachca/app-react";
-import { api } from "../_generated/api";
+// src/screens/Tasks.tsx
+import { useState } from "react";
+import type { Id } from "@pachca/app-sdk";
+import { useAction, useJob, useMutation, useQuery } from "@pachca/app-react";
+import { Banner, Button, ErrorScreen, Form, Input, List, ListItem, Text } from "@pachca/app-react/ui";
+import { api } from "../../_generated/api";
 
-const tasks = useQuery(api.tasks.list);                 // живое значение, undefined пока грузится
-const task = useQuery(api.tasks.get, id ? { id } : "skip");
-const add = useMutation(api.tasks.add).withOptimisticUpdate((store, { text }) => {
-  const list = store.getQuery(api.tasks.list, {});      // ожидаемый результат сразу, сервер подтвердит или откатит
-  if (list) store.setQuery(api.tasks.list, {}, [{ _id: -Date.now(), _creationTime: Date.now(), text, owner: "" } as (typeof list)[number], ...list]);
-});
-const search = useAction(api.tasks.search);             // повтор безвреден: поиск, чтение
-const send = useJob(api.mail.send);                     // нельзя повторять: письмо, платёж
-const { theme } = usePachca();
-if (tasks === undefined) return <Loading />;
-if (tasks.isErr()) return <ErrorScreen error={tasks.error} />;
-const rows = tasks.value;
-
-<Form submit="Добавить" onSubmit={() => add({ text })}>…</Form>
-<Button busy={send.isRunning} onClick={() => send.start({ text })}>Отправить</Button>
-{send.state === "success" && send.result?.id} {send.error && <Banner tone="red">{send.error.message}</Banner>}
+export function Tasks({ id }: { id?: Id<"tasks"> }) {
+  const [text, setText] = useState("");
+  const tasks = useQuery(api.tasks.list);                 // живой Result, undefined пока грузится
+  const task = useQuery(api.tasks.get, id ? { id } : "skip");
+  const add = useMutation(api.tasks.add).withOptimisticUpdate((store, { text }) => {
+    const list = store.getQuery(api.tasks.list, {});      // ожидаемый результат сразу, сервер подтвердит или откатит
+    if (list) store.setQuery(api.tasks.list, {}, [{ _id: -Date.now(), _creationTime: Date.now(), text, owner: "" } as (typeof list)[number], ...list]);
+  });
+  const search = useAction(api.tasks.search);             // повтор безвреден: поиск, чтение
+  const send = useJob(api.mail.send);                     // нельзя повторять: письмо, платёж
+  if (tasks && tasks.isErr()) return <ErrorScreen error={tasks.error} />;
+  return (
+    <>
+      <Form submit="Добавить" onSubmit={() => add({ text })}>
+        <Input label="Задача" value={text} onChange={setText} />
+      </Form>
+      {task && task.isOk() && <Text>{task.value?.text}</Text>}
+      <List ariaLabel="Задачи" empty="Задач нет">{tasks?.value.map((t) => <ListItem key={t._id} title={t.text} />)}</List>
+      <Button busy={send.isRunning} onClick={() => send.start({ text })}>Отправить</Button>
+      {send.state === "success" && <Banner tone="green">Письмо {send.result} отправлено</Banner>}
+      {send.error && <Banner tone="red">{send.error.message}</Banner>}
+    </>
+  );
+}
 ```
 
 - `useQuery` возвращает `Result` или `undefined`. `useSuspenseQuery` ждёт первого ответа с помощью Suspense и тоже возвращает `Result`. Ожидаемые отказы проверяйте после всех хуков.
@@ -826,8 +853,9 @@ const rows = tasks.value;
   ширину, под названием записи значки 36, а аватар в `media` 112.
 - Значения, а не события: `value` и `onChange(value)`. Обработчик возвращает промис (`onClick={() => remove({ id })}`): пока он идёт,
   кнопка занята, отказ сотрудник увидит уведомлением, в форме строкой над кнопкой. Своих `try/catch` и признаков занятости не пишите.
-- У экрана четыре состояния. Загрузка: `undefined` отдайте как есть (`rows={items}`, `<List>{items?.map(…)}</List>`), панели записи
-  `<Loading />` внутри. Пусто: `Empty` с первым действием. Ошибка: `ErrorScreen` в `defaultErrorComponent` роутера, вкладки остаются. Данные.
+- У экрана четыре состояния. Отказ запроса: `if (items && items.isErr()) return <ErrorScreen error={items.error} />` после всех хуков, вкладки
+  остаются. Сбой в коде экрана покажет `defaultErrorComponent` роутера. Загрузка: `undefined` отдайте как есть (`rows={items?.value}`,
+  `<List>{items?.value.map(…)}</List>`), панели записи `<Loading />` внутри. Пусто: `Empty` с первым действием. Данные.
 - Длинный список и таблицу показывают частями: `hasMore` и `onLoadMore` у `List` или `Table`. Если после них на экране ничего нет,
   продолжение грузится само при прокрутке, последней стоит строка-заготовка. Если ниже идут блоки или кнопки, поставьте
   `more="button"`: в конце будет строка «Показать ещё». `onLoadMore={() => setLimit(limit + 50)}` и строки прямо из `useQuery`:
@@ -950,8 +978,8 @@ const rows = tasks.value;
 
 - Кто открывает приложение, кому открыты его функции и кто видит его в списке, задают без новой версии (см. «Версии и загрузка»). Платформа
   ограничивает только вход, права внутри (кто что видит и правит) строит код: `ctx.actor.id`, `ctx.actor.role` и API Пачки.
-- Вебхук внешнего сервиса: функция `export const <имя> = webhook({ docs, signature, handler: async (ctx, req): Promise<void> => … })`,
-  имя экспорта латиницей со строчной буквы, одно на всё приложение. В настройках сервиса укажите адрес
+- Вебхук внешнего сервиса: функция `export const <имя> = webhook({ docs, signature, handler: async (ctx, req): Promise<Result<null, AppFailure>> => … })`
+  (пример в `server/hooks.ts`), имя экспорта латиницей со строчной буквы, одно на всё приложение. В настройках сервиса укажите адрес
   `https://pachca-app-<id>.apps.pachca-usercontent.ru/_hooks/<имя>`. Здесь `<id>` это id приложения из его ссылки
   `https://app.pachca.com/app/<id>`. Его же `ship` печатает в строке `id`, и он же записан в `.pachca-app.json`. У копии свой
   id, поэтому и адрес свой. В объявлении нужна проверка `signature` или `allow` (IP-адреса
@@ -994,8 +1022,21 @@ const rows = tasks.value;
 - Бот молчит: написавший не входит в аудиторию по умолчанию или в `audiences` обработчика, `addressing` не подошёл, сотрудник не дал
   согласия на права, бота нет в чате. Сообщения других ботов не приходят, пока этих ботов не добавят поимённо в аудиторию по умолчанию
   (и в `audiences` обработчика, если они есть). Событие, которое дошло до приложения, и причина отказа видны в `npx pachca-app logs`.
-- Виджет в сообщении чата: `export const card = widget({ docs, calls: ["polls.get", "polls.vote"], args: { id: v.id("polls") },
-  handler: async (ctx, { id }) => ({ blocks: [...] }) })`. Отправляют полем `widget: { appId: ctx.app.id, name: "<модуль>.<экспорт>", args, height, path }`
+- Виджет в сообщении чата это экспорт `widget`:
+  ```ts
+  // server/card.ts
+  export const poll = widget({
+    docs: "Карточка опроса с кнопкой голоса",
+    calls: [api.polls.get, api.polls.vote],
+    args: { id: v.id("polls") },
+    handler: async (ctx, { id }) => {
+      const row = await ctx.runQuery(api.polls.get, { id });
+      if (row.isErr()) return err(row.error);
+      return ok({ blocks: [{ type: "heading", text: row.value.title }, { type: "button", text: "Иду", action: { fn: api.polls.vote, args: { id } } }] });
+    },
+  });
+  ```
+  Отправляют его полем `widget: { appId: ctx.app.id, name: "<модуль>.<экспорт>", args, height, path }`
   в `createMessage`, рисует Пачка. `height` это высота в ленте, целое от 100 до 900 (без неё 100): Пачка занимает место до ответа функции, лишнее
   обрезает, прокрутки нет. `path` это экран, который открывает нажатие на виджет мимо кнопок (без него главный). При редактировании
   `widget` передают целиком, `null` убирает его. Карточка шириной 380, в узком чате до 260. Текст не раздвигает её: `heading`, `text` и `markdown` показывают

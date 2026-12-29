@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../contract/declarations.json' with { type: 'json' };
-import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
+import { artifactProblems, builtDb, openRuns, type BuiltApp, type BuiltFunction } from '../src/app.ts';
 import { problemText } from '../src/problems.ts';
 import type { AppContract } from '../src/build/apps.ts';
 import { declarationCode } from './code.ts';
@@ -115,6 +115,19 @@ test('db ставится таблицам, вебхукам, событиям, 
   expect(builtDb({ 'a.on': { kind: 'pachcaEvent', match: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] } } }, [])).toBe(true);
   expect(builtDb({ 'j.run': { kind: 'job', type: 'action' } }, [])).toBe(true);
   expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
+});
+
+test('_scheduled без audiences: путь через вызовы и шаги', () => {
+  const read = { db: { read: ['_scheduled'] } };
+  const ui = { callers: { ui: true } };
+  expect(openRuns({
+    'm.runs': { kind: 'query', ...read },
+    'm.own': { kind: 'query', ...ui, ...read },
+    'm.show': { kind: 'action', ...ui, calls: ['m.runs', 'm.own'] },
+    'm.admin': { kind: 'action', ...ui, audiences: ['admins'], calls: ['m.runs'] },
+    'm.card': { kind: 'widget', calls: ['m.runs'] },
+    'm.report': { kind: 'job', type: 'action', ...ui, steps: { save: { type: 'mutation', ...read }, send: { type: 'action', calls: ['m.runs'] } } },
+  })).toEqual(['m.own', 'm.show → m.runs', 'm.card → m.runs', 'm.report, шаг save', 'm.report, шаг send → m.runs']);
 });
 
 describe('пределы на всё приложение', () => {

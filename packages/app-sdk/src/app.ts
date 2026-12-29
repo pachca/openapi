@@ -148,6 +148,20 @@ const isTransaction = (h: Handler) => h.kind === "mutation" || (h.kind === "job"
 export const isBackground = (h: Handler) => h.kind === "webhook" || (h.kind === "pachcaEvent" && !isDirect(h.match));
 export const isEntry = (f: BuiltFunction) => !!f.callers || ALWAYS_ENTRY.has(f.kind);
 
+/** Пути от входов без `audiences` до чтения `_scheduled`: сам вход, его шаги и всё, что он вызывает. */
+export function openRuns(functions: Readonly<Record<string, BuiltFunction>>): string[] {
+  const open = (f: BuiltFunction) => (f.kind === "widget" || f.callers?.ui || f.callers?.api) && !f.audiences?.length;
+  const paths = (fn: string, before: string, seen: Set<string>): string[] => {
+    seen.add(fn);
+    return handlersOf(fn, functions[fn]!).flatMap((h) => [
+      ...(h.db?.read?.includes("_scheduled") ? [before + h.at] : []),
+      // У вызванной функции без audiences свой путь
+      ...(h.calls ?? []).flatMap((to) => (functions[to] && !open(functions[to]) && !seen.has(to) ? paths(to, `${before}${h.at} → `, seen) : [])),
+    ]);
+  };
+  return Object.keys(functions).filter((fn) => open(functions[fn]!)).flatMap((fn) => paths(fn, "", new Set()));
+}
+
 /** Какие функции обработчик перечисляет в `calls`. */
 function callable(h: Handler): ReadonlySet<string> {
   if (h.kind === "query" || h.kind === "mutation") return new Set();

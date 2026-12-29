@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
-import { artifactProblems, builtDb, type BuiltApp } from '../app.js';
+import { artifactProblems, builtDb, openRuns, type BuiltApp } from '../app.js';
 import { PROTOCOL } from '../protocol.js';
 import { objectSchema, type FieldsDef, type JsonSchema } from '../server.js';
 import { appEnvTypes, botCallProblems, builtApps, contractTypes, contractWarnings, resolveContracts, type Contracts, type LoadContract } from './apps.js';
@@ -247,10 +247,7 @@ function analyzedWarnings(a: Analyzed): string[] {
     ...a.intro.unused.map((n) => `${n}: подключение не берёт ни одна функция (fetch), платформа его не узнает`),
     ...a.intro.unusedConnectors.map((n) => `${n}: коннектор не берёт ни одна функция (fetch), платформа его не узнает`),
     ...contractWarnings(a.contracts, a.intro.functions),
-    ...Object.entries(a.intro.functions).flatMap(([fn, f]) =>
-      (f.callers?.ui || f.callers?.api) && !f.audiences?.length && f.db?.read?.includes('_scheduled')
-        ? [`${fn}: чтение _scheduled открывает аргументы и результаты запусков всех исполнителей. Ограничьте вход через audiences и возвращаемые поля`]
-        : []),
+    ...openRuns(a.intro.functions).map((path) => `${path}: чтение _scheduled открывает аргументы и результаты запусков всех исполнителей. Ограничьте вход через audiences и возвращаемые поля`),
   ];
 }
 

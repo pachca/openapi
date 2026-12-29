@@ -143,8 +143,8 @@ export function pachcaClient(t: PachcaTransport, side: "bot" | "user", scopes: r
     <A, R>(fn: (a: A) => Promise<R>) =>
     (a: A) =>
       fn(a).catch((e: unknown) => {
-        const r = e as { name?: unknown; status?: unknown; body?: unknown };
-        throw r?.name === "PachcaError" && typeof r.status === "number" ? errorOf(r.status, r.body) : e;
+        const r = e as { name?: unknown; status?: unknown; body?: unknown; retryAfter?: number };
+        throw r?.name === "PachcaError" && typeof r.status === "number" ? errorOf(r.status, r.body, r.retryAfter) : e;
       });
   const scoped =
     <A, R>(method: string, scope: string, fn: (a: A) => Promise<R>) =>

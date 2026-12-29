@@ -30,7 +30,7 @@ for (const c of fixture.calls) {
     const run = method(pachcaClient(t, c.side as 'bot' | 'user', fixture.scopes[c.side as 'bot' | 'user'], 'write'), c.method)(c.args);
     if (c.error) {
       const e = (await run.then((x:any) => x.error)) as PachcaError;
-      same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message], [true, c.error.status, c.error.code, 'message' in c.error ? c.error.message : e.message]);
+      same('pachca-transport.json', `${c.method}: ошибка`, [e instanceof PachcaError, e.status, e.code, e.message, e.retryAfter], [true, c.error.status, c.error.code, 'message' in c.error ? c.error.message : e.message, c.error.retryAfter]);
     } else {
       same('pachca-transport.json', `${c.method}: результат`, (await run as any).value ?? null, c.result);
     }
@@ -48,6 +48,15 @@ for (const r of fixture.refusals) {
     expect(sent).toStrictEqual([]);
   });
 }
+
+test('uploadFile и saveFile: срок повтора из ответа платформы', async () => {
+  const { t } = transport({ status: 200 });
+  const limited = () => Promise.reject(Object.assign(new Error('x'), { name: 'PachcaError', status: 429, body: { error: 'too_many_requests' }, retryAfter: 30 }));
+  const client = pachcaClient({ ...t, uploadFile: limited, saveFile: limited }, 'bot', ['uploads:write', 'files:read'], 'write') as any;
+  for (const run of [client.uploadFile('x'), client.saveFile({ id: 1 })]) {
+    expect((await run).error).toMatchObject({ status: 429, code: 'too_many_requests', retryAfter: 30 });
+  }
+});
 
 test('profile:read у пользователя есть, если объявление даёт ему любые права', async () => {
   const { t, sent } = transport({ status: 200, data: { data: { id: 1 } } });

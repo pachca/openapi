@@ -332,6 +332,8 @@ async function upload(
       );
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
+      // 503: платформа отказала до переключения версии и просит повторить
+      if (e.code === 'release_failed' && e.status === 503) throw new CliError(`${withoutAdvice(e.text)}. Повторите ту же команду: ${same}`, EXIT.network, { code: e.code });
       if (e.code === 'release_failed') {
         throw new CliError(`${e.text}. Это сбой на стороне Пачки, повтор той же сборки обычно не помогает. ` +
           `Посмотрите журнал приложения (${command('logs', { app, mode: opts.mode, profile: a.profile })}) и напишите в поддержку Пачки, ` +

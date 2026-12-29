@@ -239,13 +239,14 @@ related:
 
 ### ctx.job
 
-Есть только в `job`. Говорит, какой это запуск и сколько ему осталось, переводит к следующему шагу и вызывает другие задания.
+Есть только в `job`. Говорит, какой это запуск и сколько ему осталось, переводит к следующему шагу, вызывает другие задания и отдаёт платформе долгие запросы.
 
 <AppRef id="sig:JobInfo" />
 
 - `return ctx.job.next("save", args)` переводит к шагу из `steps`. Без `return` ничего не произойдёт.
 - `return ctx.job.call(internal.reports.collect, args)` запускает другое задание и делает его итог итогом этого. Задание называют в [`calls`](/guides/apps/declarations#pole-calls), а у другого приложения в [`apps`](/guides/apps/app-calls).
-- Вызов можно поставить на место одного из полей: `ctx.job.next("save", { report: ctx.job.call(…) })`. Шаг начнётся, когда задание закончится, и получит в этом поле `Result`. Тип поля объявите через `v.result(…)`. Перед чтением `report.value` проверьте `report.isErr()`.
+- `ctx.job.call(http.fetch, запрос)` отдаёт платформе [долгий запрос](/guides/apps/long-requests) к хосту из `fetch`, а `ctx.job.call(ctx.pachca.bot.saveFile, { id })` и такой же вызов с `uploadFile` передают [большой файл](/guides/apps/pachca-api#bolshoy-fayl). Их кладут только в поле аргументов `ctx.job.next`.
+- Вызов можно поставить на место одного из полей: `ctx.job.next("save", { report: ctx.job.call(…) })`. Шаг начнётся, когда задание закончится, и получит в этом поле `Result`. Тип поля объявите через `v.result(…)`, для ответа сервиса это `v.result(v.fetchResponse())`. Перед чтением `report.value` проверьте `report.isErr()`.
 
 Последним аргументом оба метода принимают паузу. Она входит в общий срок задания, а он записан в `deadline`.
 

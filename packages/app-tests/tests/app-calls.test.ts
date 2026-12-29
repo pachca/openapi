@@ -20,8 +20,9 @@ let api: FakeApi;
 let dir: string;
 
 type Run = { code: number; stdout: string; stderr: string };
-function run(args: string[], opts: { cwd?: string; cli?: boolean } = {}): Promise<Run> {
+function run(args: string[], opts: { cwd?: string; cli?: boolean; preload?: string } = {}): Promise<Run> {
   const env = {
+    ...(opts.preload && { NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(opts.preload)}` }),
     PATH: `${opts.cli === false ? noCli : binDir}:/usr/bin:/bin`, HOME: home, XDG_CONFIG_HOME: home,
     PACHCA_API_URL: api.url, PACHCA_SKIP_NEW_VERSION_CHECK: '1', NO_COLOR: '1',
   };
@@ -227,7 +228,12 @@ describe('ship и pull', () => {
 
     reports().functions = 'unreachable';
     api.limits = 'unreachable';
-    const offline = await run(['check']);
+    // На Linux закрытие tsgo иногда печатает эту строку после успешного анализа.
+    const offline = await run(['check'], {
+      preload: `if (process.argv[1]?.endsWith('analyze-types.js')) console.error('tsgo notices\\ncontext canceled')`,
+    });
+    expect(offline.stderr).toContain('tsgo notices');
+    expect(offline.stderr).not.toContain('context canceled');
     expect(offline.stderr).toMatch(/✔ Проверка прошла, но неполная:\n {4}Пачка не ответила: .+ Не сверено: контракт reportsApp, лимиты пространства \(взяты сохранённые \d\d\.\d\d\.\d{4}\), доступ бота к reportsApp\. Повторите npx pachca-app check позже\n$/);
     expect(offline.code).toBe(0);
     expect(hints()).toContain('до 64 КБ JSON в UTF-8');

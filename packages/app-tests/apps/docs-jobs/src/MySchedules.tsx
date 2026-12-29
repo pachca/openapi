@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, ErrorScreen, FormDialog, Input, List, ListItem, Menu, Select, useForm } from "@pachca/app-react/ui";
+import { Banner, Button, Card, ErrorScreen, FormDialog, Input, List, ListItem, Menu, Select, useForm } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 type Reminder = NonNullable<(typeof api.mySchedules.list)["_return"]>[number];
 
-const PERIODS = { "1": "Каждый час", "4": "Каждые 4 часа", "24": "Раз в сутки" };
+const PERIODS = [
+  { value: "1", label: "Каждый час" },
+  { value: "4", label: "Каждые 4 часа" },
+  { value: "24", label: "Раз в сутки" },
+];
 
 function status({ state, nextAt }: Reminder) {
-  if (state === "consent_required") return "Ждёт вашего согласия. Откройте приложение заново и разрешите доступ.";
-  if (state === "canceled") return "Отменено. Если напоминание ещё нужно, включите новое.";
+  if (state === "consent_required") return "Ждёт вашего согласия";
+  if (state === "canceled") return "Отменено";
   if (state === "paused") return "На паузе";
   return nextAt ? `Следующее ${new Date(nextAt).toLocaleString("ru", { dateStyle: "short", timeStyle: "short" })}` : undefined;
 }
@@ -32,6 +36,9 @@ export function MySchedules() {
 
   return (
     <Card title="Мои напоминания" actions={<Button onClick={() => setEditing("new")}>Добавить</Button>}>
+      {reminders?.value.some((one) => one.state === "consent_required") && (
+        <Banner tone="yellow">Откройте приложение заново и разрешите доступ. После этого напоминания начнут приходить.</Banner>
+      )}
       <List ariaLabel="Мои напоминания" empty="Напоминаний пока нет" plain>
         {reminders?.value.map((one) => (
           <ListItem

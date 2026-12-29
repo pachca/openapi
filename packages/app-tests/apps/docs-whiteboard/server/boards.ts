@@ -178,10 +178,6 @@ export const remove = mutation({
     const board = await ctx.db.get("boards", id).unwrapOr(null);
     if (!board) return ok();
     if (!manages(me, board.author)) return err({ code: "forbidden", status: 403, message: "Удаляет доску её автор" });
-    if (board.refresh) {
-      const cancelResult = await ctx.schedules.cancel(board.refresh);
-      if (cancelResult.isErr()) return err(cancelResult.error);
-    }
     const deleteResult = await ctx.db.delete("boards", id);
     if (deleteResult.isErr()) return err(deleteResult.error);
     const createResult = await ctx.schedules.create({ name: "Удалить элементы доски", as: "bot", handler: internal.boards.wipe, args: { board: id }, delay: 0 });

@@ -129,9 +129,12 @@ export const apply = mutation({
         }
       }
     }
-    const createResult2 = await ctx.schedules.create({ name: "Обновить миниатюру доски", as: "bot", handler: internal.boards.snapshot, args: { id: board._id }, delay: SNAPSHOT_DELAY });
-    if (createResult2.isErr()) return err(createResult2.error);
-    const refresh = board.refresh ?? (createResult2.value);
+    let refresh = board.refresh;
+    if (!refresh) {
+      const createResult2 = await ctx.schedules.create({ name: "Обновить миниатюру доски", as: "bot", handler: internal.boards.snapshot, args: { id: board._id }, delay: SNAPSHOT_DELAY });
+      if (createResult2.isErr()) return err(createResult2.error);
+      refresh = createResult2.value;
+    }
     if (count !== board.count || draws !== board.draws || refresh !== board.refresh) {
       const patchResult2 = await ctx.db.patch("boards", board._id, { count, draws, refresh });
       if (patchResult2.isErr()) return err(patchResult2.error);

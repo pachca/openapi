@@ -26,7 +26,7 @@ export const welcome = job({
     const newcomerResult = await ctx.runQuery(internal.newcomers.forBot, { id });
     if (newcomerResult.isErr()) return err(newcomerResult.error);
     const newcomer = newcomerResult.value;
-    if (!newcomer) return ok(); // новичка убрали
+    if (!newcomer || newcomer.welcome !== ctx.job.scheduleId) return ok(); // новичка убрали или перенесли день выхода
     const first = newcomer.tasks.filter((t) => t.stage === FIRST_STAGE);
     const minutes = first.reduce((sum, t) => sum + t.minutes, 0);
     return sendAll(

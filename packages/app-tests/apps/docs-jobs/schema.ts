@@ -8,7 +8,7 @@ export default defineSchema({
     at: v.number(),
     owner: v.string(),
     sent: v.boolean(),
-    schedule: v.optional(v.string()), // id расписания, по нему отправку отменяют
+    schedule: v.optional(v.string()), // id расписания, по нему задание узнаёт, что напоминание не перенесли
   })
     .index("by_owner", ["owner", "at"])
     .index("by_sent", ["sent"]),
@@ -17,7 +17,7 @@ export default defineSchema({
     chatId: v.number(),
     hour: v.number(),
     timeZone: v.string(),
-    schedule: v.optional(v.string()),
+    nextAt: v.number(), // срок следующей сводки: расписание из кода сверяется с ним
   }),
   // #endregion
   // #region posts

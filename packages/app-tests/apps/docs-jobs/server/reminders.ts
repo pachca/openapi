@@ -51,21 +51,8 @@ export const add = mutation({
   },
 });
 
-export const planned = query({
-  docs: "Расписания, которые создал сам сотрудник, вместе с теми, что идут от бота",
-  callers: { ui: true },
-  schedules: { list: true },
-  args: {},
-  handler: async (ctx) => {
-    const allResult = await ctx.schedules.list();
-    if (allResult.isErr()) return err(allResult.error);
-    const all = allResult.value;
-    return ok(all.filter((s) => s.initiatorId === ctx.actor?.id).map((s) => ({ id: s.id, name: s.name, state: s.state, nextAt: s.nextAt })));
-  },
-});
-
 export const remove = mutation({
-  docs: "Удаляет своё напоминание и снимает его отправку",
+  docs: "Удаляет своё напоминание, бот его не пришлёт",
   callers: { ui: true },
   db: { write: ["reminders"] },
   args: { id: v.id("reminders") },
@@ -73,10 +60,6 @@ export const remove = mutation({
     const reminder = await ctx.db.get("reminders", args.id).unwrapOr(null);
     if (!reminder || reminder.owner !== ctx.actor?.id) {
       return err({ code: "not_found", status: 404, message: "Напоминания нет" });
-    }
-    if (reminder.schedule) {
-      const cancelResult = await ctx.schedules.cancel(reminder.schedule);
-      if (cancelResult.isErr()) return err(cancelResult.error);
     }
     const deleteResult = await ctx.db.delete("reminders", args.id);
     if (deleteResult.isErr()) return err(deleteResult.error);
@@ -94,7 +77,8 @@ export const deliver = job({
     const reminderResult = await ctx.runQuery(internal.reminders.find, args);
     if (reminderResult.isErr()) return err(reminderResult.error);
     const reminder = reminderResult.value;
-    if (!reminder || reminder.sent) return ok();
+    // Расписание бота сотрудник не отменяет, поэтому задание само смотрит, нужно ли ещё напоминание и его ли это срок
+    if (!reminder || reminder.sent || reminder.schedule !== ctx.job.scheduleId) return ok();
     const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: { message: { entityType: "user", entityId: Number(reminder.owner), content: reminder.text } },
     });

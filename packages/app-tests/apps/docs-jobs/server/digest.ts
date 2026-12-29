@@ -1,23 +1,48 @@
-import { type Result, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, cron, err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { action, job, mutation, query } from "../_generated/server";
 import { nextRunAt } from "./lib/time";
 
+/** Раз в 15 минут, потому что пояса бывают со сдвигом на 30 и 45 минут. Пора ли слать сводку, решает запись в таблице. */
+export const everyQuarter = cron({
+  name: "Ежедневная сводка",
+  as: "bot",
+  handler: internal.digest.post,
+  args: {},
+  cron: "*/15 * * * *",
+});
+
 export const post = job({
-  docs: "Присылает в чат сводку: сколько напоминаний впереди",
+  docs: "Присылает в чат сводку, сколько напоминаний впереди. Если она выключена или её час не наступил, ничего не делает",
   type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: [internal.digest.unsent],
-  args: { chatId: v.number() },
-  handler: async (ctx, args): Promise<Result<null, AppFailure>> => {
+  calls: [internal.digest.take, internal.digest.unsent],
+  args: {},
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const chatResult = await ctx.runMutation(internal.digest.take, {});
+    if (chatResult.isErr()) return err(chatResult.error);
+    const chatId = chatResult.value;
+    if (chatId === null) return ok();
     const countResult = await ctx.runQuery(internal.digest.unsent, {});
     if (countResult.isErr()) return err(countResult.error);
-    const count = countResult.value;
     const createMessageResult = await ctx.pachca.bot.messages.createMessage({
-      body: { message: { entityId: args.chatId, content: `Напоминаний впереди: ${count}\n${ctx.app.url}` } },
+      body: { message: { entityId: chatId, content: `Напоминаний впереди: ${countResult.value}\n${ctx.app.url}` } },
     });
     if (createMessageResult.isErr()) return err(createMessageResult.error);
     return ok();
+  },
+});
+
+export const take = mutation({
+  docs: "Отдаёт чат, если срок сводки наступил, и назначает следующий. Иначе null",
+  db: { write: ["digests"] },
+  args: {},
+  handler: async (ctx) => {
+    const digest = await ctx.db.query("digests").first().unwrapOr(null);
+    if (!digest || digest.nextAt > Date.now()) return ok(null);
+    const patchResult = await ctx.db.patch("digests", digest._id, { nextAt: nextRunAt(Date.now(), digest.hour, digest.timeZone) });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok(digest.chatId);
   },
 });
 
@@ -52,33 +77,14 @@ export const enable = action({
 });
 
 export const start = mutation({
-  docs: "Заменяет прежнюю сводку новой и создаёт её расписание",
+  docs: "Включает сводку: записывает чат, час и ближайший срок",
   db: { write: ["digests"] },
-  schedules: { bot: [internal.digest.post] },
   args: { chatId: v.number(), hour: v.number(), timeZone: v.string() },
   handler: async (ctx, args): Promise<Result<null, AppFailure>> => {
+    const digest = { ...args, nextAt: nextRunAt(Date.now(), args.hour, args.timeZone) };
     const old = await ctx.db.query("digests").first().unwrapOr(null);
-    if (old?.schedule) {
-      const cancelResult = await ctx.schedules.cancel(old.schedule);
-      if (cancelResult.isErr()) return err(cancelResult.error);
-    }
-    if (old) {
-      const deleteResult = await ctx.db.delete("digests", old._id);
-      if (deleteResult.isErr()) return err(deleteResult.error);
-    }
-    // Расписание cron считается в UTC: час и минуты берём из ближайшего запуска по поясу администратора
-    const first = new Date(nextRunAt(Date.now(), args.hour, args.timeZone));
-    const scheduleResult = await ctx.schedules.create({
-      name: "Ежедневная сводка",
-      as: "bot",
-      handler: internal.digest.post,
-      args: { chatId: args.chatId },
-      cron: `${first.getUTCMinutes()} ${first.getUTCHours()} * * *`,
-    });
-    if (scheduleResult.isErr()) return err(scheduleResult.error);
-    const schedule = scheduleResult.value;
-    const insertResult = await ctx.db.insert("digests", { ...args, schedule });
-    if (insertResult.isErr()) return err(insertResult.error);
+    const saved = old ? await ctx.db.patch("digests", old._id, digest) : await ctx.db.insert("digests", digest);
+    if (saved.isErr()) return err(saved.error);
     return ok();
   },
 });
@@ -94,10 +100,6 @@ export const disable = mutation({
     }
     const digest = await ctx.db.query("digests").first().unwrapOr(null);
     if (!digest) return ok();
-    if (digest.schedule) {
-      const cancelResult = await ctx.schedules.cancel(digest.schedule);
-      if (cancelResult.isErr()) return err(cancelResult.error);
-    }
     const deleteResult = await ctx.db.delete("digests", digest._id);
     if (deleteResult.isErr()) return err(deleteResult.error);
     return ok();
@@ -105,31 +107,12 @@ export const disable = mutation({
 });
 
 export const next = query({
-  docs: "Когда придёт следующая сводка, или null, если она выключена",
+  docs: "Когда и в какой чат придёт следующая сводка, или null, если она выключена",
   callers: { ui: true },
   db: { read: ["digests"] },
-  schedules: { list: true },
   args: {},
   handler: async (ctx) => {
     const digest = await ctx.db.query("digests").first().unwrapOr(null);
-    const getResult = (digest?.schedule) ? await ctx.schedules.get(digest.schedule) : null;
-    if (getResult && getResult.isErr()) return err(getResult.error);
-    const schedule = getResult?.value;
-    return ok(schedule ? (schedule.nextAt ?? null) : null);
-  },
-});
-
-export const chat = query({
-  docs: "В какой чат приходит сводка, или null, если она выключена",
-  callers: { ui: true },
-  db: { read: ["digests"] },
-  schedules: { list: true },
-  args: {},
-  handler: async (ctx) => {
-    const digest = await ctx.db.query("digests").first().unwrapOr(null);
-    const getResult = (digest?.schedule) ? await ctx.schedules.get(digest.schedule, internal.digest.post) : null;
-    if (getResult && getResult.isErr()) return err(getResult.error);
-    const schedule = getResult?.value;
-    return ok(schedule ? schedule.args.chatId : null); // тип number из args задания post
+    return ok(digest && { chatId: digest.chatId, nextAt: digest.nextAt });
   },
 });

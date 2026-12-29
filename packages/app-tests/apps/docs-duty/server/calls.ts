@@ -63,14 +63,11 @@ export const call = mutation({
     if (createResult.isErr()) return err(createResult.error);
     const transferResult = await ctx.schedules.create({ name: "Передать вызов резервному", as: "bot", handler: internal.calls.escalate, args: { id }, delay: WAIT_MS });
     if (transferResult.isErr()) return err(transferResult.error);
-    const transfer = transferResult.value;
-    const patchResult = await ctx.db.patch("calls", id, { transfer });
-    if (patchResult.isErr()) return err(patchResult.error);
     return ok(id);
   },
 });
 
-/** Дежурный молчит: вызов уходит резервному, а тот, кто позвал, узнаёт об этом. */
+/** Дежурный молчит: вызов уходит резервному, а тот, кто позвал, узнаёт об этом. Принятый вызов задание не трогает. */
 export const escalate = job({
   docs: "Передаёт вызов резервному, если дежурный не ответил за 15 минут, и пишет тому, кто звал",
   type: "mutation",
@@ -80,7 +77,7 @@ export const escalate = job({
   handler: async (ctx, { id }) => {
     const call = await ctx.db.get("calls", id).unwrapOr(null);
     if (!call || call.state !== "waiting") return ok(null);
-    const patchResult = await ctx.db.patch("calls", id, { state: "escalated", escalatedAt: Date.now(), transfer: null });
+    const patchResult = await ctx.db.patch("calls", id, { state: "escalated", escalatedAt: Date.now() });
     if (patchResult.isErr()) return err(patchResult.error);
     const names = await membersOf(ctx, [call.duty, ...(call.backup ? [call.backup] : [])]);
     const silent = `${names.get(call.duty)!.name} молчит 15 минут.`;
@@ -134,11 +131,7 @@ export const take = mutation({
     if (!call || (userId !== call.duty && userId !== call.backup)) return ok({ outcome: "foreign" });
     if (call.takenBy) return ok({ outcome: "late", name: (await membersOf(ctx, [call.takenBy])).get(call.takenBy)!.name });
     if (userId === call.backup && call.state !== "escalated") return ok({ outcome: "foreign" }); // резервного ещё не звали
-    if (call.transfer) {
-      const cancelResult = await ctx.schedules.cancel(call.transfer);
-      if (cancelResult.isErr()) return err(cancelResult.error);
-    }
-    const patchResult = await ctx.db.patch("calls", id, { state: "taken", takenBy: userId, takenAt: Date.now(), transfer: null });
+    const patchResult = await ctx.db.patch("calls", id, { state: "taken", takenBy: userId, takenAt: Date.now() });
     if (patchResult.isErr()) return err(patchResult.error);
     const name = (await membersOf(ctx, [userId])).get(userId)!.name;
     const createResult = await ctx.schedules.create({ name: "Сообщить о вызове", as: "bot", handler: internal.notify.tell, args: { userId: call.by, content: `Вызов принят, отвечает ${name}` }, delay: 0 });

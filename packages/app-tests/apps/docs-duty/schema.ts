@@ -43,6 +43,5 @@ export default defineSchema({
     takenBy: v.optional(v.string()),
     takenAt: v.optional(v.number()),
     escalatedAt: v.optional(v.number()),
-    transfer: v.optional(v.string()), // расписание, которое передаст вызов резерву через 15 минут
   }).index("by_team", ["team"]),
 });

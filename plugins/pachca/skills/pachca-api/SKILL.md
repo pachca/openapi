@@ -66,7 +66,7 @@ Personal token from the UI versus CLI browser login:
 
 A UI token carries its owner's rights wherever it is copied. Treat it as a password.
 
-A personal token works only while its owner's access does. Suspend the employee and every request on their tokens answers `403` with `errors[].code` `access_denied`. Restoring access brings the tokens back. A deleted employee's tokens never come back. Making an employee a guest revokes all their tokens: requests answer `401` `invalid_token`, and raising the role back does not restore them. Lower their role and the scopes the new role lacks answer `403` `role_forbidden`. A job that must keep running after one employee leaves or changes role runs on a bot token: it outlives whoever created it.
+A personal token works only while its owner may use the API. Suspending or deleting an employee, making them a guest, or switching **Кто может создавать персональные токены** to «Только администраторы» revokes all their tokens: requests answer `401` `invalid_token`, and undoing the change does not restore them. Lower their role and the scopes the new role lacks answer `403` `role_forbidden`. A job that must keep running after one employee leaves or changes role runs on a bot token: it outlives whoever created it.
 
 Scope rules that surprise:
 
@@ -175,7 +175,7 @@ Token sources, auth diagnostics, output modes, error JSON and raw `pachca api` r
 
 - `401` is the token itself (missing, unknown, expired, revoked), not a permission.
 - `403` `role_forbidden`: neither a new token nor a re-login helps. Someone with the needed role does the action, or an admin changes the role; Owner-only scopes need the Owner.
-- `403` with an `errors` array (`ApiError`) is not about scopes. With code `access_denied` it is the token's owner: an employee whose access is suspended or deleted, and a new token will not help. Any other code is not about scopes either. Usually it is the object: a closed chat, a chat rule, a role in the chat or workspace. It can also be a feature the workspace plan lacks (`not_authorized`, which does not say which case it is: check membership before blaming the plan), `display_name` / `display_avatar_url` sent with a token that is not a bot token, or a protected file requested from outside the secure perimeter or a file the antivirus flagged (`confidential_download_denied`).
+- `403` with an `errors` array (`ApiError`) is not about scopes. With code `access_denied` it is the token's owner, who has no access to the workspace, such as a suspended bot, and a new token will not help. Any other code is not about scopes either. Usually it is the object: a closed chat, a chat rule, a role in the chat or workspace. It can also be a feature the workspace plan lacks (`not_authorized`, which does not say which case it is: check membership before blaming the plan), `display_name` / `display_avatar_url` sent with a token that is not a bot token, or a protected file requested from outside the secure perimeter or a file the antivirus flagged (`confidential_download_denied`).
 - Search has no `prev_page`: search results cannot be polled by cursor.
 - `limit` outside the allowed range is clamped silently; a non-integer gives `400` `invalid`.
 - A duplicate gives `409` `already_exists` with the field in `errors[].key`; a taken tag name gives `400` `taken`.

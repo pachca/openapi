@@ -305,7 +305,7 @@ const ROUTES: Record<string, Record<string, RouteConfig>> = {
 			path: '/chats',
 			paginated: true,
 			queryMap: [{ api: 'sort', n8n: 'sort' }, { api: 'order', n8n: 'order' }, { api: 'availability', n8n: 'availability' }, { api: 'last_message_at_after', n8n: 'lastMessageAtAfter' }, { api: 'last_message_at_before', n8n: 'lastMessageAtBefore' }],
-			optionalQueryMap: [{ api: 'archived', n8n: 'archived' }, { api: 'personal', n8n: 'personal' }],
+			optionalQueryMap: [{ api: 'archived', n8n: 'archived' }, { api: 'personal', n8n: 'personal' }, { api: 'unread', n8n: 'unread' }],
 		},
 		requestExport: {
 			method: 'POST' as IHttpRequestMethods,
@@ -775,6 +775,7 @@ const ROUTES: Record<string, Record<string, RouteConfig>> = {
 			path: '/threads',
 			paginated: true,
 			queryMap: [{ api: 'last_message_at_after', n8n: 'lastMessageAtAfter' }, { api: 'last_message_at_before', n8n: 'lastMessageAtBefore' }],
+			optionalQueryMap: [{ api: 'unread', n8n: 'unread' }],
 		},
 		get: {
 			method: 'GET' as IHttpRequestMethods,

@@ -54,16 +54,19 @@ its feed.
 | Your «Важное»            | `pachca_list_important_messages` (`pachca important-messages list`) | Messages you marked as important, newest mark first, from any chat, chats you left included. Only an employee's token                                                                                                         | Other employees' marks. A bot token has no «Важное»                                                                                                                                                                              |
 | Pinned in a chat         | `pachca_list_pinned_messages` (`pachca messages list-pinned`)       | Messages pinned in the chat header, most recently pinned first, for any chat you can read, archived included                                                                                                                  | Pins in a thread: threads have none                                                                                                                                                                                              |
 
+"What's new since I last looked" is `unread: true` in `pachca_list_chats` and in
+`pachca_list_threads`: threads never come with their chats, so take both lists.
+`read_state` of each item gives `unread_count`, `has_unread_mention` and
+`last_read_message_id`. Reading marks nothing as read: `pachca_mark_chat_read`
+does it for the whole chat (others then see their messages read), so call it only
+when asked. A bot token gets `403` on this filter: take a time window (today,
+since yesterday evening) and say which you took.
+
 Do not promise what does not exist:
 
-- There is no way to list unread messages or read an unread counter.
-  `pachca_mark_chat_unread` only sets the mark, and `pachca_mark_chat_read`
-  marks the whole chat read for you (others then see their messages read), so
-  do it only when asked. "What's new since I last looked" becomes a time
-  window: ask for it or take the obvious one (today, since yesterday evening)
-  and say which you took. What came after a message you already know is
-  `pachca_list_chat_messages` with that message's id in `after_message_id`
-  and `order: "asc"`.
+- There is no single feed of unread messages: read each chat by its id. What
+  came after a message you already know is `pachca_list_chat_messages` with
+  that message's id in `after_message_id` and `order: "asc"`.
 - Message search does not reach public conversations and channels you have
   not joined. Read such a chat's feed by its `chat_id` instead (find the id
   with `pachca_search_chats` or `pachca_list_chats` with

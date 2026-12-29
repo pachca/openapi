@@ -232,11 +232,11 @@ A rule has a name, a priority and a JSON body with `conditions` (required),
   replaces the text after the message is sent, so participants may already
   have seen the original.
 - **Scope** (AND-combined): `to_external` (`true` only chats with guests or
-  multi-guests, `false` only chats without them), `channel_type` (`personal`,
-  `discussion`, `channel`, `thread`), `user_role` (author's chat role:
-  `owner`, `admin`, `editor`, `member`, `subscriber`, `not_member`).
-  `channel_type` and `user_role` take one string or a non-empty list without
-  repeats, and a list matches any of its values.
+  multi-guests and threads of calls open to outside guests, `false` the rest),
+  `channel_type` (`personal`, `discussion`, `channel`, `thread`), `user_role`
+  (author's chat role: `owner`, `admin`, `editor`, `member`, `subscriber`,
+  `not_member`). `channel_type` and `user_role` take one string or a non-empty
+  list without repeats, and a list matches any of its values.
 
 Drafting procedure:
 

@@ -14,7 +14,7 @@
 
    This folder knows only the app it was taken from: after the working app's id the next `ship --mode staging` in it makes a new copy with its own base, bot and consent. Say so before uploading.
 
-4. Any app answers to the owner and administrators of the workspace, its author has no special rights. The sign-in is not an owner's or administrator's: say that one is needed.
+4. Any app is managed by the owner, the administrators and employees with the right `apps:manage_others`, an app of one's own also by an author with `apps:write`. The sign-in is none of these: say who is needed.
 5. Read the folder's `AGENTS.md`, «Заметки этого приложения» first.
 
 ## A change: «добавь фильтр», «поменяй тексты»
@@ -65,7 +65,7 @@ The default audience decides who opens the app. Inside it every function is open
 
 - «Открой ещё отделу», «убери Анну»: the default audience. Read the rules with `pachca_get_app_access`, change them and send the whole list back with `pachca_update_app_access`. The person can do it themselves on the tab **Доступ** of the app in **Интеграции** > **Приложения**. Whoever leaves it loses the app, their records stay. Rules by `tags`, `chats` and `roles` follow the workspace by themselves: a new member of the department's chat gets the app without you.
 - «Пусть согласовывают только бухгалтеры»: the audience of a function, if the code declares one: `pachca_list_app_audiences`, then `pachca_update_app_audience`, no upload. Every member's open app asks for a restart. No such audience in the code: it is a change of the code and of the list of rights, the way above.
-- «Сделай Анну администратором приложения»: an app has no administrators of its own. Uploads, secrets, the log and access belong to the owner and administrators of the workspace (→ `pachca-admin` for a role there); roles inside the app are its code and its audiences.
+- «Сделай Анну администратором приложения»: an app has no administrators of its own. Uploads, secrets, the log and access belong to those who manage it: the owner, administrators, an employee with the right «Управлять всеми приложениями» (`apps:manage_others`) and the author with `apps:write` (→ `pachca-admin` for a role or a right); roles inside the app are its code and its audiences.
 - A refusal with the code `platform_not_in_audience`: the employee is in none of the function's audiences, or nobody has filled it after the upload.
 - What each change gives and takes away, and whose open app restarts: «Что даёт и отнимает доступ» at <https://dev.pachca.com/guides/apps/access.md>.
 

@@ -40,7 +40,7 @@ export const run = job({
   args: { question: v.string(), chatId: v.number(), messageId: v.number() },
   returns: v.null(),
   handler: (ctx, args) =>
-    ctx.job.next("think", { ...args, facts: [], turn: 1, reply: ctx.job.call(http.fetch, { ...ask(args.question, []), timeout: 120_000 }) }),
+    ctx.job.next("think", { ...args, facts: [], turn: 1, reply: ctx.job.call(http.fetch, { ...ask(args.question, []), timeout: 90_000 }) }),
   steps: {
     think: {
       docs: "Разбирает ответ модели, узнаёт дежурного по её просьбе и спрашивает снова",
@@ -63,7 +63,7 @@ export const run = job({
         const names = await ctx.runQuery(internal.agent.onDuty, { day: choice.day });
         if (names.isErr()) return err(names.error);
         const facts = [...args.facts, `${choice.day} дежурит: ${names.value.join(", ") || "никто"}`];
-        return ctx.job.next("think", { ...args, facts, turn: turn + 1, reply: ctx.job.call(http.fetch, { ...ask(args.question, facts), timeout: 120_000 }) });
+        return ctx.job.next("think", { ...args, facts, turn: turn + 1, reply: ctx.job.call(http.fetch, { ...ask(args.question, facts), timeout: 90_000 }) });
       },
     },
     answer: {

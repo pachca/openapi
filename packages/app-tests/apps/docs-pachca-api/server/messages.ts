@@ -23,7 +23,7 @@ export const recent = action({
   },
 });
 
-const PAUSE_MS = 60_000;
+const PAUSE_SECONDS = 60;
 
 /** Личное сообщение, которое никто не ждёт на экране: при 429 задание повторяет отправку после паузы. */
 export const deliver = job({
@@ -34,7 +34,7 @@ export const deliver = job({
   handler: (ctx, args) => ctx.job.next("send", { ...args, attempt: 1 }),
   steps: {
     send: {
-      docs: "Отправляет сообщение, при отказе по лимиту возвращается к отправке через минуту",
+      docs: "Отправляет сообщение, при отказе по лимиту возвращается к отправке после паузы, которую назвала Пачка",
       type: "action",
       pachca: { bot: ["messages:create"] },
       args: { userId: v.string(), text: v.string(), attempt: v.number() },
@@ -45,7 +45,7 @@ export const deliver = job({
         if (createMessageResult.isErr()) {
           const e = createMessageResult.error;
           if (!(e instanceof PachcaError) || e.status !== 429 || attempt >= 3) return err(e);
-          return ctx.job.next("send", { userId, text, attempt: attempt + 1 }, { delay: PAUSE_MS * attempt });
+          return ctx.job.next("send", { userId, text, attempt: attempt + 1 }, { delay: (e.retryAfter ?? PAUSE_SECONDS * attempt) * 1000 });
         }
         return ok(null);
       },

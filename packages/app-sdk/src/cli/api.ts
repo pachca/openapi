@@ -51,7 +51,7 @@ export async function resolveApi(io: Io, flags: { profile?: string }): Promise<A
   return { url: apiUrl(io), profile: flags.profile };
 }
 
-const BY_ROLE = `Приложениями управляют владелец и администраторы пространства. Войдите под ними: ${LOGIN}`;
+const BY_ROLE = `Приложениями управляют владелец и администраторы пространства, а ещё сотрудники, которым владелец дал такое право. Войдите под одним из них: ${LOGIN}`;
 
 type CliErrorBody = {
   error?: string; code?: number | null; type?: string; message?: string; field?: string; validation_code?: string; payload?: unknown;
@@ -82,7 +82,7 @@ export async function call<T>(io: Io, a: Api, method: string, path: string, body
 
 /** Права apps:* вход получает, только когда пространству включён раздел «Приложения». */
 const NO_SECTION =
-  'Если вы уже владелец или администратор и вошли заново, а прав всё ещё нет, значит, пространству не включён раздел «Приложения». Его включают по запросу на https://pachca.com/custom-apps';
+  'Если вы владелец, администратор или получили право создавать приложения и вошли заново, а прав всё ещё нет, значит, пространству не включён раздел «Приложения». Его включают по запросу на https://pachca.com/custom-apps';
 
 /** Так CLI Пачки говорит, что входа в нём нет: до Пачки запрос не дошёл. Истёкший или отозванный вход это уже её отказ. */
 const NO_TOKEN = 'Token not found';
@@ -102,14 +102,14 @@ function toError(method: string, path: string, stderr: string): Error {
   if (auth && !code) {
     const refuse = (kind: AuthError['kind'], reason: string, fix: string) =>
       new AuthError(`${method} ${path}: ${text}. ${fix}\n${SETUP}`, kind, reason, text !== NO_TOKEN);
-    if (e.message === 'role_forbidden') return refuse('access', 'вход CLI Пачки не владелец и не администратор', BY_ROLE);
+    if (e.message === 'role_forbidden') return refuse('access', 'у входа CLI Пачки нет права управлять приложениями', BY_ROLE);
     if (e.type === 'PACHCA_SCOPE_ERROR' || status === 403) {
       const reason = 'у входа CLI Пачки нет прав apps:read и apps:write';
-      return refuse('access', reason, `${reason[0]!.toUpperCase()}${reason.slice(1)}. Войдите владельцем или администратором: ${LOGIN}. ${NO_SECTION}`);
+      return refuse('access', reason, `${reason[0]!.toUpperCase()}${reason.slice(1)}. Войдите владельцем, администратором или сотрудником с правом создавать приложения: ${LOGIN}. ${NO_SECTION}`);
     }
     return refuse('login', 'нет входа в CLI Пачки или он истёк', `Нет входа в CLI Пачки или он истёк: ${LOGIN}`);
   }
-  // not_authorized это отказ по роли: приложениями управляют только владелец и администраторы, у автора особых прав нет
+  // not_authorized: у вошедшего нет права управлять этим приложением или создавать новые
   if (status === 403 && code === 'not_authorized' && (path === '/apps' || path.startsWith('/apps/'))) {
     return new ApiError(`${method} ${path}: ${text}. ${BY_ROLE}`, status, code, e.payload, false, text);
   }

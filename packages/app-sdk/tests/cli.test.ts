@@ -86,13 +86,13 @@ describe('CLI Пачки', () => {
     };
     const one = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
     expect(one).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
-    expect(one.message).toMatch(/^GET \/apps\/k3x9q2m7a1bz\/logs: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\./);
+    expect(one.message).toMatch(/^GET \/apps\/k3x9q2m7a1bz\/logs: Действие запрещено\. Приложениями управляют владелец и администраторы пространства, а ещё сотрудники, которым владелец дал такое право\./);
     expect(one.message).not.toContain('автор');
     const denied = await refused('/apps/k3x9q2m7a1bz', 'access_denied', 'Доступ запрещён');
     expect(denied).toMatchObject({ status: 403, code: 'access_denied', message: 'GET /apps/k3x9q2m7a1bz: 403 Доступ запрещён' });
     const role = await refused('/apps', 'not_authorized', 'Действие запрещено');
     expect(role).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
-    expect(role.message).toMatch(/^GET \/apps: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\. Войдите под ними: pachca auth login/);
+    expect(role.message).toMatch(/^GET \/apps: Действие запрещено\. Приложениями управляют владелец и администраторы пространства, а ещё сотрудники, которым владелец дал такое право\. Войдите под одним из них: pachca auth login/);
   });
 
   test('несколько ошибок в ответе: все тексты и код первой', async () => {

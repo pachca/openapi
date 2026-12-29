@@ -266,9 +266,9 @@ export interface OnlineCheck {
 function reasonOf(e: unknown): Omit<OnlineReason, 'unchecked'> {
   if (e === NO_APP) return { kind: 'app', text: 'приложение ещё не создано', who: 'Создаст его первая загрузка: npx pachca-app ship' };
   if (e instanceof AuthError && e.kind === 'login')
-    return { kind: 'login', text: e.reason, who: `Войти может владелец или администратор пространства: ${INSTALL}, затем ${LOGIN}` };
+    return { kind: 'login', text: e.reason, who: `Войти может владелец или администратор пространства либо сотрудник с правом создавать приложения: ${INSTALL}, затем ${LOGIN}` };
   if (needsLogin(e) || missing(e))
-    return { kind: 'access', text: e instanceof AuthError ? e.reason : (e as Error).message, who: 'Доступ есть у владельца и администраторов пространства: войдите под ними или попросите их' };
+    return { kind: 'access', text: e instanceof AuthError ? e.reason : (e as Error).message, who: 'Доступ есть у владельца и администраторов пространства и у сотрудников с правом создавать приложения: войдите под одним из них или попросите их' };
   const failed = e instanceof ApiError && !e.lost && e.status > 0;
   return { kind: 'network', text: `${failed ? 'Пачка ответила ошибкой' : 'Пачка не ответила'}: ${(e as Error).message}`, who: 'Повторите npx pachca-app check позже' };
 }

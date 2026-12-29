@@ -26,15 +26,19 @@ export const support = pachcaEvent({
   pachca: { bot: ["messages:update"] },
   calls: [internal.ideas.vote],
   handler: async (ctx, event): Promise<Result<null, AppFailure>> => {
-    const votesResult = await ctx.runMutation(internal.ideas.vote, { messageId: event.message_id, userId: ctx.actor.id });
-    if (votesResult.isErr()) return err(votesResult.error);
-    const votes = votesResult.value;
-    if (votes === null) return ok();
-    const updateMessageResult = await ctx.pachca.bot.messages.updateMessage({
-      path: { id: event.message_id },
-      body: { message: { buttons: [[{ text: `Поддержать: ${votes}`, data: "vote" }]] } },
-    });
-    if (updateMessageResult.isErr()) return err(updateMessageResult.error);
-    return ok();
+    // Нажатия идут параллельно, и правка с меньшим числом может дойти последней. Поэтому после правки число сверяем:
+    // повторный вызов голос не добавляет, а возвращает, сколько их теперь
+    for (let shown: number | undefined; ; ) {
+      const votesResult = await ctx.runMutation(internal.ideas.vote, { messageId: event.message_id, userId: ctx.actor.id });
+      if (votesResult.isErr()) return err(votesResult.error);
+      const votes = votesResult.value;
+      if (votes === null || votes === shown) return ok();
+      const updateMessageResult = await ctx.pachca.bot.messages.updateMessage({
+        path: { id: event.message_id },
+        body: { message: { buttons: [[{ text: `Поддержать: ${votes}`, data: "vote" }]] } },
+      });
+      if (updateMessageResult.isErr()) return err(updateMessageResult.error);
+      shown = votes;
+    }
   },
 });

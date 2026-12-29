@@ -60,7 +60,7 @@ Every label with its action: <https://dev.pachca.com/guides/apps/use.md>, causes
 
 The default audience decides who opens the app. Inside it every function is open to all of them, unless the code gives it an audience of its own or checks the role.
 
-- «Открой ещё отделу», «убери Анну»: the default audience. Read the rules with `pachca_get_app_access`, change them and send the whole list back with `pachca_update_app_access`. The person can do it themselves on the tab **Доступ** of the app in **Интеграции** > **Приложения**. Whoever leaves it loses the app, their records stay. Rules by `tags`, `chats` and `roles` follow the workspace by themselves: a new member of the department's chat gets the app without you.
+- «Открой ещё отделу», «убери Анну»: the default audience. Read the rules with `pachca_get_app_access`, change them and send the whole list back with `pachca_update_app_access`. The person can do it themselves on the tab **Доступ** of the app in the menu item **Приложения**. Whoever leaves it loses the app, their records stay. Rules by `tags`, `chats` and `roles` follow the workspace by themselves: a new member of the department's chat gets the app without you.
 - «Пусть согласовывают только бухгалтеры»: the audience of a function, if the code declares one: `pachca_list_app_audiences`, then `pachca_update_app_audience`, no upload. Every member's open app asks for a restart. No such audience in the code: it is a change of the code and of the list of rights, the way above.
 - «Сделай Анну администратором приложения»: an app has no administrators of its own. Uploads, secrets, the log and access belong to the owner and administrators of the workspace (→ `pachca-admin` for a role there); roles inside the app are its code and its audiences.
 - A refusal with the code `not_in_audience`: the employee is in none of the function's audiences, or nobody has filled it after the upload.
@@ -89,7 +89,7 @@ The default audience decides who opens the app. Inside it every function is open
 
 ## What apps the workspace has
 
-- The list, `listed`, the log and deletion come from the tools, `pachca apps` commands and the API, so this works without a terminal. The owner and administrators see the same in Pachca, **Интеграции** > **Приложения**. Who opens each app: `pachca_get_app_access`, who is in the audiences of its functions: `pachca_list_app_audiences`. Read only, change nothing.
+- The list, `listed`, the log and deletion come from the tools, `pachca apps` commands and the API, so this works without a terminal. The owner and administrators see the same in Pachca, the menu item **Приложения**. Who opens each app: `pachca_get_app_access`, who is in the audiences of its functions: `pachca_list_app_audiences`. Read only, change nothing.
 - The steps of the review are the prompt on <https://dev.pachca.com/guides/apps/admin.md>. The owner and administrators see every app of the workspace in the list, whatever `listed` and the default audience.
 - Mark and offer an action for each: the author left or was demoted, an app whose default audience is still only its author while others need it, an unknown host in the log, a key not set, a forgotten copy (quotas are shared by the whole workspace), an app without a version.
 - Consents employees gave and the audit log → `pachca-admin`. In the log an app shows only by the events of its bot: «Журнал аудита» at <https://dev.pachca.com/guides/apps/admin.md>.

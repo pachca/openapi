@@ -56,7 +56,7 @@ const rights = (r: AuditRights) => filled([
   ['права бота приложения', codes(r.bot)],
   ['подключённые боты', r.bots.map((b) => `${code(b.name)}: ${codes(b.scopes)}`).join('; ')],
   ['другие приложения', r.apps.map((x) => `${link(`${x.app}:${x.fn}`)} ${SIDE[x.as]}`).join(', ')],
-  ['читает расписания', r.schedules.list ? 'через <code>ctx.schedules.list</code>, правила сотрудника и бота' : ''],
+  ['читает расписания', r.schedules.list ? 'через <code>ctx.schedules.list</code>, правила того, от чьего имени работает функция' : ''],
   ['запускает от сотрудника', r.schedules.user.map(link).join(', ')],
   ['запускает от бота', r.schedules.bot.map(link).join(', ')],
 ]);

@@ -5,7 +5,7 @@ import { when } from "../shared/terms";
 import { employee, manages } from "./lib/access";
 import { isOpen, pollOf, waitingFor } from "./lib/polls";
 
-const PORTION = 20;
+const PORTION = 10;
 const PAUSE_MS = 60_000;
 const BETWEEN_MS = 20 * 3_600_000;
 

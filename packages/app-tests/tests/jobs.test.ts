@@ -83,3 +83,22 @@ test('вложения сообщения сохраняются по одном
   expect(app.rows('files')).toMatchObject([{ file: 'uuid-10', owner: '7' }, { file: 'uuid-11', owner: '7' }]);
   expect(app.rows('_scheduled')[0]).toMatchObject({ state: 'success', result: '2' });
 });
+
+test('утренняя сводка: отказ 429 посреди порции не теряет и не повторяет получателей', async () => {
+  const dir = copy('docs-requests', 'jobs-digest');
+  await build(dir, { skipCheck: true, log: () => {} });
+  const sent: number[] = [];
+  let calls = 0;
+  const app = await memory(dir, {
+    pachca: ({ body }) => {
+      if (++calls === 3) return { status: 429 };
+      sent.push(body.message.entity_id);
+      return { status: 201, data: { data: { id: 1 } } };
+    },
+  });
+  const users = Array.from({ length: 12 }, (_, i) => 100 + i);
+  for (const user of users) await app.db.insert('approvals', { userId: String(user), state: 'waiting' });
+  await app.call('digest.post', {}, { id: '1' });
+  await app.pass(2 * 60_000);
+  expect(sent).toEqual(users);
+});

@@ -344,6 +344,7 @@ function specialSchema(schema: unknown, place: "args" | "step" | "field" | "resu
     if (problem) return problem;
   }
   if (Array.isArray(s.anyOf)) for (const alt of s.anyOf) {
+    if (place === "result" && alt?.type === "fetchResponse") return "HTTP-ответ нельзя смешать с другими формами в v.union: примите его отдельным шагом с полем v.result(v.fetchResponse())";
     const problem = specialSchema(alt);
     if (problem) return problem;
   }

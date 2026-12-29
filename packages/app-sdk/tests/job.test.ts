@@ -5,7 +5,8 @@ import fixture from '../contract/job-outcomes.json' with { type: 'json' };
 import { app, bindApps, registerContracts, type RegisteredFunction } from '../src/apps.ts';
 import { artifactProblems, type BuiltApp, type BuiltHandler } from '../src/app.ts';
 import { withDeclarations } from '../src/client.ts';
-import { http, ok } from '../src/server.ts';
+import { problemText } from '../src/problems.ts';
+import { http, objectSchema, ok, v } from '../src/server.ts';
 import { same } from './contract.ts';
 
 type Tree = unknown;
@@ -102,6 +103,16 @@ test('job-outcomes.json: приложение и поля запуска', () =>
   const { next: _, call: __, ...info } = seen.job;
   same('job-outcomes.json', 'поля ctx.job', info, fixture.info);
   expect(Object.isFrozen(seen.job)).toBe(true);
+});
+
+test('HTTP-ответ в v.union с другой формой: отказ советует отдельный шаг', () => {
+  const step = (field: Parameters<typeof v.result>[0]): BuiltApp => {
+    const args = objectSchema({ reply: v.result(field) });
+    return { functions: { 'm.run': { kind: 'job', type: 'action', docs: 'x', args: objectSchema({}), returns: v.null().schema, steps: { got: { type: 'mutation', docs: 'x', args } } } } } as unknown as BuiltApp;
+  };
+  const problems = (app: BuiltApp) => artifactProblems(app, []).map((p) => problemText(p));
+  expect(problems(step(v.fetchResponse()))).toEqual([]);
+  expect(problems(step(v.union(v.fetchResponse(), v.string())))).toEqual([expect.stringContaining('примите его отдельным шагом с полем v.result(v.fetchResponse())')]);
 });
 
 describe('job-outcomes.json: исход из значения, которое вернул код', () => {

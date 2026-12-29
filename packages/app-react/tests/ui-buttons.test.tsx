@@ -144,15 +144,14 @@ test("CSS: включённый Switch значком тёмный и без п�
   expect(row.map((one) => one.body)).toContain("flex: none; flex-wrap: nowrap;");
 });
 
-const refused = () => ResultAsync.fromPromise(Promise.reject(new Error()), () => ({ code: "busy", message: "Запись занята" }));
 test.each([
-  ["ResultAsync", refused],
-  ["Promise.all из них", () => Promise.all([ResultAsync.fromSafePromise(Promise.resolve(1)), refused()])],
-])("Button: %s разблокирует кнопку и показывает отказ приложения", async (_, save) => {
-  await show(<Button onClick={save}>Записаться</Button>);
+  ["ResultAsync", "Запись занята", (refused: ResultAsync<unknown, unknown>) => refused],
+  ["Promise.all из них", "Место занято", (refused: ResultAsync<unknown, unknown>) => Promise.all([ResultAsync.fromSafePromise(Promise.resolve(1)), refused])],
+])("Button: %s разблокирует кнопку и показывает отказ приложения", async (_, message, save) => {
+  await show(<Button onClick={() => save(ResultAsync.fromPromise(Promise.reject(new Error()), () => ({ code: "busy", message })))}>Записаться</Button>);
   await click($("button"));
   expect($<HTMLButtonElement>("button").disabled).toBe(false);
-  expect($(".pui-toast:not([data-leaving]) p", document).textContent).toBe("Запись занята");
+  expect([...document.querySelectorAll(".pui-toast:not([data-leaving]) p")].map((p) => p.textContent)).toContain(message);
 });
 
 test("Switch со значком: кнопка без подписи, aria-pressed, нажатие отдаёт противоположное", async () => {

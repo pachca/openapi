@@ -90,7 +90,11 @@ related:
 
 ## Задание другого приложения
 
-Чтобы дождаться итога чужого задания, вызовите его из своего `job` и верните вызов, как в `refresh` выше: `return ctx.job.call(ctx.apps(reportsApp).bot.sales.refresh, { day })`. Ваше задание закончится с тем же результатом или с той же ошибкой. Если с результатом нужно что-то сделать, поставьте вызов на место аргумента своего шага: `ctx.job.next("save", { report: ctx.job.call(…) })`.
+Чтобы дождаться итога чужого задания, вызовите его из своего `job` и верните вызов, как в `refresh` выше: `return ctx.job.call(ctx.apps(reportsApp).bot.sales.refresh, { day })`. Ваше задание закончится с тем же результатом или с той же ошибкой. Если с результатом нужно что-то сделать, поставьте вызов на место аргумента своего шага.
+
+Так собирает отчёт для планёрки задание ниже. Сначала бот просит «Отчёты» загрузить день, потом шаг `compare` читает продажи за два месяца от имени сотрудника, а шаг `save` записывает итог в базу. Поле `loaded` описано схемой результата чужого задания, `reportsApp.sales.refresh.returns`.
+
+<AppSource app="docs-app-calls" file="server/reports.ts" symbol="refresh" />
 
 Из остальных функций задание запускают от бота, без ожидания: `ctx.apps(reportsApp).bot.sales.refresh({ day })` вернёт его номер.
 
@@ -132,7 +136,7 @@ related:
 
 ## Отказы
 
-Отказ приходит ошибкой `AppCallError` из `@pachca/app-sdk/server`.
+Отказ приходит в `result.error`. Это `AppCallError` из `@pachca/app-sdk/server`, ловить его через `try`/`catch` не нужно.
 
 <AppRef id="sig:AppCallError" />
 

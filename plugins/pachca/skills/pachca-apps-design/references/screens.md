@@ -157,8 +157,8 @@ export const page = query({
   args: { limit: v.number() },
   returns: v.object({ requests: v.array(doc(schema, "requests")), more: v.boolean() }),
   handler: async (ctx, args) => {
-    const user = employee(ctx.actor);
-    if (user.isErr()) return user;
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
     return ctx.db.query("requests").order("desc").take(limit + 1)
       .map(rows => ({ requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 }));

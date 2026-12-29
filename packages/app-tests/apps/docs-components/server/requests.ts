@@ -25,11 +25,8 @@ export const page = query({
     const employeeResult = employee(ctx.actor);
     if (employeeResult.isErr()) return err(employeeResult.error);
     const limit = Math.min(Math.max(Math.trunc(args.limit), 1), 200);
-    const rows = await ctx.db
-      .query("requests")
-      .order("desc")
-      .take(limit + 1).unwrapOr([]);
-    return ok({ requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 });
+    return ctx.db.query("requests").order("desc").take(limit + 1)
+      .map(rows => ({ requests: rows.slice(0, limit), more: rows.length > limit && limit < 200 }));
   },
 });
 

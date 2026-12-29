@@ -16,7 +16,7 @@ export const failed = query({
 
 export const onMessage = pachcaEvent({
   docs: "Отвечает на «/status» списком упавших заданий (только в копии)",
-  match: { event: "message.new", addressing: ["direct", "mention", "reply", "none"] },
+  match: { event: "message.new", addressing: ["direct", "none"] },
   pachca: { bot: ["messages:create"] },
   calls: [internal.status.failed],
   handler: async (ctx, event): Promise<Result<null, AppFailure>> => {

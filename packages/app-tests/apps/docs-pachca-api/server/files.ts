@@ -1,6 +1,6 @@
 import { type Result, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { action, mutation } from "../_generated/server";
+import { action, job, mutation } from "../_generated/server";
 
 // Апостроф перед =, +, - и @: иначе табличная программа примет имя за формулу
 const cell = (text = "") => `"${text.replace(/^[=+\-@]/, "'$&").replaceAll('"', '""')}"`;
@@ -33,27 +33,43 @@ export const report = action({
   },
 });
 
-/** Вложения сообщения: читаем и сохраняем от имени сотрудника, поэтому чужого он не получит. */
-export const keep = action({
+/** Вложения сообщения: читаем и сохраняем от имени сотрудника, поэтому чужого он не получит. По файлу на шаг, большим тоже хватит времени. */
+export const keep = job({
   docs: "Сохраняет в приложение вложения сообщения от имени сотрудника и возвращает их число",
+  type: "action",
   callers: { ui: true },
   files: "write", // saveFile пишет вложение в файлы приложения
   pachca: { user: ["messages:read", "files:read"] },
-  calls: [internal.files.add],
   args: { messageId: v.number() },
-  handler: async (ctx, args): Promise<Result<number, AppFailure>> => {
-    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
-    const getMessageResult = await ctx.pachca.user.messages.getMessage({ path: { id: args.messageId } });
-    if (getMessageResult.isErr()) return err(getMessageResult.error);
-    const { data: message } = getMessageResult.value;
-    for (const { id } of message.files) {
-      const savedResult = await ctx.pachca.user.saveFile({ id });
-      if (savedResult.isErr()) return err(savedResult.error);
-      const saved = savedResult.value;
-      const runMutationResult = await ctx.runMutation(internal.files.add, { file: saved.id, name: saved.name });
-      if (runMutationResult.isErr()) return err(runMutationResult.error);
-    }
-    return ok(message.files.length);
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const message = await ctx.pachca.user.messages.getMessage({ path: { id: args.messageId } });
+    if (message.isErr()) return err(message.error);
+    const [id, ...rest] = message.value.data.files.map((file) => file.id);
+    if (id === undefined) return ok(0);
+    return ctx.job.next("attach", { rest, saved: 1, file: ctx.job.call(ctx.pachca.user.saveFile, { id }) });
+  },
+  steps: {
+    attach: {
+      docs: "Запоминает сохранённый файл и берёт следующий",
+      type: "action",
+      files: "write",
+      pachca: { user: ["files:read"] },
+      calls: [internal.files.add],
+      args: {
+        rest: v.array(v.number()),
+        saved: v.number(),
+        file: v.result(v.object({ id: v.file(), name: v.string(), size: v.number(), contentType: v.string() })),
+      },
+      handler: async (ctx, { rest, saved, file }) => {
+        if (file.isErr()) return err(file.error);
+        const added = await ctx.runMutation(internal.files.add, { file: file.value.id, name: file.value.name });
+        if (added.isErr()) return err(added.error);
+        const [id, ...others] = rest;
+        if (id === undefined) return ok(saved);
+        return ctx.job.next("attach", { rest: others, saved: saved + 1, file: ctx.job.call(ctx.pachca.user.saveFile, { id }) });
+      },
+    },
   },
 });
 

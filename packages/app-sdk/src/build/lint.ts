@@ -464,7 +464,7 @@ function lintFile(rel: string, program: Node, code: string, limits: Limits): Fil
       warnings.push(`${at(n)}: отказ с code брошен через throw: сотрудник увидит общий сбой. Верните его: return err({ code, message })`);
     const scheduler = n.type === 'CallExpression' ? chain(n.callee)?.slice(-2) : undefined;
     if (scheduler?.[0] === 'scheduler' && ['runAt', 'runAfter', 'cancel'].includes(scheduler[1]!))
-      problems.push(`${at(n)}: ctx.scheduler больше нет: ${scheduler[1] === 'cancel' ? 'отменяйте через ctx.schedules.cancel(id), от имени сотрудника доступны только его личные расписания' : `пишите ctx.schedules.create({ name, as: "bot", ${scheduler[1] === 'runAt' ? 'at' : 'delay'}, handler: internal.модуль.задание, args }), задание объявите в schedules. Следующую часть уже идущего задания запускает return ctx.job.next(…)`}`);
+      problems.push(`${at(n)}: ctx.scheduler больше нет: ${scheduler[1] === 'cancel' ? 'отменяйте через ctx.schedules.cancel(id)' : `пишите ctx.schedules.create({ name, as: "bot", ${scheduler[1] === 'runAt' ? 'at' : 'delay'}, handler: internal.модуль.задание, args }), задание объявите в schedules. Следующую часть уже идущего задания запускает return ctx.job.next(…)`}`);
     if (n.type !== 'CallExpression' || n.callee.type !== 'Identifier') return;
     if (errFns.has(n.callee.name)) {
       const input = bare(n.arguments[0]);

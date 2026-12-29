@@ -20,7 +20,9 @@ type Rule = Time & { handler: string; args: unknown; actor: Person | null; by?: 
 type Work = { step: string | null; args: Record<string, unknown>; readyAt: number; hop: number; startedAt?: number; parent?: { run: number; field?: string } };
 
 export interface Outside {
-  fetch?: (url: string) => Promise<Response>;
+  fetch?: (url: string, request?: { body?: string }) => Promise<Response>;
+  /** Файл, который сохранил отложенный `saveFile`. */
+  file?: (args: { id: number }) => unknown;
   pachca?: (call: PachcaCall) => PachcaReply | Promise<PachcaReply>;
 }
 
@@ -35,7 +37,7 @@ class Next {
   constructor(readonly step: string, readonly args: Record<string, unknown>, readonly delay: number) {}
 }
 class Call {
-  constructor(readonly fn: string, readonly args: Record<string, unknown>, readonly delay: number) {}
+  constructor(readonly fn: string, readonly args: Record<string, unknown>, readonly delay: number, readonly service?: string) {}
 }
 
 /**
@@ -129,21 +131,33 @@ export async function memory(dir: string, outside: Outside = {}) {
   const stop = (scheduleId: string, states: string[]) => {
     for (const run of tables._scheduled!) if (run.scheduleId === scheduleId && states.includes(run.state)) finish(run._id, { state: 'canceled' });
   };
-  /** Только расписания текущего исполнителя, включая бота в фоновом вызове. */
+  /** Расписания бота и личные текущего исполнителя. Личное другого сотрудника отвечает как отсутствующее. */
   const ruleFor = (id: string, actor: Person | null) => {
     const rule = rules.get(id);
-    return rule?.actor?.id === actor?.id ? rule : undefined;
+    return rule?.actor && rule.actor.id !== actor?.id ? undefined : rule;
   };
   const schedulesFor = (actor: Person | null, inJob: boolean) => ({
     create: async (input: Time & { handler: string; args: unknown; as: 'user' | 'bot' }) => {
       if (inJob) throw new Error('внутри job новые запуски не ставят');
       return addRule(input, input.as === 'user' ? actor : null, actor?.id);
     },
+    list: async () => [...rules].filter(([id]) => ruleFor(id, actor)).map(([id, rule]) => ({ id, handler: rule.handler, as: rule.actor ? 'user' : 'bot', state: rule.state, nextAt: rule.due })),
+    update: async (id: string, input: Time & { args: unknown }) => {
+      const rule = ruleFor(id, actor);
+      if (!rule) return false;
+      Object.assign(rule, { args: input.args, interval: input.interval, due: Date.now() + input.interval! });
+      return true;
+    },
+    resume: async (id: string) => {
+      const rule = ruleFor(id, actor);
+      if (rule) rule.state = 'active';
+      return !!rule;
+    },
     get: async (id: string, handler?: string) => {
       const rule = ruleFor(id, actor);
       if (!rule) return null;
       if (handler && handler !== rule.handler) throw Object.assign(new Error(`расписание запускает ${rule.handler}, а не ${handler}`), { code: 'incompatible' });
-      return { id, handler: rule.handler, as: rule.actor ? 'user' : 'bot', state: rule.state, nextAt: rule.due, args: rule.args };
+      return { id, handler: rule.handler, as: rule.actor ? 'user' : 'bot', state: rule.state, interval: rule.interval, nextAt: rule.due, args: rule.args };
     },
     pause: async (id: string) => {
       const rule = ruleFor(id, actor);
@@ -164,7 +178,7 @@ export async function memory(dir: string, outside: Outside = {}) {
     const inner = (ref: Ref, a: unknown) => run(ref._name, a, actor, inJob);
     const request = async (call: PachcaCall) => (outside.pachca ? outside.pachca(call) : { status: 201, data: { data: { id: 1 } } });
     const ctx = {
-      actor, db, job, schedules: schedulesFor(actor, inJob), runQuery: inner, runMutation: inner, fetch: outside.fetch, pachca: { bot: { request } },
+      actor, db, job, schedules: schedulesFor(actor, inJob), runQuery: inner, runMutation: inner, fetch: outside.fetch, pachca: { bot: { request }, user: { request } },
       app: { id: '1', url: 'https://app.pachca.com/app/1' },
     };
     // Протокол обработчика возвращает Result, кроме переходов задания. При отказе откатываем мутацию.
@@ -203,6 +217,13 @@ export async function memory(dir: string, outside: Outside = {}) {
     if (!parent.field || end.state === 'canceled') return finish(parent.run, end);
     waiting.args = { ...waiting.args, [parent.field]: end.state === 'success' ? { ok: true, value: end.result } : { ok: false, error: { code: end.errorCode, message: end.error } } };
     waiting.readyAt = Math.max(waiting.readyAt, Date.now());
+  }
+
+  /** Долгий запрос и передача файла: ответ, каким его получит следующий шаг. */
+  async function deferred({ service, args }: Call): Promise<unknown> {
+    if (service !== 'http') return { ok: true, value: outside.file!(args as { id: number }) };
+    const res = await outside.fetch!(args.url as string, args as { body?: string });
+    return { ok: true, value: { status: res.status, headers: [...res.headers], body: Buffer.from(await res.arrayBuffer()).toString('base64') } };
   }
 
   /** Что вернул обработчик: итог, следующий шаг или вложенное задание. */
@@ -263,11 +284,12 @@ export async function memory(dir: string, outside: Outside = {}) {
     const job = {
       id, scheduleId: row.scheduleId, step: current.step, stepId: `${id}-${current.hop}`, attempt: 1, scheduledAt: row.runAt, startedAt, deadline: startedAt + RUN_MS,
       next: (step: string, args: Record<string, unknown>, options?: Options) => new Next(step, args, options?.delay ?? 0),
-      call: ({ fn: target }: { fn: string }, args: Record<string, unknown>, options?: Options) => new Call(target, args, options?.delay ?? 0),
+      call: ({ fn: target, service }: { fn: string; service?: string }, args: Record<string, unknown>, options?: Options) => new Call(target, args, options?.delay ?? 0, service),
     };
     const actor = actorOf(row);
     try {
       const outcome = await execute(row.fn, handler, current.args, actor, true, job);
+      if (outcome instanceof Next) for (const [field, call] of Object.entries(outcome.args)) if (call instanceof Call && call.service) outcome.args[field] = await deferred(call);
       if (work.has(id)) apply(id, work.get(id)!, outcome); // запуск могли отменить, пока он работал
     } catch (e) {
       if (work.has(id)) finish(id, { state: 'failed', error: String(e), errorCode: (e as { code?: string }).code ?? 'job_failed' });

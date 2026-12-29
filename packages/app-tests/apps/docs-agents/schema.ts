@@ -1,3 +1,5 @@
-import { defineSchema } from "@pachca/app-sdk/server";
+import { defineSchema, defineTable, v } from "@pachca/app-sdk/server";
 
-export default defineSchema({});
+export default defineSchema({
+  duties: defineTable({ day: v.string(), name: v.string() }).index("by_day", ["day"]), // день строкой ГГГГ-ММ-ДД
+});

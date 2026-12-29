@@ -12,6 +12,10 @@ export default defineSchema({
     .index("by_project", ["project"])
     .index("by_status", ["project", "status", "due"]),
 
+  // Отчёт и необязательная история к нему
+  reports: defineTable({ month: v.string(), total: v.number(), author: v.string() }).index("by_month", ["month"]),
+  history: defineTable({ report: v.id("reports"), author: v.string(), text: v.string() }).index("by_report", ["report"]),
+
   // Приём «Период по месяцам»
   vacations: defineTable({ owner: v.string(), from: v.string(), to: v.string() }),
   vacationMonths: defineTable({ month: v.string(), owner: v.string(), vacation: v.ref("vacations") })

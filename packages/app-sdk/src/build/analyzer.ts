@@ -1,5 +1,5 @@
 import { join, relative, sep } from 'node:path';
-import { API, SignatureKind, SymbolFlags, type Checker, type Type } from 'typescript/unstable/sync';
+import { API, SignatureKind, SymbolFlags, TypeFlags, type Checker, type Type } from 'typescript/unstable/sync';
 import {
   isCallExpression, isIdentifier, isObjectLiteralExpression, isPropertyAssignment,
   isMethodDeclaration, isShorthandPropertyAssignment,
@@ -82,6 +82,46 @@ function resultType(checker: Checker, type: Type | undefined): boolean {
   const name = type.getSymbol()?.name;
   if (name === 'Promise' || name === 'PromiseLike') return resultType(checker, checker.getTypeArguments(type)[0]);
   return name === 'Ok' || name === 'Err' || name === 'ResultAsync';
+}
+
+/** Есть ли среди исходов обработчика что-то кроме `Result` и перехода задания. `any` пропускаем: он бывает следствием другой ошибки типов. */
+function plainOutcome(checker: Checker, type: Type | undefined): boolean {
+  if (!type || type.flags & (TypeFlags.Any | TypeFlags.Never)) return false;
+  if (type.isUnionType()) return type.getTypes()?.some((t) => plainOutcome(checker, t)) ?? false;
+  const name = type.getSymbol()?.name;
+  if (type.isTypeReference() && (name === 'Promise' || name === 'PromiseLike')) return plainOutcome(checker, checker.getTypeArguments(type)[0]);
+  return !['Ok', 'Err', 'ResultAsync', 'JobNext', 'JobCall'].includes(name ?? '');
+}
+
+/** Обработчики, которые вернули не `Result`: tsc называет строку объявления, а у шага задания ещё и чужую причину. */
+export function plainResults(dir: string): string[] {
+  const api = new API({ cwd: dir });
+  try {
+    const config = join(dir, '_generated/tsconfig.server.json');
+    const { checker, program } = api.updateSnapshot({ openProjects: [config] }).getProject(config)!;
+    const problems: string[] = [];
+    for (const file of program.getSourceFileNames()) {
+      const path = relative(dir, file).split(sep).join('/');
+      const source = path.startsWith('server/') ? program.getSourceFile(file) : undefined;
+      if (!source) continue;
+      const visit = (n: Node) => {
+        if (isObjectLiteralExpression(n)) {
+          const field = (name: string) => n.properties.filter(isPropertyAssignment).find((p) => isIdentifier(p.name) && p.name.text === name);
+          const handler = field('docs') && field('handler');
+          const type = handler && checker.getTypeAtLocation(handler.initializer);
+          if (handler && type && checker.getSignaturesOfType(type, SignatureKind.Call).some((sig) => plainOutcome(checker, checker.getReturnTypeOfSignature(sig)))) {
+            const { line } = source.getLineAndCharacterOfPosition(handler.getStart(source));
+            problems.push(`${path}:${line + 1}: обработчик не во всех случаях возвращает Result: верните ok(значение) или err({ code, message }), без значения ok()`);
+          }
+        }
+        n.forEachChild(visit);
+      };
+      source.forEachChild(visit);
+    }
+    return problems;
+  } finally {
+    api.close();
+  }
 }
 
 /** Проверяем только сам факт чтения. После первой передачи значения дальнейший выбор ветки остаётся за автором. */

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { exportedErrors, unusedResults } from './analyzer.js';
+import * as analyzer from './analyzer.js';
+import type { ResultCheck } from './errors.js';
 
-const names: string[] | null = JSON.parse(readFileSync(0, 'utf8'));
+const names: string[] | ResultCheck = JSON.parse(readFileSync(0, 'utf8'));
 const dir = process.cwd();
-process.stdout.write(JSON.stringify(names ? exportedErrors(dir, names) : unusedResults(dir)));
+process.stdout.write(JSON.stringify(typeof names === 'string' ? analyzer[names](dir) : analyzer.exportedErrors(dir, names)));

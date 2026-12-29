@@ -262,7 +262,28 @@ export const later = mutation({
     const { ok, problems } = await check(dir);
     expect(ok).toBe(false);
     expect(problems.some((p) => p.includes('returns is required: the handler returns any or unknown, see npx pachca-app check')), problems.join('\n')).toBe(true);
-    expect(problems).toContain('server/raw.ts:3: функция возвращает any или unknown: опишите результат в returns: v.… (например returns: v.array(doc(schema, "tasks")))');
+    expect(problems).toContain('server/raw.ts:3: функция возвращает any или unknown: верните значение через ok(…) и опишите его в returns: v.… (например returns: v.array(doc(schema, "tasks")))');
+  });
+
+  test('обработчик вернул не Result: пояснение называет его строку, а не returns', async () => {
+    const dir = copy('reference', 'check-plain-result');
+    writeFileSync(
+      join(dir, 'server/raw.ts'),
+      `import { ok, v } from "@pachca/app-sdk/server";
+import { job, query } from "../_generated/server";
+export const number = query({ docs: "x", args: {}, handler: async () => 1 });
+export const nothing = query({ docs: "x", args: {}, handler: async () => {} });
+export const branch = query({ docs: "x", args: { a: v.boolean() }, handler: async (ctx, { a }) => { if (a) return ok(1); } });
+export const described = query({ docs: "x", args: {}, returns: v.string(), handler: async () => "x" });
+export const steps = job({
+  docs: "x", type: "action", args: {}, returns: v.string(), handler: async (ctx) => ctx.job.next("save", {}),
+  steps: { save: { docs: "x", type: "mutation", args: {}, handler: async () => "x" } },
+});
+`
+    );
+    const problems = (await check(dir)).problems.join('\n');
+    expect([...problems.matchAll(/raw\.ts:(\d+): обработчик не во всех случаях возвращает Result: верните ok\(значение\) или err\(/g)].map((m) => m[1])).toEqual(['3', '4', '5', '6', '9']);
+    expect(problems).not.toContain('returns');
   });
 
   test('manifest.ts остался: отказ с подсказкой, куда перенести', async () => {

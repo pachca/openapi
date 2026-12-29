@@ -781,12 +781,13 @@ export type FnCtx<S extends Schema, Api, K extends Caps, Db, Fl, P, F, C, Ap, Sc
 type IsAnyOrUnknown<T> = 0 extends 1 & T ? true : unknown extends T ? true : false;
 /** Без `returns` функция не открыта внешнему API: `callers.api` требует `returns`. */
 type WithoutReturns = { callers?: { readonly api?: false }; returns?: undefined };
-// При `any` и `unknown` у вызова строителя появляется `this` с этим требованием, вызов его не даёт. Проверка в `this` и
-// `R = never` по умолчанию, потому что первый проход вывода типов не видит обработчик с параметрами: проверка в самом
+// При `any`, `unknown` и не `Result` у вызова строителя появляется `this` с этим требованием, вызов его не даёт. Проверка в
+// `this` и `R = never` по умолчанию, потому что первый проход вывода типов не видит обработчик с параметрами: проверка в самом
 // объявлении увидела бы `unknown` и сломала бы вывод `ctx`. Ключ латиницей: tsc печатает не-ASCII в типах как `\uXXXX`.
-// Текст ключа ищет `check` и добавляет пояснение по-русски с файлом и строкой (`RETURNS_REQUIRED` в build).
-/** Обработчик без `returns` возвращает известный тип: при `any` и `unknown` вызов строителя не компилируется, нужен `returns`. */
-type KnownResult<R> = IsAnyOrUnknown<R> extends true ? { "returns is required: the handler returns any or unknown, see npx pachca-app check": never } : unknown;
+// По ключу про `returns` `check` добавляет пояснение по-русски (`RETURNS_REQUIRED` в build), не `Result` он находит сам.
+/** Обработчик без `returns` возвращает `Result` известного типа: при `any` и `unknown` вызов строителя не компилируется, нужен `returns`. */
+type KnownResult<R> = IsAnyOrUnknown<ResultOf<R>> extends true ? { "returns is required: the handler returns any or unknown, see npx pachca-app check": never }
+  : [R] extends [JobOutcome<unknown>] ? unknown : { "the handler must return ok(value) or err({ code, message })": never };
 
 /** Кто вызывает открытую функцию. Без `callers` функция внутренняя, действию он обязателен. */
 type Visibility<K extends FunctionKind, V> = (K extends "action" ? { callers: Callers } : { /** Кто вызывает: `ui` экран приложения, `api` внешний API с токеном пользователя. Без поля функция внутренняя. */ callers?: V }) & {
@@ -807,8 +808,8 @@ interface Builder<S extends Schema, Api, Names extends string, K extends Caps, K
     def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & Hinted<"args", A> & Hinted<"returns", Validator<R, boolean>> &
       Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => Returned<NoInfer<R>>>
   ): DeclaredDef<Def<Kind, Infer<A>, R>, Kind, V, NeedsUser<P, Ap, F>>;
-  <A extends FieldsDef, R extends Returned<unknown> = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
-    this: KnownResult<ValueOf<Awaited<R>>>,
+  <A extends FieldsDef, R = never, const Db = {}, const Fl extends FilesOf<K> = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<K["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
+    this: KnownResult<Awaited<R>>,
     def: DeclInput<S, Api, K, Db, Fl, P, F, C, Ap, Sch, Names> & Visibility<Kind, V> & Hinted<"args", A> &
       Hinted<"handler", (ctx: FnCtx<S, Api, K, Db, Fl, P, F, C, Ap, Sch>, args: Infer<A>) => R> & WithoutReturns
   ): DeclaredDef<Def<Kind, Infer<A>, ValueOf<Awaited<R>>>, Kind, V, NeedsUser<P, Ap, F>>;
@@ -865,8 +866,8 @@ interface JobBuilder<S extends Schema, Api, Names extends string> {
       steps?: StepsInput<S, Api, Names, R, SA, ST, SDb, SFl, SP, SF, SC, SAp, SSch>;
     }
   ): JobDeclared<A, R, V, P, Ap, F, StepsNeedUser<SP, SF, SAp>>;
-  <A extends FieldsDef, const T extends HandlerType, R extends JobOutcome<unknown> = never, const Db = {}, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<JobCaps["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
-    this: KnownResult<ResultOf<Awaited<R>>>,
+  <A extends FieldsDef, const T extends HandlerType, R = never, const Db = {}, const Fl extends FilesDecl = never, const P = {}, const F extends readonly FetchEntry[] = [], const C extends CallTarget<JobCaps["calls"], Names> = never, const Ap = {}, const Sch = {}, const V extends Callers | undefined = undefined>(
+    this: KnownResult<Awaited<R>>,
     def: DeclInput<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, Names> & ByType<T, Names> & Visibility<"job", V> & Hinted<"args", A> &
       Hinted<"jobHandler", (ctx: FnCtx<S, Api, JobCaps, Db, Fl, P, F, C, Ap, Sch, true> & { readonly job: JobCtx<{}, NameOf<C>, HostOf<ItemOf<F>>> }, args: Infer<A>) => R | PromiseLike<R>> & {
       type: T;

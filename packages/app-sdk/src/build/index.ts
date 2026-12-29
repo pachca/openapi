@@ -1,4 +1,4 @@
-import { inferErrors, unusedResults } from './errors.js';
+import { inferErrors, plainResults, unusedResults } from './errors.js';
 import { build as esbuild, transform, type BuildOptions as EsbuildOptions } from 'esbuild';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -366,10 +366,10 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
   }
   for (const e of [...typeErrors]) {
     const at = RETURNS_REQUIRED.test(e) && /^(.+?)\((\d+),\d+\)/.exec(e);
-    if (at) typeErrors.add(`${at[1]}:${at[2]}: функция возвращает any или unknown: опишите результат в returns: v.… (например returns: v.array(doc(schema, "tasks")))`);
+    if (at) typeErrors.add(`${at[1]}:${at[2]}: функция возвращает any или unknown: верните значение через ok(…) и опишите его в returns: v.… (например returns: v.array(doc(schema, "tasks")))`);
   }
   problems.push(...typeErrors);
-  if (!typeErrors.size) problems.push(...unusedResults(dir));
+  problems.push(...(typeErrors.size ? plainResults(dir) : unusedResults(dir)));
   for (const w of warnings) options.log?.(w);
   const details = options.details ? { ...(app ? { app } : {}), contracts, limits, dynamic, flows, hidden } : {};
   return { ok: problems.length === 0, problems, ...details };

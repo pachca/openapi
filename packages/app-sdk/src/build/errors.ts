@@ -3,13 +3,16 @@ import { fileURLToPath } from 'node:url';
 import type { BuiltFunction } from '../app.js';
 import * as analyzer from './analyzer.js';
 
+/** Проверка всех исходников, без списка функций. */
+export type ResultCheck = 'unusedResults' | 'plainResults';
+
 // На Linux при API.close() tsgo иногда дописывает «context canceled» прямо в stderr.
 // Только завершившийся успешно анализ можно отделить от этой диагностики остановки.
 function analyze(dir: string, names: string[]): Record<string, string[]>;
-function analyze(dir: string, names: null): string[];
-function analyze(dir: string, names: string[] | null) {
+function analyze(dir: string, names: ResultCheck): string[];
+function analyze(dir: string, names: string[] | ResultCheck) {
   // При запуске исходников ещё нет исполняемого JS для дочернего Node.
-  if (import.meta.url.endsWith('.ts')) return names ? analyzer.exportedErrors(dir, names) : analyzer.unusedResults(dir);
+  if (import.meta.url.endsWith('.ts')) return typeof names === 'string' ? analyzer[names](dir) : analyzer.exportedErrors(dir, names);
   const entry = fileURLToPath(new URL('./analyze-types.js', import.meta.url));
   const result = spawnSync(process.execPath, [entry], {
     cwd: dir, input: JSON.stringify(names), encoding: 'utf8', maxBuffer: 64 << 20,
@@ -29,5 +32,9 @@ export function inferErrors(dir: string, functions: Record<string, BuiltFunction
 }
 
 export function unusedResults(dir: string) {
-  return analyze(dir, null);
+  return analyze(dir, 'unusedResults');
+}
+
+export function plainResults(dir: string) {
+  return analyze(dir, 'plainResults');
 }

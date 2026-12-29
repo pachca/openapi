@@ -1894,6 +1894,58 @@ actions:
   - target: $.components.schemas.AuditDetailsLoginGrantDenied.properties.reason
     update:
       description: "Rejection reason"
+  - target: $.components.schemas.AuditDetailsAppDevices
+    update:
+      description: "For: embedded_app_devices_granted, embedded_app_device_disabled"
+  - target: $.components.schemas.AuditDetailsAppDevices.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppDevices.properties.devices
+    update:
+      description: "Allowed devices: `camera`, `microphone`, `geolocation`. Present for embedded_app_devices_granted."
+  - target: $.components.schemas.AuditDetailsAppDevices.properties.device
+    update:
+      description: "Turned off device: `camera`, `microphone` or `geolocation`. Present for embedded_app_device_disabled."
+  - target: $.components.schemas.AuditDetailsAppCall
+    update:
+      description: "For: embedded_app_call. The arguments, the response and tokens are not included in the event."
+  - target: $.components.schemas.AuditDetailsAppCall.properties.actor_id
+    update:
+      description: "ID of the employee or bot on whose behalf the call is made"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.initiator_id
+    update:
+      description: "ID of the employee whose action started the chain of calls. An empty string if there is none."
+  - target: $.components.schemas.AuditDetailsAppCall.properties.via
+    update:
+      description: "ID of the calling app"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.function
+    update:
+      description: "Function of this app that makes the call"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.method
+    update:
+      description: "Function of the other app, or for a connected bot the API method: HTTP method and path"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.target
+    update:
+      description: "ID of the called app, or for a connected bot the connection name"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.allowed
+    update:
+      description: "Whether the call is allowed"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.outcome
+    update:
+      description: "How the call ended"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.error_code
+    update:
+      description: "Refusal or error code. Present if the call did not succeed."
+  - target: $.components.schemas.AuditAppCallOutcome
+    update:
+      description: "How the call ended"
+  - target: $.components.schemas.AuditAppCallOutcome
+    update:
+      x-enum-descriptions:
+        ok: The function or method completed
+        refused: The call is not allowed, the function did not start
+        failed: The response is an error
+        unknown: There is no response, the action may have completed
   - target: $.components.schemas.AuditDetailsRoleChanged
     update:
       description: 'For: user_role_changed'
@@ -2253,6 +2305,9 @@ actions:
         video_call_finished: Video call finished
         video_call_recording_ready: Video call recording ready
         exchange_disabled: Exchange integration disabled
+        embedded_app_devices_granted: An employee allowed an app to use the camera, microphone or location and remembered the choice
+        embedded_app_device_disabled: An employee turned off the remembered access of an app to a device
+        embedded_app_call: An app called a function of another app or an API method on behalf of a connected bot
   - target: $.components.schemas.AuditDetailsUserLoginQr
     update:
       description: 'For: user_login with a QR code sign-in'
@@ -4893,7 +4948,7 @@ actions:
         manifest_invalid: "Function declarations, connections, connectors, `browser.ts` or `device.ts` do not fit: one problem per line in `payload.problems`"
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
-        release_failed: "The apps platform failed while uploading the version: repeating the same upload usually does not help"
+        release_failed: "The apps platform failed while uploading the version: repeat the upload after `503`, after `500` a repeat usually does not help"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
         platform_invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
         platform_invalid_result: "The app function returned a result that does not fit its schema or is larger than 2 MiB"
@@ -4920,6 +4975,7 @@ actions:
         platform_unavailable: "The platform could not start the function"
         platform_transaction_rolled_back: "A failed write or scheduling operation rolled back the transaction"
         platform_contract_changed: "The function contract changed. Refresh the types and rebuild"
+        platform_conflict: "Other changes got in the way of the function and its changes were rolled back: repeat the call"
         platform_quota_exceeded: "An app operation exceeded the workspace quota"
         platform_ref_missing: "Referenced document was not found"
         platform_ref_in_use: "The document is still referenced"
@@ -6438,7 +6494,7 @@ actions:
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
 
-        A `500` response with the `release_failed` code: the apps platform failed during the upload. Repeating the same upload usually does not help, contact support.
+        The `release_failed` code: the apps platform failed during the upload. With a `503` response the current version stays as it was, repeat the same upload. With a `500` response a repeat usually does not help, contact support.
 
         The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/source'].get

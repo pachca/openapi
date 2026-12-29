@@ -545,7 +545,7 @@ enum ChatSubtype {
   manifest_invalid: "Объявления функций, подключения, коннекторы, `browser.ts` или `device.ts` не подходят: по проблеме на строку в `payload.problems`",
   artifact_invalid: "Сборка приложения не подходит (функции, схема, статика, исходники): по проблеме на строку в `payload.problems`",
   migration_blocked: "Данные приложения не подходят под схему новой версии: по проблеме на строку в `payload.problems`",
-  release_failed: "Сбой платформы приложений при загрузке версии: повтор той же загрузки обычно не помогает",
+  release_failed: "Сбой платформы приложений при загрузке версии: после `503` повторите загрузку, после `500` повтор обычно не помогает",
   quota_exceeded: "Превышена квота пространства на приложения: проблема — в `payload.problems`, квота, предел и занятое — в `payload.quota`, `payload.limit`, `payload.used`",
   platform_invalid_args: "Аргументы функции приложения не подходят под её схему или не JSON-объект",
   platform_invalid_result: "Функция приложения вернула результат не по своей схеме или больше 2 МиБ",
@@ -572,6 +572,7 @@ enum ChatSubtype {
   platform_unavailable: "Платформа не смогла запустить функцию",
   platform_transaction_rolled_back: "Отказ записи или постановки задания отменил всю транзакцию",
   platform_contract_changed: "Изменился контракт вызываемой функции. Обновите типы и сборку",
+  platform_conflict: "Другие изменения помешали функции, её изменения отменены: повторите вызов",
   platform_quota_exceeded: "Операция приложения превысила квоту пространства",
   platform_ref_missing: "Связанная запись не найдена",
   platform_ref_in_use: "На удаляемую запись ещё ссылаются",
@@ -870,6 +871,9 @@ enum ValidationErrorCode {
   @doc("Изменился контракт вызываемой функции. Обновите типы и сборку")
   platform_contract_changed: "platform_contract_changed",
 
+  @doc("Другие изменения помешали функции, её изменения отменены: повторите вызов")
+  platform_conflict: "platform_conflict",
+
   @doc("Операция приложения превысила квоту пространства")
   platform_quota_exceeded: "platform_quota_exceeded",
 
@@ -953,6 +957,9 @@ enum ValidationErrorCode {
   video_call_finished: "Видеозвонок завершён",
   video_call_recording_ready: "Запись видеозвонка готова",
   exchange_disabled: "Отключена интеграция с Exchange",
+  embedded_app_devices_granted: "Сотрудник разрешил приложению камеру, микрофон или геопозицию и запомнил выбор",
+  embedded_app_device_disabled: "Сотрудник отключил запомненный доступ приложения к устройству",
+  embedded_app_call: "Приложение вызвало функцию другого приложения или метод API от подключённого бота",
 })
 enum AuditEventKey {
   @doc("Пользователь успешно вошел в систему")
@@ -1149,6 +1156,15 @@ enum AuditEventKey {
 
   @doc("Отключена интеграция с Exchange")
   exchange_disabled: "exchange_disabled",
+
+  @doc("Сотрудник разрешил приложению камеру, микрофон или геопозицию и запомнил выбор")
+  embedded_app_devices_granted: "embedded_app_devices_granted",
+
+  @doc("Сотрудник отключил запомненный доступ приложения к устройству")
+  embedded_app_device_disabled: "embedded_app_device_disabled",
+
+  @doc("Приложение вызвало функцию другого приложения или метод API от подключённого бота")
+  embedded_app_call: "embedded_app_call",
 }
 
 @doc("Платформа мобильного приложения, в котором выполняется вход по QR-коду")
@@ -5329,6 +5345,56 @@ model AuditLoginGrantDevice {
   app_version?: string;
 }
 
+@doc("При: embedded_app_devices_granted, embedded_app_device_disabled")
+model AuditDetailsAppDevices {
+  @doc("Идентификатор приложения")
+  app_id: string;
+  @doc("Разрешённые устройства: `camera`, `microphone`, `geolocation`. Есть у embedded_app_devices_granted.")
+  devices?: string[];
+  @doc("Отключённое устройство: `camera`, `microphone` или `geolocation`. Есть у embedded_app_device_disabled.")
+  device?: string;
+}
+
+@doc("Чем кончился вызов")
+@extension("x-enum-descriptions", #{
+  ok: "Функция или метод выполнились",
+  refused: "Вызов не разрешён, функция не запускалась",
+  failed: "Ответ с ошибкой",
+  `unknown`: "Ответа нет, действие могло выполниться",
+})
+enum AuditAppCallOutcome {
+  @doc("Функция или метод выполнились")
+  ok: "ok",
+  @doc("Вызов не разрешён, функция не запускалась")
+  refused: "refused",
+  @doc("Ответ с ошибкой")
+  failed: "failed",
+  @doc("Ответа нет, действие могло выполниться")
+  `unknown`: "unknown",
+}
+
+@doc("При: embedded_app_call. Аргументы, ответ и токены в событие не попадают.")
+model AuditDetailsAppCall {
+  @doc("Идентификатор того, от чьего имени идёт вызов: сотрудника или бота")
+  actor_id: string;
+  @doc("Идентификатор сотрудника, чьё действие начало цепочку вызовов. Пустая строка, если его нет.")
+  initiator_id: string;
+  @doc("Идентификатор приложения, которое вызывает")
+  via: string;
+  @doc("Функция этого приложения, из которой идёт вызов")
+  function: string;
+  @doc("Функция другого приложения, а у подключённого бота метод API: HTTP-метод и путь")
+  method: string;
+  @doc("Идентификатор вызванного приложения, а у подключённого бота имя подключения")
+  target: string;
+  @doc("Разрешён ли вызов")
+  allowed: boolean;
+  @doc("Чем кончился вызов")
+  outcome?: AuditAppCallOutcome;
+  @doc("Код отказа или ошибки. Есть, если вызов не удался.")
+  error_code?: string;
+}
+
 @doc("Дополнительные детали события аудита. Структура зависит от значения event_key.")
 union AuditEventDetailsUnion {
   AuditDetailsEmpty,
@@ -5366,6 +5432,8 @@ union AuditEventDetailsUnion {
   AuditDetailsLoginGrantCreated,
   AuditDetailsLoginGrantApproved,
   AuditDetailsLoginGrantDenied,
+  AuditDetailsAppDevices,
+  AuditDetailsAppCall,
 }
 
 @doc("Событие аудита")
@@ -12672,7 +12740,7 @@ interface AppOperations {
 
 Если ответ не пришёл (таймаут, обрыв) или пришёл `502`, повторите ту же загрузку: та же сборка от того же `base_version` отвечает уже загруженной версией, а не `version_conflict`. С `force` повтор создаёт ещё одну версию.
 
-Ответ `500` с кодом `release_failed`: сбой платформы приложений при загрузке. Повтор той же загрузки обычно не помогает, обратитесь в поддержку.
+Код `release_failed`: сбой платформы приложений при загрузке. С ответом `503` текущая версия осталась прежней, повторите ту же загрузку. С ответом `500` повтор обычно не помогает, обратитесь в поддержку.
 
 Приложением управляют владелец и администраторы пространства, у автора особых прав нет. Раздел «Приложения» включают пространству по запросу на странице https://pachca.com/custom-apps.
 """)

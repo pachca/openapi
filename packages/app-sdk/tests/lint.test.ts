@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { lintSources, missingScopes, usageWarnings } from '../src/build/lint.ts';
+import { lintSources, missingHosts, missingScopes, usageWarnings } from '../src/build/lint.ts';
 import { problemText } from '../src/problems.ts';
 import type { BuiltConnector, BuiltFunction } from '../src/app.ts';
 
@@ -287,6 +287,20 @@ export const f = action({ docs: "x", apps: { user: [crm.deals.list, crm.deals.dr
     const w = await warn('export const f = action({ docs: "x", fetch: ["a.example.com"], args: { u: v.string() }, handler: async (ctx, a) => ctx.fetch(a.u as never) });', { kind: 'action', fetch: ['a.example.com'] });
     expect(w).toEqual([]);
   });
+});
+
+test('http.fetch на хост не из объявления обработчика: место вызова и что добавить', async () => {
+  const call = (url: string) => `ctx.job.next("save", { reply: ctx.job.call(http.fetch, { url: ${url} }) })`;
+  const code = `export const f = job({ docs: "x", type: "action", returns: v.null(), args: {}, handler: async (ctx) => ${call('"https://other.example.com/x"')},
+  steps: {
+    save: { docs: "x", type: "action", args: {}, handler: async (ctx) => ${call('"https://api.example.com/x"')} },
+    any: { docs: "x", type: "action", args: { url: v.string() }, handler: async (ctx, { url }) => ${call('url')} },
+  } });`;
+  const fetch = ['api.example.com'];
+  const { usage } = await lint(code);
+  expect(missingHosts(usage, { 'm.f': { kind: 'job', type: 'action', fetch, steps: { save: { type: 'action', fetch }, any: { type: 'action', fetch } } } })).toEqual([
+    'server/m.ts:4: m.f: хоста other.example.com нет в fetch, добавьте его в объявление: fetch: ["other.example.com"]',
+  ]);
 });
 
 describe('методы Пачки без права в объявлении', () => {

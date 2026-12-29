@@ -54,6 +54,8 @@ export interface Usage {
   schedules: { list: boolean; user: Set<string>; bot: Set<string> };
   /** Хосты адресов `ctx.fetch`; `null`, если хотя бы один адрес не виден из кода. */
   hosts: Set<string> | null;
+  /** Хосты адресов литералом в `ctx.job.call(http.fetch, …)` и место вызова: тип адреса там строка, и сверяет их `missingHosts`. */
+  jobHosts: Map<string, string>;
   files: 'none' | 'read' | 'write';
 }
 
@@ -90,10 +92,10 @@ function urlHost(raw: Node | undefined): string | null {
 
 const newUsage = (): Usage => ({
   helpers: [], read: new Set(), write: new Set(), scopes: { bot: new Map(), user: new Map() }, connected: new Map(), connectedCalls: [], apps: new Set(),
-  calls: new Set(), buttons: new Set(), schedules: { list: false, user: new Set(), bot: new Set() }, hosts: new Set(), files: 'none',
+  calls: new Set(), buttons: new Set(), schedules: { list: false, user: new Set(), bot: new Set() }, hosts: new Set(), jobHosts: new Map(), files: 'none',
 });
-/** Запомнить право и первое место, где оно понадобилось. */
-const need = (scopes: Map<string, string>, scope: string, at: string) => void (scopes.has(scope) || scopes.set(scope, at));
+/** Запомнить право или хост и первое место, где он понадобился. */
+const need = (places: Map<string, string>, name: string, at: string) => void (places.has(name) || places.set(name, at));
 const needConnected = (u: Usage, bot: string, scope: string, at: string) => {
   if (!u.connected.has(bot)) u.connected.set(bot, new Map());
   need(u.connected.get(bot)!, scope, at);
@@ -685,7 +687,10 @@ function record(path: string[], call: Node | null, u: Usage, at: string, problem
       const url = input?.type === 'ObjectExpression' ? input.properties.find((p: Node) => p.type === 'Property' && keyName(p) === 'url')?.value : undefined;
       const host = urlHost(url);
       if (host === null) u.hosts = null;
-      else u.hosts?.add(host);
+      else {
+        u.hosts?.add(host);
+        need(u.jobHosts, host, at);
+      }
     }
     const names = jobNames(arg(0));
     if (!names) return problem('задание в ctx.job.call только как есть: ctx.job.call(internal.модуль.задание, …) или ctx.job.call(ctx.apps(analystApp).user.модуль.задание, …)');
@@ -810,6 +815,13 @@ export function missingScopes(usage: ReadonlyMap<string, Usage>, functions: Read
     for (const [name, used] of u.connected) check(used, h.pachca?.as?.[name], `боту ${name}`, (list) => `as: { ${name}: ${list} }`);
   }
   return out;
+}
+
+/** Адрес `http.fetch` на хост, которого нет в объявлении: задание с ним всегда падает. */
+export function missingHosts(usage: ReadonlyMap<string, Usage>, functions: Readonly<Record<string, BuiltFunction>>): string[] {
+  return Object.entries(functions).flatMap(([fn, f]) => handlersOf(fn, f)).flatMap((h) =>
+    [...(usage.get(h.at)?.jobHosts ?? [])].filter(([host]) => !h.fetch?.includes(host)).map(([host, at]) => `${at}: ${h.at}: хоста ${host} нет в fetch, добавьте его в объявление: fetch: ["${host}"]`)
+  );
 }
 
 /** Объявленное, но не использованное: метод Пачки, функция другого приложения, таблица, подключение, коннектор, бот, функция из `calls` и `schedules`, файлы. */

@@ -16,7 +16,7 @@ import { builtSources } from './sources.js';
 import { hasInlineScript, staticPathError } from './static.js';
 import { problemText, type Problem } from '../problems.js';
 import { limitHints, resolveLimits, type KnownLimits, type LoadLimits } from './limits.js';
-import { lintSources, lintUnbundled, missingScopes, usageWarnings } from './lint.js';
+import { lintSources, lintUnbundled, missingHosts, missingScopes, usageWarnings } from './lint.js';
 import { syncAgents } from './template.js';
 import { transitionReport, type Flow } from './transitions.js';
 import { globalFetchWarnings, workerdImports } from './workerd.js';
@@ -357,7 +357,7 @@ async function checkPrepared(dir: string, options: CheckOptions, { define, contr
           const { functions, bots } = app;
           const located = (list: readonly Problem[]) => list.map((p) => problemText(p, lint.places.locate));
           const transitions = transitionReport(flows, functions, (at) => hidden.get(at));
-          problems.push(...located([...analyzedProblems(a, limits), ...transitions.problems]), ...missingScopes(lint.usage, functions));
+          problems.push(...located([...analyzedProblems(a, limits), ...transitions.problems]), ...missingScopes(lint.usage, functions), ...missingHosts(lint.usage, functions));
           warnings.push(...analyzedWarnings(a), ...located([...transitions.warnings, ...usageWarnings(lint.usage, functions, a.intro.connectors, bots)]));
         })
         .catch((e: unknown) => problems.push((e as Error).message));

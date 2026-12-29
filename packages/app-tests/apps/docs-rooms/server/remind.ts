@@ -13,8 +13,7 @@ export const send = job({
     const bookingResult = await ctx.runQuery(internal.bookings.byId, { id });
     if (bookingResult.isErr()) return err(bookingResult.error);
     const booking = bookingResult.value;
-    // Бронь отменили или перенесли: о новом времени напомнит другое расписание
-    if (!booking || booking.reminder !== ctx.job.scheduleId) return ok();
+    if (!booking) return ok(); // бронь отменили
     const content = `Через 10 минут встреча **${booking.title}**\nПереговорка «${booking.roomName}», ${booking.start}–${booking.end}`;
     let failed = 0;
     for (const userId of booking.people) {

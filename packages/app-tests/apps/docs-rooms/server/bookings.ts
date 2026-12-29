@@ -54,10 +54,7 @@ async function check(ctx: Read, author: string, draft: Draft, except?: Id<"booki
   return ok({ room, office, title, guests });
 }
 
-/**
- * Ставит напоминание за 10 минут до начала. Если до начала меньше, бот не пишет: встреча вот-вот. Прежнее расписание бота
- * сотрудник отменить не может, поэтому бронь помнит последнее, а остальные задание пропускает.
- */
+/** Ставит напоминание за 10 минут до начала. Если до начала меньше, бот не пишет: встреча вот-вот. */
 async function remindAt(ctx: Ctx<{ db: { write: ["bookings"] }; schedules: { bot: [typeof internal.remind.send] } }>, id: Id<"bookings">, at: number) {
   const createResult = (at - REMIND_MS > Date.now()) ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id }, at: at - REMIND_MS }) : null;
   if (createResult && createResult.isErr()) return err(createResult.error);
@@ -232,6 +229,10 @@ export const update = mutation({
     }
     const patchResult = await ctx.db.patch("bookings", id, { room: room._id, date, start, end, title });
     if (patchResult.isErr()) return err(patchResult.error);
+    if (booking.reminder) {
+      const cancelResult = await ctx.schedules.cancel(booking.reminder);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
     const remindAtResult = await remindAt(ctx, id, startsAt(date, start, office.offset));
     if (remindAtResult.isErr()) return err(remindAtResult.error);
     return ok();
@@ -248,9 +249,10 @@ async function dropGuests(ctx: Ctx<{ db: { write: ["guests"] } }>, id: Id<"booki
 }
 
 export const cancel = mutation({
-  docs: "Отменяет бронь, напоминания о ней не будет",
+  docs: "Отменяет бронь и её напоминание",
   callers: { ui: true },
   db: { write: ["bookings", "guests"] },
+
   args: { id: v.id("bookings") },
   handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
     const actorResult = employee(ctx.actor);
@@ -261,13 +263,17 @@ export const cancel = mutation({
     if (!canChange(actor, booking)) return err({ code: "forbidden", status: 403, message: "Бронь отменяет её автор" });
     const dropGuestsResult = await dropGuests(ctx, id);
     if (dropGuestsResult.isErr()) return err(dropGuestsResult.error);
+    if (booking.reminder) {
+      const cancelResult = await ctx.schedules.cancel(booking.reminder);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
     const deleteResult = await ctx.db.delete("bookings", id);
     if (deleteResult.isErr()) return err(deleteResult.error);
     return ok();
   },
 });
 
-/** Для напоминания: его расписание, тема, переговорка, время и кому писать. */
+/** Для напоминания: тема, переговорка, время и кому писать. */
 export const byId = query({
   docs: "Бронь для напоминания: тема, переговорка, время, автор и участники",
   db: { read: ["rooms", "bookings", "guests"] },
@@ -277,6 +283,6 @@ export const byId = query({
     if (!booking) return ok(null);
     const room = await ctx.db.get("rooms", booking.room).unwrapOr(null);
     const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", id)).take(LIMITS.guests).unwrapOr([]);
-    return ok({ reminder: booking.reminder, title: booking.title, start: booking.start, end: booking.end, roomName: room?.name ?? "", people: [booking.author, ...guests.map((g) => g.userId)] });
+    return ok({ title: booking.title, start: booking.start, end: booking.end, roomName: room?.name ?? "", people: [booking.author, ...guests.map((g) => g.userId)] });
   },
 });

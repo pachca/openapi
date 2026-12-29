@@ -93,6 +93,10 @@ export const updateOffice = mutation({
     for (const room of rooms) {
       const soon = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id)).order("desc").take(LIMITS.perDay * 7).unwrapOr([]);
       for (const booking of soon.filter((b) => b.date >= today)) {
+        if (booking.reminder) {
+          const cancelResult = await ctx.schedules.cancel(booking.reminder);
+          if (cancelResult.isErr()) return err(cancelResult.error);
+        }
         const at = startsAt(booking.date, booking.start, offset) - REMIND_MS;
         const createResult = (at > Date.now()) ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id: booking._id }, at }) : null;
         if (createResult && createResult.isErr()) return err(createResult.error);

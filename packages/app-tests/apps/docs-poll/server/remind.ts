@@ -51,7 +51,7 @@ export const auto = job({
   returns: v.null(),
   handler: async (ctx, { id }) => {
     const poll = await ctx.db.get("polls", id).unwrapOr(null);
-    if (!poll || poll.reminding !== ctx.job.scheduleId || !isOpen(poll)) return ok(null); // напоминание выключили или сменили срок
+    if (!poll || !poll.remindsAt || !isOpen(poll)) return ok(null);
     const waiting = await waitingFor(ctx, poll);
     return waiting.length ? ctx.job.call(internal.remind.ping, { userIds: waiting, poll: id, content: reminder(poll.question, poll.closesAt) }) : ok(null);
   },

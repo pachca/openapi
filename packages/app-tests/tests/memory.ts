@@ -15,7 +15,7 @@ export type Person = { id: string; role?: string; audiences?: string[] };
 
 type Time = { delay?: number; at?: number; interval?: number; cron?: string };
 /** Правило расписания: `actor` исполнитель, `null` у бота, `by` кто его создал, `due` срок следующего запуска у повторяющегося. */
-type Rule = Time & { handler: string; args: unknown; actor: Person | null; by?: string; state: 'active' | 'paused'; due?: number; key?: string };
+type Rule = Time & { handler: string; args: unknown; actor: Person | null; by?: string; state: 'active' | 'paused'; due?: number };
 /** Чем запуск займётся дальше. `parent`: вложенное задание, чей результат ждёт этот запуск. */
 type Work = { step: string | null; args: Record<string, unknown>; readyAt: number; hop: number; startedAt?: number; parent?: { run: number; field?: string } };
 
@@ -135,14 +135,9 @@ export async function memory(dir: string, outside: Outside = {}) {
     return rule?.actor?.id === actor?.id ? rule : undefined;
   };
   const schedulesFor = (actor: Person | null, inJob: boolean) => ({
-    create: async (input: Time & { handler: string; args: unknown; as: 'user' | 'bot'; idempotencyKey?: string }) => {
+    create: async (input: Time & { handler: string; args: unknown; as: 'user' | 'bot' }) => {
       if (inJob) throw new Error('внутри job новые запуски не ставят');
-      const key = input.idempotencyKey && `${input.as === 'user' ? actor?.id : 'bot'}:${input.idempotencyKey}`;
-      const same = key && [...rules].find(([, rule]) => rule.key === key);
-      if (same) return same[0]; // правило хранится и после того, как отработало
-      const id = addRule(input, input.as === 'user' ? actor : null, actor?.id);
-      if (key) rules.get(id)!.key = key;
-      return id;
+      return addRule(input, input.as === 'user' ? actor : null, actor?.id);
     },
     get: async (id: string, handler?: string) => {
       const rule = ruleFor(id, actor);

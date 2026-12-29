@@ -9,7 +9,7 @@ function checkAdmin(actor: Actor | null) {
 }
 
 export const list = query({
-  docs: "Задания планировщика в нужном состоянии, до 50. Своё личное отмечено. Видит администратор",
+  docs: "Задания планировщика в нужном состоянии, до 50. Видит администратор",
   callers: { ui: true },
   db: { read: ["_scheduled"] },
   args: { state: v.string() },
@@ -21,10 +21,7 @@ export const list = query({
       .withIndex("by_state", (q) => q.eq("state", args.state))
       .order(args.state === "pending" ? "asc" : "desc") // сначала ближайшие, у остальных последние
       .take(50).unwrapOr([]);
-    return ok(rows.map(({ _id, scheduleId, fn, runAt, finishedAt, errorCode, error, as, initiatorId }) => ({
-      _id, scheduleId, fn, runAt, finishedAt, errorCode, error,
-      mine: as === "user" && initiatorId === ctx.actor?.id, // отменить из приложения можно только своё личное
-    })));
+    return ok(rows.map(({ _id, scheduleId, fn, runAt, finishedAt, errorCode, error }) => ({ _id, scheduleId, fn, runAt, finishedAt, errorCode, error })));
   },
 });
 
@@ -43,13 +40,12 @@ export const load = query({
 });
 
 export const cancel = mutation({
-  docs: "Отменяет своё личное расписание: ожидающий запуск снимается, новых не будет",
+  docs: "Отменяет расписание: ожидающий запуск снимается, новых не будет. Отменяет администратор",
   callers: { ui: true },
   args: { id: v.string() },
-  handler: async (ctx, args) => {
-    const cancelResult = await ctx.schedules.cancel(args.id);
-    if (cancelResult.isErr()) return err(cancelResult.error);
-    if (!cancelResult.value) return err({ code: "not_yours", status: 404, message: "Расписание бота или коллеги останавливают в настройках приложения" });
-    return ok();
+  handler: (ctx, args) => {
+    const checkAdminResult = checkAdmin(ctx.actor);
+    if (checkAdminResult.isErr()) return err(checkAdminResult.error);
+    return ctx.schedules.cancel(args.id);
   },
 });

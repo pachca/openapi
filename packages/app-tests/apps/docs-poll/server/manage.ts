@@ -119,7 +119,7 @@ export const create = mutation({
       if (insertResult2.isErr()) return err(insertResult2.error);
     }
     if (args.closesAt !== undefined) {
-      // Опрос помнит расписания своего срока: задания прежнего срока сверяются с ними и ничего не делают
+      // Расписания лежат в опросе: новый срок отменит их и поставит свои
       const closingResult = await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: args.closesAt }, at: args.closesAt });
       if (closingResult.isErr()) return err(closingResult.error);
       const closing = closingResult.value;
@@ -179,7 +179,7 @@ export const expire = job({
   returns: v.null(),
   handler: async (ctx, { id, at }) => {
     const poll = await ctx.db.get("polls", id).unwrapOr(null);
-    if (!poll || poll.closedAt || poll.closing !== ctx.job.scheduleId) return ok(null); // завершили раньше или сменили срок
+    if (!poll || poll.closedAt || poll.closesAt !== at) return ok(null);
     const patchResult = await ctx.db.patch("polls", id, { closedAt: at });
     if (patchResult.isErr()) return err(patchResult.error);
     const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options).unwrapOr([]);
@@ -249,7 +249,15 @@ export const reschedule = mutation({
     const checkTermResult = checkTerm(now, closesAt);
     if (checkTermResult.isErr()) return err(checkTermResult.error);
     const remindsAt = autoRemind && closesAt !== undefined ? remindAt(now, closesAt) : null;
-    // Расписания бота сотрудник не отменяет: опрос запомнит новые, а задания прежнего срока увидят чужой id и закончатся
+    // Расписания прежнего срока отменяем: у нового срока свои
+    if (poll.closing) {
+      const cancelResult = await ctx.schedules.cancel(poll.closing);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
+    if (poll.reminding) {
+      const cancelResult2 = await ctx.schedules.cancel(poll.reminding);
+      if (cancelResult2.isErr()) return err(cancelResult2.error);
+    }
     const createResult = !(closesAt === undefined) ? await ctx.schedules.create({ name: "Завершить опрос", as: "bot", handler: internal.manage.expire, args: { id, at: closesAt }, at: closesAt }) : null;
     if (createResult && createResult.isErr()) return err(createResult.error);
     const closing = createResult?.value ?? null;

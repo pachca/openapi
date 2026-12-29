@@ -120,8 +120,8 @@ export const add = mutation({
 });
 
 /**
- * Правка новичка: день выхода и наставник. План и отметки остаются. Новый день выхода переносит приветствие бота: новое
- * ставится, если день ещё не прошёл, а старое не найдёт в плане своего расписания и промолчит.
+ * Правка новичка: день выхода и наставник. План и отметки остаются. Новый день выхода переносит приветствие бота: старое
+ * отменяется, новое ставится, если день ещё не прошёл.
  */
 export const update = mutation({
   docs: "Меняет день выхода и наставника новичка, план и отметки остаются, приветствие бота переносится",
@@ -140,6 +140,10 @@ export const update = mutation({
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startsOn)) return err({ code: "bad_date", message: "Укажите день выхода" });
     let welcome = newcomer.welcome;
     if (startsOn !== newcomer.startsOn) {
+      if (welcome) {
+        const cancelResult = await ctx.schedules.cancel(welcome);
+        if (cancelResult.isErr()) return err(cancelResult.error);
+      }
       const createResult = (startsOn >= today()) ? await ctx.schedules.create({ name: "Приветствие новичка", as: "bot", handler: internal.bot.welcome, args: { id }, at: Math.max(at(startsOn, 10), Date.now()) }) : null;
       if (createResult && createResult.isErr()) return err(createResult.error);
       welcome = createResult?.value;
@@ -150,7 +154,7 @@ export const update = mutation({
   },
 });
 
-/** Новичка убирают вместе с планом, приветствие, которое ещё не ушло, не отправится. */
+/** Новичка убирают вместе с планом, приветствие, которое ещё не ушло, отменяется. */
 export const remove = mutation({
   docs: "Убирает новичка и его план",
   callers: { ui: true },
@@ -162,6 +166,10 @@ export const remove = mutation({
     if (employeeResult.isErr()) return err(employeeResult.error);
     const newcomer = await ctx.db.get("newcomers", id).unwrapOr(null);
     if (!newcomer) return ok();
+    if (newcomer.welcome) {
+      const cancelResult = await ctx.schedules.cancel(newcomer.welcome);
+      if (cancelResult.isErr()) return err(cancelResult.error);
+    }
     for (const task of await tasksOf(ctx, newcomer)) {
       const deleteResult = await ctx.db.delete("tasks", task._id);
       if (deleteResult.isErr()) return err(deleteResult.error);

@@ -18,7 +18,7 @@ export default defineSchema({
     mentor: v.string(),
     startsOn: v.string(), // день выхода, ГГГГ-ММ-ДД
     template: v.string(), // название шаблона, по которому собран план
-    welcome: v.optional(v.string()), // расписание приветствия в день выхода: по другому расписанию бот не поздоровается
+    welcome: v.optional(v.string()), // приветствие в день выхода: удаление новичка его отменяет
     finished: v.optional(v.string()), // этапы, о которых бот уже написал наставнику, через запятую
   })
     .index("by_user", ["userId"])

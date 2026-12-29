@@ -14,6 +14,7 @@ interface Data {
   state?: string;
   ownerName: string;
   canDecide: boolean;
+  canSetStatus: boolean;
 }
 
 const STATES = {
@@ -24,7 +25,7 @@ const STATES = {
 
 /**
  * Отпуск в сообщении согласующему. Пока решения ждут от него, под отпуском кнопки, потом статус. Отказ просит причину,
- * поэтому «Отклонить» открывает отпуск в приложении. Блоки лежат отдельно от функции, чтобы их же показал `preview.ts`.
+ * поэтому «Отклонить» открывает отпуск в приложении. Сотруднику, чей отпуск согласовали уже на ходу, кнопка ставит статус. Блоки лежат отдельно от функции, чтобы их же показал `preview.ts`.
  */
 export function vacationBlocks(x: Data | null): WidgetBlock[] {
   if (!x) return [{ type: "heading", text: "Запись удалена", level: 3, description: "Сотрудник убрал её из календаря" }];
@@ -41,7 +42,9 @@ export function vacationBlocks(x: Data | null): WidgetBlock[] {
             { type: "button", text: "Отклонить", variant: "secondary", size: "sm", path: `/vacations/${x._id}` },
           ],
         }
-      : STATES[x.state === "pending" || x.state === "rejected" ? x.state : "approved"],
+      : x.canSetStatus
+        ? { type: "row", gap: 8, blocks: [{ type: "button", text: "Поставить статус", variant: "primary", size: "sm", action: { fn: api.statuses.now, args: { id: x._id } } }] }
+        : STATES[x.state === "pending" || x.state === "rejected" ? x.state : "approved"],
   ];
 }
 

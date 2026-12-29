@@ -1,7 +1,7 @@
 import { err, ok, type Result, type AppFailure, doc, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { mutation, query, type Ctx } from "../_generated/server";
-import { endOf, monthsIn, MOSCOW, startOf } from "../shared/calendar";
+import { endOf, monthsIn, MOSCOW, needsStatus, startOf } from "../shared/calendar";
 import { daysIn, isDate, overlap } from "../shared/dates";
 import { isKind, type Kind } from "../shared/kinds";
 import { employee, isAdmin } from "./lib/access";
@@ -77,6 +77,8 @@ export const get = query({
       approverPhoto: x.approver && members.get(x.approver)!.src,
       // Решает только назначенный согласующий: кнопки на экране и в сообщении бота смотрят сюда
       canDecide: x.state === "pending" && x.approver === me.id,
+      // Статус ставят от имени самого сотрудника: чужой отпуск кнопку не показывает
+      canSetStatus: x.owner === me.id && needsStatus(x),
     });
   },
 });

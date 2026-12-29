@@ -1,6 +1,7 @@
 import { type Result, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, query, mutation } from "../_generated/server";
+import { needsStatus } from "../shared/calendar";
 import { VACATION_HEIGHT } from "../shared/card";
 import { daysIn } from "../shared/dates";
 import { daysName, periodName } from "../shared/text";
@@ -77,7 +78,7 @@ export const ask = job({
 });
 
 export const result = job({
-  docs: "Сообщает сотруднику, согласовали ли его отпуск, а об отказе пишет причину",
+  docs: "Сообщает сотруднику, согласовали ли его отпуск, а об отказе пишет причину. К идущему отпуску прикладывает кнопку статуса",
   type: "action",
   pachca: { bot: ["messages:create"] },
   calls: [internal.approval.find],
@@ -87,17 +88,20 @@ export const result = job({
     if (vacationResult.isErr()) return err(vacationResult.error);
     const vacation = vacationResult.value;
     if (!vacation || vacation.state === "pending") return ok();
+    const late = needsStatus(vacation);
     const lines =
       vacation.state === "rejected"
         ? [`Отпуск не согласовали: ${period(vacation)}`, vacation.reason && `Причина: ${vacation.reason}`, "Поменяйте даты, и отпуск снова уйдёт на согласование."]
-        : [`Отпуск согласовали: ${period(vacation)}`];
+        : [`Отпуск согласовали: ${period(vacation)}`, late && "Он уже идёт, поставьте статус кнопкой ниже: коллеги увидят, что вас нет на месте."];
     const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: {
         message: {
           entityType: "user",
           entityId: Number(vacation.owner),
           content: lines.filter(Boolean).join("\n"),
-          buttons: [[{ text: "Открыть отпуск", url: `${ctx.app.url}/vacations/${id}` }]],
+          ...(late
+            ? { widget: { appId: ctx.app.id, name: "card.vacation", args: { id }, height: VACATION_HEIGHT, path: `/vacations/${id}` } }
+            : { buttons: [[{ text: "Открыть отпуск", url: `${ctx.app.url}/vacations/${id}` }]] }),
         },
       },
     });

@@ -1,8 +1,9 @@
 import { type Result, type AppFailure, err, ok, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { job, mutation, query, type Ctx } from "../_generated/server";
-import { endOf, MOSCOW, startOf } from "../shared/calendar";
+import { endOf, MOSCOW, needsStatus, startOf } from "../shared/calendar";
 import { kindOf, KINDS } from "../shared/kinds";
+import { employee } from "./lib/access";
 
 /** Планирует статус: идущему отпуску сразу, будущему на полночь первого дня. Статус ставят от имени сотрудника, поэтому расписание личное. */
 export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; schedules: { user: [typeof internal.statuses.put] } }>, id: Id<"vacations">, from: string, offset: number): Promise<Result<null, AppFailure>> {
@@ -14,6 +15,22 @@ export async function plan(ctx: Ctx<{ db: { write: ["vacations"] }; schedules: {
   if (patchResult.isErr()) return err(patchResult.error);
   return ok();
 }
+
+/** Решение пришло после первого дня. Личное расписание ставит только сам сотрудник, поэтому кнопка в сообщении у него. */
+export const now = mutation({
+  docs: "Ставит статус по своему идущему отпуску, если его согласовали после первого дня",
+  callers: { ui: true },
+  db: { write: ["vacations"] },
+  schedules: { user: [internal.statuses.put] },
+  args: { id: v.id("vacations") },
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const vacation = await ctx.db.get("vacations", id).unwrapOr(null);
+    if (!vacation || vacation.owner !== meResult.value.id) return err({ code: "not_found", status: 404, message: "Запись не найдена" });
+    return needsStatus(vacation) ? plan(ctx, id, vacation.from, vacation.offset ?? MOSCOW) : ok(null);
+  },
+});
 
 export const put = job({
   docs: "Ставит сотруднику статус по виду отсутствия до конца последнего дня, комментарий идёт в сообщение «Нет на месте»",

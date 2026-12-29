@@ -24,7 +24,7 @@ export const send = mutation({
 });
 
 export const run = query({
-  docs: "Номер запуска, который отправляет сотруднику его бронь",
+  docs: "Чем закончилась отправка сотруднику его брони",
   callers: { ui: true },
   db: { read: ["_scheduled"] },
   args: { schedule: v.string() },
@@ -32,6 +32,6 @@ export const run = query({
     const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first().unwrapOr(null);
     if (row?.fn !== "notify.tell") return ok(null);
     if (!ctx.actor || (JSON.parse(row.args) as { userId: string }).userId !== ctx.actor.id) return ok(null);
-    return ok(row._id);
+    return ok({ state: row.state, errorCode: row.errorCode }); // запуск идёт от бота, и useJobStatus его не покажет
   },
 });

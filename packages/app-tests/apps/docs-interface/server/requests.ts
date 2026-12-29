@@ -1,6 +1,5 @@
-import { err, ok, type Result, type AppFailure, doc, v } from "@pachca/app-sdk/server";
-import { internal } from "../_generated/api";
-import { mutation, query } from "../_generated/server";
+import { err, ok, doc, v, type Id } from "@pachca/app-sdk/server";
+import { job, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 export const list = query({
@@ -62,43 +61,40 @@ export const setDone = mutation({
   },
 });
 
-export const order = mutation({
-  docs: "Ставит отправку заказа поставщику по своей заявке",
+export const order = job({
+  docs: "Отправляет поставщику заказ по своей заявке, второй раз не отправит",
+  type: "mutation",
   callers: { ui: true },
   db: { write: ["requests"] },
-  schedules: { bot: [internal.catalog.order] },
   args: { id: v.id("requests") },
-  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
     const request = await ctx.db.get("requests", id).unwrapOr(null);
     if (!request || request.owner !== ctx.actor?.id) {
       return err({ code: "request_not_found", status: 404, message: "Заявки нет" });
     }
     if (request.order) return err({ code: "already_ordered", status: 409, message: "Заказ уже отправлен" });
-    const orderResult = await ctx.schedules.create({
-      name: "Отправить заказ поставщику",
-      as: "bot",
-      handler: internal.catalog.order,
-      args: { title: request.title },
-      delay: 0,
-    });
-    if (orderResult.isErr()) return err(orderResult.error);
-    const order = orderResult.value;
-    const patchResult = await ctx.db.patch("requests", id, { order });
+    // Запуск идёт от имени сотрудника, поэтому по номеру его увидит useJobStatus
+    const patchResult = await ctx.db.patch("requests", id, { order: ctx.job.id as Id<"_scheduled"> });
     if (patchResult.isErr()) return err(patchResult.error);
-    return ok();
+    return ctx.job.next("send", { title: request.title });
   },
-});
-
-export const run = query({
-  docs: "Номер запуска, который отправляет заказ по заявке сотрудника",
-  callers: { ui: true },
-  db: { read: ["_scheduled", "requests"] },
-  args: { schedule: v.string(), id: v.id("requests") },
-  handler: async (ctx, args) => {
-    const row = await ctx.db.query("_scheduled").withIndex("by_schedule", (q) => q.eq("scheduleId", args.schedule)).first().unwrapOr(null);
-    if (row?.fn !== "catalog.order") return ok(null);
-    const request = await ctx.db.get("requests", args.id).unwrapOr(null);
-    if (!request || request.owner !== ctx.actor?.id || request.order !== args.schedule) return ok(null);
-    return ok(row._id);
+  steps: {
+    send: {
+      docs: "Передаёт заказ поставщику",
+      type: "action",
+      fetch: ["api.example.com"],
+      args: { title: v.string() },
+      handler: async (ctx, { title }) => {
+        const resResult = await ctx.fetch("https://api.example.com/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title }),
+        });
+        if (resResult.isErr()) return err(resResult.error);
+        if (!resResult.value.ok) return err({ code: "order_rejected", message: "Поставщик не принял заказ" });
+        return ok(null);
+      },
+    },
   },
 });

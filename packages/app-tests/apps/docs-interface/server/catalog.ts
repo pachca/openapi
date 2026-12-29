@@ -37,21 +37,3 @@ export const ask = job({
     return ok({ number: ((await res.json()) as { number: string }).number });
   },
 });
-
-export const order = job({
-  docs: "Отправляет заказ поставщику",
-  type: "action",
-  fetch: ["api.example.com"],
-  args: { title: v.string() },
-  handler: async (ctx, { title }) => {
-    const resResult = await ctx.fetch("https://api.example.com/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title }),
-    });
-    if (resResult.isErr()) return err(resResult.error);
-    const res = resResult.value;
-    if (!res.ok) return err({ code: "order_rejected", message: "Поставщик не принял заказ" });
-    return ok();
-  },
-});

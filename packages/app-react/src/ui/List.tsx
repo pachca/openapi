@@ -4,6 +4,7 @@ import { cx } from "./internal/cx.js";
 import { usePlace } from "./internal/place.js";
 import { MoreButton, MoreError, useMore, type MoreMode } from "./internal/more.js";
 import { useBusy } from "./internal/busy.js";
+import { checkResult } from "./internal/result.js";
 import { Icon } from "./Icon.js";
 import { ReorderContext } from "./internal/reorder.js";
 
@@ -108,7 +109,7 @@ function useReorder(rows: ReactNode, onReorder: ListProps["onReorder"]): ReactNo
   const commit = (from: number, to: number) =>
     void run(async () => {
       try {
-        await onReorder!(from, to);
+        checkResult(await onReorder!(from, to));
       } catch (error) {
         setOrder(undefined);
         throw error;

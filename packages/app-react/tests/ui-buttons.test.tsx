@@ -144,8 +144,11 @@ test("CSS: включённый Switch значком тёмный и без п�
   expect(row.map((one) => one.body)).toContain("flex: none; flex-wrap: nowrap;");
 });
 
-test("Button: ResultAsync разблокирует кнопку и показывает отказ приложения", async () => {
-  const save = () => ResultAsync.fromPromise(Promise.reject(new Error()), () => ({ code: "busy", message: "Запись занята" }));
+const refused = () => ResultAsync.fromPromise(Promise.reject(new Error()), () => ({ code: "busy", message: "Запись занята" }));
+test.each([
+  ["ResultAsync", refused],
+  ["Promise.all из них", () => Promise.all([ResultAsync.fromSafePromise(Promise.resolve(1)), refused()])],
+])("Button: %s разблокирует кнопку и показывает отказ приложения", async (_, save) => {
   await show(<Button onClick={save}>Записаться</Button>);
   await click($("button"));
   expect($<HTMLButtonElement>("button").disabled).toBe(false);

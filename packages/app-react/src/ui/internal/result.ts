@@ -7,7 +7,8 @@ export function isResult(value: unknown): value is Result<unknown, unknown> {
     "isErr" in value && typeof value.isErr === "function";
 }
 
-/** Направить отказ в тот же локальный обработчик, что и исключение из кода автора. */
+/** Направить отказ в тот же локальный обработчик, что и исключение из кода автора. В массиве, итоге `Promise.all`, это первый отказ. */
 export function checkResult(value: unknown): void {
+  if (Array.isArray(value)) value.forEach((item) => checkResult(item));
   if (isResult(value) && value.isErr()) throw value.error;
 }

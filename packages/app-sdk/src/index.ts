@@ -142,7 +142,7 @@ export interface Pachca {
     args: A,
     options?: { optimisticUpdate?: (store: OptimisticStore, args: A) => void }
   ): ResultAsync<MutationResult<K, R>, FunctionError>;
-  /** Действие выполняется не больше одного раза: при обрыве связи промис отклоняется с кодом `platform_connection_lost`, повтора нет. */
+  /** Действие выполняется не больше одного раза: при обрыве связи вернётся `err` с кодом `platform_connection_lost`, повтора нет. */
   action<A, R>(ref: FunctionRef<"action" | "widget", A, R>, args: A): ResultAsync<R, FunctionError>;
   /** Подписка на запрос: `onData` получает текущий результат и каждое изменение. Возвращает отписку. */
   subscribe<A, R>(

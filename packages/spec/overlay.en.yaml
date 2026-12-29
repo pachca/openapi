@@ -6257,7 +6257,7 @@ actions:
       description: |-
         List apps
 
-        Apps visible to the caller, in the order they were created, in one list without pagination. An employee gets the apps with `listed: true` whose default audience they are in. An app with `listed: false` opens for its default audience by link but is not in the list. The workspace owner and administrators get every app of the workspace regardless of `listed` and the default audience. A guest gets `403`. The management fields (`bot_id`, `listed`, `version`, `hash` and others) come only for apps the caller can change.
+        Apps visible to the caller, in the order they were created, in one list without pagination. An employee gets the apps with `listed: true` whose default audience they are in. An app with `listed: false` opens for its default audience by link but is not in the list. The apps the caller manages come regardless of `listed` and the default audience: the owner and administrators get every app of the workspace. A guest gets `403`. The management fields (`bot_id`, `listed`, `version`, `hash` and others) come only for apps the caller can change.
 
         App functions: [List app functions](GET /app_functions/{app_id}).
 
@@ -6309,6 +6309,8 @@ actions:
 
         What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 
+        A `504` with the `platform_timeout` code: the function did not finish in time. A `502`: the platform or the app did not respond. Reading can be repeated.
+
         The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/app_functions/{app_id}/{fn}'].get.parameters[?(@.name=='app_id')]
     update:
@@ -6328,7 +6330,7 @@ actions:
 
         With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `platform_idempotency_conflict` code, and while the first call is running, `409` with the `platform_idempotency_in_progress` code.
 
-        After a `502` the function may have run: it did not finish in time, or its response did not arrive. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: for 10 minutes it returns the same refusal and does not run the function. If the result is not there, call the function with a new key.
+        A `504` with the `platform_timeout` code: the function did not finish in time. A `502`: the platform or the app did not respond. After either of them the function may have run. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: for 10 minutes it returns the same refusal and does not run the function. If the result is not there, call the function with a new key.
 
         What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 
@@ -6448,7 +6450,7 @@ actions:
 
         A custom `id` that is not 12 characters `[0-9a-z]` responds `400` with the `invalid` code, one already taken responds `400` with the `taken` code, a name longer than 255 characters responds `400` with the `too_long` code, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
 
-        Available to the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        Available to the workspace owner, administrators and employees given the right to create apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].get
     update:
       description: |-
@@ -6456,7 +6458,7 @@ actions:
 
         An app of the workspace by its ID. An app of another workspace responds `404`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].put
     update:
       description: |-
@@ -6466,7 +6468,7 @@ actions:
 
         `listed` only shows the app in the list and search of its default audience or removes it from there. It does not change who can open the app and does not reset employees' access. Only the default audience opens the app, it is changed with [Change default audience](PUT /apps/{id}/access).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].delete
     update:
       description: |-
@@ -6476,7 +6478,7 @@ actions:
 
         If the apps platform did not respond, the method responds `502` and the app stays, while its data on the platform may already be deleted: repeat the request, repeating is safe. A `404` to the repeated request means the app is already deleted.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/versions'].post
     update:
       description: |-
@@ -6486,7 +6488,7 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
 
-        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the entry points in `entries`, their changes since the current version in `diff`, the database changes the version will make in `migrations`, the job runs it does not fit in `queue` and the functions of other apps it will affect in `affected`. The fingerprint of the build scopes is in `hash`, and if they need consent, in `approve` too. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `incompatible` code if the previous functions and arguments are not back before they start.
+        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the entry points in `entries`, their changes since the current version in `diff`, the database changes the version will make in `migrations`, the job runs it does not fit in `queue` and the functions of other apps it will affect in `affected`. The fingerprint of the build scopes is in `hash`, and if they need consent, in `approve` too. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `platform_incompatible` code if the previous functions and arguments are not back before they start.
 
         A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`, the runs the version does not fit in `queue`, the affected apps in `affected`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
@@ -6496,7 +6498,7 @@ actions:
 
         The `release_failed` code: the apps platform failed during the upload. With a `503` response the current version stays as it was, repeat the same upload. With a `500` response a repeat usually does not help, contact support.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/source'].get
     update:
       description: |-
@@ -6504,7 +6506,7 @@ actions:
 
         The source of the current version, uploaded with it. The `npx pachca-app pull` command restores the app folder from it. An app with no versions responds `404`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/contract'].get
     update:
       description: |-
@@ -6514,7 +6516,7 @@ actions:
 
         The answer does not depend on what the token owner can call. The functions the owner can call are returned by [List app functions](GET /app_functions/{app_id}).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        Available to the workspace owner, administrators and employees given the right to create or manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). They do not have to manage this app. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get
     update:
       description: |-
@@ -6524,7 +6526,7 @@ actions:
 
         The log holds the last 200 records, after the platform restarts it is empty. Errors of functions called from the screen do not get into it.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets'].get
     update:
       description: |-
@@ -6532,7 +6534,7 @@ actions:
 
         Returns the app's keys of external services, the proxy address and webhook signature secrets. The list holds those named in the connections and webhooks of the current version and those already set. Values are not returned.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].put
     update:
       description: |-
@@ -6542,7 +6544,7 @@ actions:
 
         A name not of `[A-Z][A-Z0-9_]*`, a name longer than 64 characters, a value larger than 4 KB and a new secret over the limit of the app respond `422` with the `invalid` code, no value responds `422` with the `blank` code.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].delete
     update:
       description: |-
@@ -6550,7 +6552,7 @@ actions:
 
         Deletes a secret. Deleting a secret that does not exist is not an error. A name not of `[A-Z][A-Z0-9_]*` or longer than 64 characters responds `422` with the `invalid` code.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='n')]
     update:
       description: "Number of records to return. An integer outside the allowed range is replaced with the nearest bound."
@@ -6592,7 +6594,7 @@ actions:
       description: "App ID"
   - target: $.components.schemas.PachcaApp
     update:
-      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it: the workspace owner and administrators."
+      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it."
   - target: $.components.schemas.PachcaApp.properties.id
     update:
       description: "App ID: 12 characters `[0-9a-z]`"
@@ -6613,7 +6615,7 @@ actions:
       description: "Whether the app is in the app list and search for those in its default audience. `false`: the app opens for them by link but is not in the list or search. Only the default audience can open the app, `listed` does not change that."
   - target: $.components.schemas.PachcaApp.properties.created_by_id
     update:
-      description: "ID of the employee who created the app. The author is for information: they have no special rights."
+      description: ID of the employee who created the app. The author manages the app only while they have the right to create apps.
   - target: $.components.schemas.PachcaApp.properties.version
     update:
       description: "Number of the current version. The apps platform assigns it on every upload, `0` while there are no versions."
@@ -6700,7 +6702,7 @@ actions:
         bot: "As the app's bot"
   - target: $.components.schemas.AppQueueImpact
     update:
-      description: "Job runs the new version does not fit. They do not block the upload: the platform checks a run before it starts and before every step. If the previous functions and arguments are not back by then, the run ends with the `incompatible` code and its schedule is canceled."
+      description: "Job runs the new version does not fit. They do not block the upload: the platform checks a run before it starts and before every step. If the previous functions and arguments are not back by then, the run ends with the `platform_incompatible` code and its schedule is canceled."
   - target: $.components.schemas.AppQueueImpact.properties.entry_fn
     update:
       description: "The function that scheduled the job. `null` for a schedule from the code."
@@ -7003,11 +7005,11 @@ actions:
       description: |-
         Default audience
 
-        Who opens the app. Only those in the default audience open it: the author, the owner and administrators who are not in it do not open the app, but manage it. `rules: null` means «all employees»: the roles `owner`, `admin` and `user`, without guests, multi-guests and bots. An empty list means nobody can open the app. A new app has only its author there.
+        Who opens the app. Only those in the default audience open it: the owner and administrators who are not in it do not open the app, but manage it. `rules: null` means «all employees»: the roles `owner`, `admin` and `user`, without guests, multi-guests and bots. An empty list means nobody can open the app. A new app has only its author there.
 
         The audience is changed with [Change default audience](PUT /apps/{id}/access). Whether the app is shown to it in the list and search of apps is decided by `listed` in [Edit app](PUT /apps/{id}).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/access'].put
     update:
       description: |-
@@ -7019,7 +7021,7 @@ actions:
 
         A request without `rules` responds `422` with the `blank` code, it does not open the app to everyone. `rules` that is not a list, more than 100 rules, a rule not of one field, an empty list of values or more than 500, an unknown role, a user, tag or chat not of the workspace respond `422` with the `invalid` code, nothing changes.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/audiences'].get
     update:
       description: |-
@@ -7029,7 +7031,7 @@ actions:
 
         The members are changed with [Change audience members](PUT /apps/{id}/audiences/{name}).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/audiences/{name}'].put
     update:
       description: |-
@@ -7041,7 +7043,7 @@ actions:
 
         No `rules`, `rules` that is not a list, more than 100 rules, a rule not of one field, an empty list of values or more than 500, an unknown role, a user, tag or chat not of the workspace respond `422` with the `invalid` code. An audience that the current version does not have responds `404` with the `not_found` code. In both cases nothing changes.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/connectors'].get
     update:
       description: |-
@@ -7051,7 +7053,7 @@ actions:
 
         The method does not return the client id and the client secret. An empty list if there are no connectors or no versions. If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/connectors/{name}'].put
     update:
       description: |-
@@ -7061,7 +7063,7 @@ actions:
 
         A name not of `[a-z][a-z0-9-]*` or longer than 32 characters and a connector the current version does not have respond `422` with the `invalid` code. A field with no value, empty or not a string responds `422` with the `blank` code. `authorize_url` or `token_url` longer than 2048 bytes, `client_id` or `client_secret` longer than 4096 bytes respond `422` with the `invalid` code, as does a refusal of the platform, for example an address that is not `https`: then the reason is in the error text. If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The client is shared by the workspace, so the method is available to the owner, administrators and employees given the right to manage all apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/connectors/{name}'].delete
     update:
       description: |-
@@ -7071,7 +7073,7 @@ actions:
 
         A name not of `[a-z][a-z0-9-]*` or longer than 32 characters responds `422` with the `invalid` code. A connector that this app does not have but another app of the workspace has responds `422` with the `invalid` code too: its client cannot be erased with this method. If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The client is shared by the workspace, so the method is available to the owner, administrators and employees given the right to manage all apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/access'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7152,7 +7154,7 @@ actions:
       description: "Rules of the default audience, up to 100. `null` opens the app to all employees (the roles `owner`, `admin` and `user`), an empty list leaves nobody. The field is required: a request without it does not open the app to everyone."
   - target: $.components.schemas.AppAudience
     update:
-      description: "App audience: the code declares it, the owner and administrators set its members"
+      description: "App audience: the code declares it, whoever manages the app sets its members"
   - target: $.components.schemas.AppAudience.properties.key
     update:
       description: "Audience name in the code: the name of the `audience()` export. Functions name it in `audiences`."
@@ -7614,7 +7616,7 @@ actions:
 
         A name the code declares and no bot is connected to is in the list too: its `bot_id` is `null`, `active` is `false`. The scopes the version lacks are seen by comparing `declared_scopes` and `scopes`: a new version is not uploaded until they are granted.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/bots'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7627,7 +7629,7 @@ actions:
 
         The token needs both scopes, `apps:write` and `bots:write`, and the employee needs the rights to manage the app and to issue tokens of this bot. Without any of them the method responds `403`. A `404` response: the workspace has no such app or bot. A `422` response with the `invalid` code: an empty list of scopes or a scope the bot cannot have.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7639,7 +7641,7 @@ actions:
       description: |-
         Revoke a bot connection
 
-        The app loses access to the bot at once: the token of the connection is revoked, calls on its behalf are refused with the `bot_not_connected` code. The bot's other tokens and its chats do not change, the revocation stays in `history`.
+        The app loses access to the bot at once: the token of the connection is revoked, calls on its behalf are refused with the `platform_bot_not_connected` code. The bot's other tokens and its chats do not change, the revocation stays in `history`.
 
         Both someone who manages the app and someone who issues the bot's tokens can revoke it. A `404` response: there is no such app or connection.
 
@@ -7659,7 +7661,7 @@ actions:
 
         For another employee's personal rule the name, times and states are visible, errors and results are not: they may contain the employee's data. The method returns run arguments to nobody. If there are no schedules, the list is empty.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/schedules'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7672,7 +7674,7 @@ actions:
 
         Another employee's personal schedule can be managed too. A `404` response: there is no schedule with this ID or nothing is left to change in it. A `422` response with the `invalid` code: the ID has a wrong form.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/schedules/{schedule_id}/pause'].post.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7688,7 +7690,7 @@ actions:
 
         Only its owner resumes a personal schedule, in the app itself, for another employee's one the method responds `403`. A schedule that waits for an employee's consent to scopes goes on after the consent, this method does not resume it. A `404` response: there is no schedule with this ID or it is not paused. A `422` response with the `invalid` code: the ID has a wrong form.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/schedules/{schedule_id}/resume'].post.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7704,7 +7706,7 @@ actions:
 
         Another employee's personal schedule can be managed too. A `404` response: there is no schedule with this ID or nothing is left to change in it. A `422` response with the `invalid` code: the ID has a wrong form.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/schedules/{schedule_id}/cancel'].post.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7720,7 +7722,7 @@ actions:
 
         Another employee's personal schedule can be managed too. A `404` response: there is no schedule with this ID or nothing is left to change in it. A `422` response with the `invalid` code: the ID has a wrong form.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/schedules/{schedule_id}/stop'].post.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7736,7 +7738,7 @@ actions:
 
         `versions` holds the versions on which something is still running: a started handler works to the end on its own version.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/dependencies'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -7749,7 +7751,7 @@ actions:
 
         If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/limits'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"

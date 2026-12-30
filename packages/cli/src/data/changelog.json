@@ -1,5 +1,31 @@
 [
   {
+    "version": "2026.12.5",
+    "date": "30 декабря 2026",
+    "changes": [
+      {
+        "type": "+",
+        "command": "apps",
+        "description": "Команды `pachca apps list-bots`, `set-bot` и `delete-bot` показывают подключения ботов, выдают и отзывают доступ"
+      },
+      {
+        "type": "+",
+        "command": "apps",
+        "description": "В `pachca apps` можно посмотреть контракты функций, зависимости и лимиты приложения, управлять расписаниями и останавливать запуски"
+      },
+      {
+        "type": "+",
+        "command": "apps create-version",
+        "description": "Флаг `--preview` в `pachca apps create-version` проверяет версию без публикации"
+      },
+      {
+        "type": "+",
+        "command": "chats list",
+        "description": "Флаг `--unread` в `pachca chats list` и `pachca threads list` оставляет только чаты и треды с непрочитанными сообщениями"
+      }
+    ]
+  },
+  {
     "version": "2026.12.4",
     "date": "22 декабря 2026",
     "changes": [

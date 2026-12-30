@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.0 (2026-12-30)
+
+- Inspect app dependencies and list, grant or revoke bot connections.
+- List, pause, resume and cancel app schedules, or stop an individual run.
+- Filter chats and threads by unread messages with `unread` and see read state in compact chat results.
+- Update the bundled skills to plugin 1.2.2.
+
 ## 1.16.0 (2026-12-22)
 
 - Create a video call link without a chat with `pachca_create_video_room_link`.

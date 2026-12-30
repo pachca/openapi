@@ -31,4 +31,4 @@ Open `icon.png` and look: the emoji is in colour, whole and in the centre. Then 
 npx pachca-app edit --icon "🛒"
 ```
 
-Give the person the full path to `icon.png` or the file itself and the way to upload it in Pachca on a computer: **Интеграции** > **Приложения**, the app, **Редактировать** on the tab **Основное**, the avatar, **Загрузить изображение** (**Обновить изображение** when the app already has an icon or an avatar). The copy (`--mode staging`) has its own bot: it needs no icon until the person asks.
+Give the person the full path to `icon.png` or the file itself and the way to upload it in Pachca on a computer: the menu item **Приложения**, the app, **Редактировать** on the tab **Основное**, the avatar, **Загрузить изображение** (**Обновить изображение** when the app already has an icon or an avatar). The copy (`--mode staging`) has its own bot: it needs no icon until the person asks.

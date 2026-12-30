@@ -2,6 +2,13 @@
 
 # Changelog
 
+## 2.2.20 (2026-12-30)
+
+### Added
+
+- Filter chats and threads by unread messages with the Unread option.
+- Filter audit events by app calls, device access changes and encryption key migrations.
+
 ## 2.2.19 (2026-12-22)
 
 ### Added

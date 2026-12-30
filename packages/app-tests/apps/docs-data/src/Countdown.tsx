@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, Text } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Card, Text } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 function useSecondsLeft(round: { endsAt: number; now: number } | null | undefined) {
@@ -17,10 +17,12 @@ function useSecondsLeft(round: { endsAt: number; now: number } | null | undefine
 }
 
 export function Countdown() {
-  const round = useQuery(api.rounds.current);
+  const roundResult = useQuery(api.rounds.current);
+  const round = roundResult?.isOk() ? roundResult.value : undefined;
   const start = useMutation(api.rounds.start);
   const answer = useMutation(api.rounds.answer);
   const left = useSecondsLeft(round);
+  if (roundResult && roundResult.isErr()) return <ErrorScreen error={roundResult.error} />;
   return (
     <Card title="Раунд" actions={<Button onClick={() => start()}>Начать</Button>}>
       {round && !round.done && (

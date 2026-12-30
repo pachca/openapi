@@ -1,4 +1,4 @@
-import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v, type Doc, type Id } from "@pachca/app-sdk/server";
 import { mutation, query, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { OFFSET_HOURS } from "../shared/dates";
@@ -8,7 +8,7 @@ import { audienceOf, invited, isOpen, membersOf, pollOf } from "./lib/polls";
 
 type Reader = Ctx<{ db: { read: ["votes"] } }>;
 
-const votesOf = (ctx: Reader, poll: Id<"polls">) => ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll)).take(LIMITS.people * 3);
+const votesOf = (ctx: Reader, poll: Id<"polls">) => ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll)).take(LIMITS.people * 3).unwrapOr([]);
 
 /** Порядок вариантов «вразнобой»: у каждого сотрудника свой, но при каждом открытии один и тот же. */
 function scattered(seed: string): number {
@@ -26,21 +26,23 @@ export const list = query({
   db: { read: ["polls", "options", "votes", "invites", "people"] },
   args: {},
   handler: async (ctx) => {
-    const me = employee(ctx.actor);
-    const polls = await ctx.db.query("polls").order("desc").take(100);
-    const team = (await ctx.db.query("people").take(LIMITS.people)).length;
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const polls = await ctx.db.query("polls").order("desc").take(100).unwrapOr([]);
+    const team = (await ctx.db.query("people").take(LIMITS.people).unwrapOr([])).length;
     const rows = [];
     for (const poll of polls) {
       const mine = poll.author === me.id;
       const canVote = await invited(ctx, poll, me.id);
       if (!canVote && !manages(me, poll.author)) continue;
-      const myVotes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", me.id)).take(LIMITS.options);
+      const myVotes = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", me.id)).take(LIMITS.options).unwrapOr([]);
       const closed = !isOpen(poll);
       // То же правило, что на экране опроса: до своего голоса и в анонимном опросе чужих голосов не видно
       const showResults = closed || (!poll.anonymous && !poll.afterClose && (myVotes.length > 0 || !canVote));
-      const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(LIMITS.options);
+      const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(LIMITS.options).unwrapOr([]);
       // Лица первых ответивших. У анонимного опроса их нет: по ним видно, кто только что проголосовал
-      const first = poll.anonymous ? [] : await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(12);
+      const first = poll.anonymous ? [] : await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(12).unwrapOr([]);
       const faces = [...new Set(first.map((vote) => vote.userId))].slice(0, 3);
       const members = await membersOf(ctx, [poll.author, ...faces]);
       rows.push({
@@ -70,7 +72,7 @@ export const list = query({
         faces: faces.map((userId) => ({ name: members.get(userId)!.name, src: members.get(userId)!.src })),
       });
     }
-    return rows;
+    return ok(rows);
   },
 });
 
@@ -82,13 +84,17 @@ export const get = query({
   files: "read",
   args: { id: v.id("polls") },
   handler: async (ctx, { id }) => {
-    const me = employee(ctx.actor);
-    const poll = await pollOf(ctx, id);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
     const canVote = await invited(ctx, poll, me.id);
     const canManage = manages(me, poll.author);
-    if (!canVote && !canManage) throw new AppError("Этот опрос не для вас: участников выбирает его автор", { code: "forbidden", status: 403 });
+    if (!canVote && !canManage) return err({ code: "forbidden", status: 403, message: "Этот опрос не для вас: участников выбирает его автор" });
 
-    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options);
+    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", id)).take(LIMITS.options).unwrapOr([]);
     const votes = await votesOf(ctx, id);
     const mine = votes.filter((vote) => vote.userId === me.id).map((vote) => vote.option);
     const closed = !isOpen(poll);
@@ -105,10 +111,12 @@ export const get = query({
     const answers = [];
     for (const option of options) {
       const users = votes.filter((vote) => vote.option === option._id).map((vote) => vote.userId);
+      const urlResult = (option.image) ? await ctx.files.url(option.image) : null;
+      if (urlResult && urlResult.isErr()) return err(urlResult.error);
       answers.push({
         id: option._id,
         label: option.label,
-        image: option.image ? await ctx.files.url(option.image) : undefined,
+        image: urlResult?.value,
         votes: showResults ? users.length : undefined,
         voters: named ? users.map(person) : undefined,
         correct: reveal ? !!option.correct : undefined,
@@ -130,7 +138,7 @@ export const get = query({
     const sameSet = (chosen: Id<"options">[]) => chosen.length === rightIds.length && rightIds.every((right) => chosen.includes(right));
     const answeredRight = reveal ? voters.filter((userId) => sameSet(votes.filter((vote) => vote.userId === userId).map((vote) => vote.option))).length : undefined;
 
-    return {
+    return ok({
       id,
       question: poll.question,
       description: poll.description,
@@ -165,7 +173,7 @@ export const get = query({
       // У анонимного опроса список молчащих выдал бы, кто проголосовал только что, а по нему и за что
       waiting: canManage && !poll.anonymous ? audience.filter((userId) => !voters.includes(userId)).map(person) : undefined,
       waitingCount: audience.filter((userId) => !voters.includes(userId)).length,
-    };
+    });
   },
 });
 
@@ -175,37 +183,53 @@ export const vote = mutation({
   callers: { ui: true },
   db: { read: ["invites"], write: ["votes", "polls", "options"] },
   args: { id: v.id("polls"), value: v.union(v.id("options"), v.array(v.id("options"))) },
-  handler: async (ctx, args): Promise<void> => {
-    const me = employee(ctx.actor);
-    const poll = await pollOf(ctx, args.id);
-    if (!isOpen(poll)) throw new AppError("Опрос уже завершён", { code: "closed", status: 409 });
-    if (!(await invited(ctx, poll, me.id))) throw new AppError("Этот опрос не для вас", { code: "forbidden", status: 403 });
+  handler: async (ctx, args): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, args.id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll = pollResult.value;
+    if (!isOpen(poll)) return err({ code: "closed", status: 409, message: "Опрос уже завершён" });
+    if (!(await invited(ctx, poll, me.id))) return err({ code: "forbidden", status: 403, message: "Этот опрос не для вас" });
 
     const chosen = [...new Set(Array.isArray(args.value) ? args.value : [args.value])];
-    if (chosen.length === 0 || (!poll.multiple && chosen.length > 1)) throw new AppError("Выберите вариант ответа", { code: "bad_vote" });
+    if (chosen.length === 0 || (!poll.multiple && chosen.length > 1)) return err({ code: "bad_vote", message: "Выберите вариант ответа" });
     for (const id of chosen) {
-      const option = await ctx.db.get("options", id);
-      if (option?.poll !== poll._id) throw new AppError("Такого варианта больше нет", { code: "not_found", status: 404 });
+      const option = await ctx.db.get("options", id).unwrapOr(null);
+      if (option?.poll !== poll._id) return err({ code: "not_found", status: 404, message: "Такого варианта больше нет" });
     }
 
-    const before = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", me.id)).take(LIMITS.options);
-    if (before.length > 0 && !poll.revote) throw new AppError("В этом опросе голос не меняют", { code: "voted", status: 409 });
+    const before = await ctx.db.query("votes").withIndex("by_poll", (q) => q.eq("poll", poll._id).eq("userId", me.id)).take(LIMITS.options).unwrapOr([]);
+    if (before.length > 0 && !poll.revote) return err({ code: "voted", status: 409, message: "В этом опросе голос не меняют" });
     // Оставшиеся варианты не переписываем: по ним считается, когда сотрудник ответил впервые
     const count = async (id: Id<"options">, step: number) => {
-      const option = await ctx.db.get("options", id);
-      if (option) await ctx.db.patch("options", id, { votes: Math.max(0, option.votes + step) });
+      const option = await ctx.db.get("options", id).unwrapOr(null);
+      if (option) {
+        const patchResult = await ctx.db.patch("options", id, { votes: Math.max(0, option.votes + step) });
+        if (patchResult.isErr()) return err(patchResult.error);
+      }
+      return ok();
     };
     for (const vote of before) {
       if (chosen.includes(vote.option)) continue;
-      await ctx.db.delete("votes", vote._id);
-      await count(vote.option, -1);
+      const deleteResult = await ctx.db.delete("votes", vote._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+      const countResult = await count(vote.option, -1);
+      if (countResult.isErr()) return err(countResult.error);
     }
     for (const option of chosen) {
       if (before.some((vote) => vote.option === option)) continue;
-      await ctx.db.insert("votes", { poll: poll._id, option, userId: me.id });
-      await count(option, 1);
+      const insertResult = await ctx.db.insert("votes", { poll: poll._id, option, userId: me.id });
+      if (insertResult.isErr()) return err(insertResult.error);
+      const countResult2 = await count(option, 1);
+      if (countResult2.isErr()) return err(countResult2.error);
     }
-    if (before.length === 0) await ctx.db.patch("polls", poll._id, { voters: poll.voters + 1 });
+    if (before.length === 0) {
+      const patchResult = await ctx.db.patch("polls", poll._id, { voters: poll.voters + 1 });
+      if (patchResult.isErr()) return err(patchResult.error);
+    }
+    return ok();
   },
 });
 
@@ -215,16 +239,22 @@ export const addOption = mutation({
   callers: { ui: true },
   db: { read: ["invites", "polls"], write: ["options"] },
   args: { id: v.id("polls"), label: v.string() },
-  handler: async (ctx, args): Promise<void> => {
-    const me = employee(ctx.actor);
-    const poll: Doc<typeof schema, "polls"> = await pollOf(ctx, args.id);
-    if (!isOpen(poll)) throw new AppError("Опрос уже завершён", { code: "closed", status: 409 });
-    if (!poll.addOptions || !(await invited(ctx, poll, me.id))) throw new AppError("Свои варианты здесь не добавляют", { code: "forbidden", status: 403 });
+  handler: async (ctx, args): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const pollResult = await pollOf(ctx, args.id);
+    if (pollResult.isErr()) return err(pollResult.error);
+    const poll: Doc<typeof schema, "polls"> = pollResult.value;
+    if (!isOpen(poll)) return err({ code: "closed", status: 409, message: "Опрос уже завершён" });
+    if (!poll.addOptions || !(await invited(ctx, poll, me.id))) return err({ code: "forbidden", status: 403, message: "Свои варианты здесь не добавляют" });
     const label = args.label.trim();
-    if (!label || label.length > LIMITS.option) throw new AppError(`Вариант до ${LIMITS.option} символов`, { code: "bad_option" });
-    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(LIMITS.options);
-    if (options.length >= LIMITS.options) throw new AppError(`Вариантов уже ${LIMITS.options}, больше нельзя`, { code: "full", status: 409 });
-    if (options.some((o) => o.label.toLowerCase() === label.toLowerCase())) throw new AppError("Такой вариант уже есть", { code: "taken", status: 409 });
-    await ctx.db.insert("options", { poll: poll._id, order: Math.max(...options.map((o) => o.order)) + 1, label, addedBy: me.id, votes: 0 });
+    if (!label || label.length > LIMITS.option) return err({ code: "bad_option", message: `Вариант до ${LIMITS.option} символов` });
+    const options = await ctx.db.query("options").withIndex("by_poll", (q) => q.eq("poll", poll._id)).take(LIMITS.options).unwrapOr([]);
+    if (options.length >= LIMITS.options) return err({ code: "full", status: 409, message: `Вариантов уже ${LIMITS.options}, больше нельзя` });
+    if (options.some((o) => o.label.toLowerCase() === label.toLowerCase())) return err({ code: "taken", status: 409, message: "Такой вариант уже есть" });
+    const insertResult = await ctx.db.insert("options", { poll: poll._id, order: Math.max(...options.map((o) => o.order)) + 1, label, addedBy: me.id, votes: 0 });
+    if (insertResult.isErr()) return err(insertResult.error);
+    return ok();
   },
 });

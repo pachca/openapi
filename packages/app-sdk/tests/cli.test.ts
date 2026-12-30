@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test, vi } from 'vitest';
 import { ApiError, call, DEFAULT_API, resolveApi } from '../src/cli/api.ts';
 import { cliSetupHint, type RunSync } from '../src/cli/setup.ts';
-import { connector, consentFile, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
+import { connector, noticeSecrets, remove, secret } from '../src/cli/commands.ts';
+import { reportFile } from '../src/cli/files.ts';
 import { CliError, type ExecResult, type Io } from '../src/cli/io.ts';
 import { main } from '../src/cli/main.ts';
 import { eventLine, SPACE_COLOR_ERROR, spaceColor } from '../src/cli/preview.ts';
@@ -13,51 +13,7 @@ import { shipReport } from '../src/cli/report.ts';
 import { saveState } from '../src/cli/state.ts';
 import { command, plural, quote } from '../src/cli/text.ts';
 import { compareVersions, installCommand, noticeNewer, SdkOutdated, updateAndRerun } from '../src/cli/update.ts';
-
-type Call = { command: string; args: string[]; env?: Record<string, string>; input?: string };
-
-function fakeIo(
-  opts: {
-    tty?: boolean;
-    answers?: string[];
-    run?: (c: Call) => { status?: number | null };
-    exec?: (c: Call) => Partial<ExecResult>;
-    fetch?: (url: string) => Response;
-    env?: Record<string, string>;
-  } = {},
-) {
-  const dir = mkdtempSync(join(tmpdir(), 'pachca-app-'));
-  const calls: Call[] = [];
-  const execs: Call[] = [];
-  const answers = [...(opts.answers ?? [])];
-  let err = '';
-  let out = '';
-  const io: Io = {
-    cwd: dir,
-    env: { HOME: dir, ...opts.env },
-    tty: opts.tty ?? false,
-    outTty: false,
-    err: (t) => void (err += t),
-    out: (t) => void (out += t),
-    ask: async () => answers.shift() ?? '',
-    run: (command, args, o) => {
-      const c = { command, args, env: o?.env };
-      calls.push(c);
-      return { status: 0, ...opts.run?.(c) };
-    },
-    exec: async (command, args, o) => {
-      const c = { command, args, env: o?.env, input: o?.input };
-      execs.push(c);
-      return { status: 0, stdout: '', stderr: '', missing: false, ...opts.exec?.(c) };
-    },
-    fetch: async (url) => (opts.fetch ?? (() => new Response('{}')))(String(url)),
-    sleep: async () => {},
-  };
-  return { io, dir, calls, execs, err: () => err, out: () => out };
-}
-
-const api = { url: DEFAULT_API };
-const cliError = (body: object) => ({ status: 1, stderr: `${JSON.stringify(body)}\n` });
+import { api, cliError, fakeIo, type Call } from './io.ts';
 
 describe('CLI Пачки', () => {
   test('не установлен: как поставить и войти', async () => {
@@ -130,13 +86,13 @@ describe('CLI Пачки', () => {
     };
     const one = await refused('/apps/k3x9q2m7a1bz/logs', 'not_authorized', 'Действие запрещено');
     expect(one).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
-    expect(one.message).toMatch(/^GET \/apps\/k3x9q2m7a1bz\/logs: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\./);
+    expect(one.message).toMatch(/^GET \/apps\/k3x9q2m7a1bz\/logs: Действие запрещено\. Приложениями управляют владелец и администраторы пространства, а ещё сотрудники, которым владелец дал такое право\./);
     expect(one.message).not.toContain('автор');
     const denied = await refused('/apps/k3x9q2m7a1bz', 'access_denied', 'Доступ запрещён');
     expect(denied).toMatchObject({ status: 403, code: 'access_denied', message: 'GET /apps/k3x9q2m7a1bz: 403 Доступ запрещён' });
     const role = await refused('/apps', 'not_authorized', 'Действие запрещено');
     expect(role).toMatchObject({ status: 403, code: 'not_authorized', text: 'Действие запрещено' });
-    expect(role.message).toMatch(/^GET \/apps: Действие запрещено\. Приложениями управляют владелец и администраторы пространства\. Войдите под ними: pachca auth login/);
+    expect(role.message).toMatch(/^GET \/apps: Действие запрещено\. Приложениями управляют владелец и администраторы пространства, а ещё сотрудники, которым владелец дал такое право\. Войдите под одним из них: pachca auth login/);
   });
 
   test('несколько ошибок в ответе: все тексты и код первой', async () => {
@@ -276,7 +232,7 @@ describe('ship --json и --html', () => {
     const f = fakeIo({ fetch: npm, tty: true, exec: () => ({ missing: true, status: null }) });
     expect(await main(['ship', '--json', '--mode', 'staging'], f.io)).toBe(1);
     expect(JSON.parse(f.out())).toEqual({
-      status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null,
+      status: 'failed', exitCode: 1, mode: 'staging', app: null, web: null, version: null, items: null, entries: null, diff: null, migrations: null, queue: null, affected: null,
       warnings: [], approve: null, command: null, html: null, error: { code: null, message: expect.stringContaining('CLI Пачки не установлен'), problems: [] },
     });
     expect(f.err()).toContain('CLI Пачки не установлен');
@@ -311,9 +267,9 @@ describe('ship --json и --html', () => {
       expect(f.execs).toEqual([]);
     }
     const { dir } = fakeIo();
-    expect(consentFile(dir, 'consent.html')).toBe(join(dir, 'consent.html'));
-    expect(consentFile(dir, 'out/index.html')).toBe(join(dir, 'out', 'index.html'));
-    expect(consentFile(dir, '../public/consent.html')).toBe(join(dir, '..', 'public', 'consent.html'));
+    expect(reportFile(dir, 'consent.html', 'html', 'a.html')).toBe(join(dir, 'consent.html'));
+    expect(reportFile(dir, 'out/index.html', 'html', 'a.html')).toBe(join(dir, 'out', 'index.html'));
+    expect(reportFile(dir, '../public/consent.html', 'html', 'a.html')).toBe(join(dir, '..', 'public', 'consent.html'));
   });
 });
 

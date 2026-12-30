@@ -81,7 +81,8 @@ const REACT = new Set([
 const members: Record<string, Set<string>> = {
   db: new Set(contract['db.writer']),
   files: new Set(contract['files.writer']),
-  scheduler: new Set(contract.scheduler),
+  schedules: new Set(contract.schedules),
+  job: new Set(contract['job.job']),
   app: new Set(contract.app),
   actor: new Set(contract.actor),
 };
@@ -120,13 +121,14 @@ function commandsIn(text: string, at: string) {
 }
 
 function ctxIn(codeText: string, at: string) {
-  for (const m of codeText.matchAll(
-    /\bctx\.([A-Za-z]+)(?:\??\.([A-Za-z]+))?(?:\.([A-Za-z]+))?(?:\.([A-Za-z]+))?/g
-  )) {
+  // `ctx.pachca.as(quizBot).messages.createMessage` has the methods of `ctx.pachca.bot`
+  for (const m of codeText
+    .replace(/\bctx\.pachca\.as\([^()]*\)/g, 'ctx.pachca.bot')
+    .matchAll(/\bctx\.([A-Za-z]+)(?:\??\.([A-Za-z]+))?(?:\.([A-Za-z]+))?(?:\.([A-Za-z]+))?/g)) {
     const [, top, second, third, fourth] = m;
     if (!ctxTop.has(top)) errors.push(`${at}: в ctx нет ${top}`);
     else if (top === 'pachca') {
-      if (second && second !== 'bot' && second !== 'user')
+      if (second && !['bot', 'user', 'as'].includes(second))
         errors.push(`${at}: в ctx.pachca нет ${second}`);
       else if (third && fourth && !(`${third}.${fourth}` in ops)) {
         errors.push(`${at}: метода ${third}.${fourth} нет в ctx.pachca`);

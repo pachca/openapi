@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
-import { Avatar, BarChart, Card, Person, Select, Table, Toolbar, plural, today } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, BarChart, Card, Person, Select, Table, Toolbar, plural, today } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { shiftMonth } from "../../shared/dates";
 import { useTeam } from "../useTeam";
@@ -19,7 +19,9 @@ const months = Array.from({ length: 9 }, (_, i) => shiftMonth(today().slice(0, 7
 export function HoursScreen() {
   const { team } = useTeam();
   const [month, setMonth] = useState(today().slice(0, 7));
-  const people = useQuery(api.shifts.hoursOfMonth, { team: team._id, month });
+  const peopleResult = useQuery(api.shifts.hoursOfMonth, { team: team._id, month });
+  if (peopleResult && peopleResult.isErr()) return <ErrorScreen error={peopleResult.error} />;
+  const people = peopleResult?.value;
   const name = monthName(month).toLowerCase();
 
   return (

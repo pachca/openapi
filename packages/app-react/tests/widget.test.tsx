@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test, vi } from "vitest";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import type { FunctionRef, Pachca } from "@pachca/app-sdk";
+import { ok, err, type FunctionRef, type Pachca } from "@pachca/app-sdk";
 import type { WidgetResult } from "@pachca/app-sdk/server";
 import samples from "@pachca/app-sdk/contract/widget.json" with { type: "json" };
 import { useWidget, type WidgetView } from "../src/index.ts";
@@ -24,7 +24,11 @@ beforeEach(() => {
   (globalThis as { pachca?: unknown }).pachca = {
     action: async (ref: { _name: string }, args: never) => {
       calls.push({ name: ref._name, args });
-      return answer(ref._name, args);
+      try {
+        return ok(await answer(ref._name, args));
+      } catch (e) {
+        return err({ code: "refused", message: (e as Error).message });
+      }
     },
   } as unknown as Pachca;
 });
@@ -80,15 +84,21 @@ test("useWidget: блоки, нажатие с выбором и запрос з
   assert.deepEqual(calls[1], { name: "polls.vote", args: { id: 1, value: 5 } });
 });
 
-test("useWidget: отказ повторного запроса прежние блоки не убирает, отказ нажатия отклоняет промис", async () => {
+test("useWidget: при отзыве доступа ошибка заменяет прежние блоки до успешного обновления", async () => {
   answer = () => text("было");
   const { el } = await render(<Probe id={1} />);
+  assert.equal(el.textContent, "было");
   answer = () => {
-    throw new Error("нет связи");
+    throw new Error("нет доступа");
   };
   await act(() => view.refresh());
-  assert.equal(el.textContent, "было");
-  await act(() => assert.rejects(view.press({ fn: "polls.vote" }), /нет связи/));
+  assert.equal(view.data, undefined);
+  assert.equal(el.textContent, "ошибка нет доступа");
+  assert.equal((await view.press({ fn: "polls.vote" }))._unsafeUnwrapErr().message, "нет доступа");
+  answer = () => text("новое");
+  await act(() => view.refresh());
+  assert.equal(view.error, undefined);
+  assert.equal(el.textContent, "новое");
 });
 
 test("useWidget: первый отказ это ошибка", async () => {

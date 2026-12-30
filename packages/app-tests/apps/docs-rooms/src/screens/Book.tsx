@@ -1,6 +1,6 @@
 import { Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Button, Calendar, Empty, Loading, Select, Toolbar } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Calendar, Empty, Loading, Select, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { brief } from "../../shared/rooms";
 import { minutes } from "../../shared/time";
@@ -21,8 +21,10 @@ function hoursOf(bookings: readonly { start: string; end: string }[] | undefined
 export function BookScreen() {
   const { places, office, pickOffice, date, setDate, book } = useBooking();
   const navigate = useNavigate();
-  const bookings = useQuery(api.bookings.day, office ? { office: office._id, date } : "skip");
+  const bookingsResult = useQuery(api.bookings.day, office ? { office: office._id, date } : "skip");
 
+  if (bookingsResult && bookingsResult.isErr()) return <ErrorScreen error={bookingsResult.error} />;
+  const bookings = bookingsResult?.value;
   if (places === undefined) return <Loading />;
   if (!office) {
     return (

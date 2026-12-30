@@ -1,28 +1,29 @@
+import { ok as success } from "../src/server.ts";
 // Типы preview.ts: примеры повторяют api приложения, лишнее и чужая форма не компилируются (проверяет tsc --noEmit в test).
 import { expect, test } from "vitest";
 import { anyApi } from "../src/api.ts";
 import type { JobId, JobsApi } from "../src/jobs.ts";
-import { day, definePreview, fail, file, pending, type Plain } from "../src/preview/index.ts";
+import { day, definePreview, fail, file, pending, queued, running, type Plain } from "../src/preview/index.ts";
 import { createFunctions, defineSchema, defineTable, v, type ApiFromModules, type FileId, type Id } from "../src/server.ts";
 
 const schema = defineSchema({
   notes: defineTable({ owner: v.string(), text: v.string(), photo: v.optional(v.file()) }),
 });
-const { query, mutation, action, job, internalQuery, widget } = createFunctions<typeof schema>();
+const { query, mutation, action, job, widget } = createFunctions<typeof schema>();
 
 const notes = {
   list: query({ docs: "Заметки", callers: { ui: true }, db: { read: ["notes"] }, args: { owner: v.optional(v.string()) }, handler: async (ctx) => ctx.db.query("notes").collect() }),
   get: query({ docs: "Заметка", callers: { ui: true }, db: { read: ["notes"] }, args: { id: v.id("notes") }, handler: async (ctx, { id }) => ctx.db.get("notes", id) }),
   add: mutation({ docs: "Добавить", callers: { ui: true }, db: { write: ["notes"] }, args: { text: v.string() }, handler: async (ctx, { text }) => ctx.db.insert("notes", { owner: "1", text }) }),
-  send: job({ docs: "Отправить", callers: { ui: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => ({ words: 1 }) }),
-  hidden: internalQuery({ docs: "Скрытая", args: {}, handler: async () => 1 }),
+  send: job({ docs: "Отправить", type: "action", callers: { ui: true }, args: { text: v.string() }, returns: v.object({ words: v.number() }), handler: async () => success(({ words: 1 })) }),
+  hidden: query({ docs: "Скрытая", args: {}, handler: async () => success(1) }),
 };
 const search = {
-  find: action({ docs: "Поиск", callers: { ui: true }, args: { q: v.string() }, handler: async (): Promise<string[]> => [] }),
-  ping: mutation({ docs: "Пинг", callers: { ui: true }, args: {}, handler: async (): Promise<void> => {} }),
+  find: action({ docs: "Поиск", callers: { ui: true }, args: { q: v.string() }, handler: async () => success<string[]>([]) }),
+  ping: mutation({ docs: "Пинг", callers: { ui: true }, args: {}, handler: async () => { return success(); } }),
 };
 const card = {
-  note: widget({ docs: "Заметка", args: { id: v.id("notes") }, handler: async () => ({ blocks: [{ type: "text", text: "Созвон" }] }) }),
+  note: widget({ docs: "Заметка", args: { id: v.id("notes") }, handler: async () => success(({ blocks: [{ type: "text", text: "Созвон" }] })) }),
 };
 const api = anyApi as unknown as ApiFromModules<{ notes: typeof notes; search: typeof search; card: typeof card }> & { _jobs: JobsApi };
 
@@ -57,14 +58,21 @@ const ok = definePreview(api, {
 const id = (owner: string) => (owner ? 3 : 4);
 
 // Поле результата, где бывает undefined, в примере можно не писать
-const optional = { m: { list: query({ docs: "Люди", callers: { ui: true }, args: {}, handler: async () => [{ name: "Анна", src: undefined as string | undefined }] }) } };
+const optional = { m: { list: query({ docs: "Люди", callers: { ui: true }, args: {}, handler: async () => success([{ name: "Анна", src: undefined as string | undefined }]) }) } };
 definePreview(anyApi as unknown as ApiFromModules<typeof optional> & { _jobs: JobsApi }, { data: { m: { list: [{ name: "Анна" }] } } });
 
 // pending и fail годятся для любого вида, модуль только с мутациями можно не писать
 definePreview(api, { data: { notes: { list: pending, get: fail("nope", "Нет", 404), add: pending, send: fail("mail", "Почта") } } });
 definePreview(api, { data: { search: { find: pending, ping: fail("x") } } });
 definePreview(api, { data: { search: { find: async ({ q }) => [q], ping: () => {} } } });
+definePreview(api, { data: { notes: { send: queued } } });
+definePreview(api, { data: { notes: { send: ({ text }) => (text ? running({ step: "deliver", phase: "waiting" }) : { words: 0 }) } } });
 definePreview(api, { data: {} });
+
+// @ts-expect-error незаконченным бывает только задание
+definePreview(api, { data: { notes: { list: queued } } });
+// @ts-expect-error фаза не из списка
+definePreview(api, { data: { notes: { send: running({ phase: "paused" }) } } });
 
 // @ts-expect-error лишний модуль
 definePreview(api, { data: { nope: {} } });

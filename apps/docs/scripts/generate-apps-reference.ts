@@ -117,8 +117,10 @@ const main = sourceFile(path.join(SDK, 'src/cli/main.ts'));
 const io = sourceFile(path.join(SDK, 'src/cli/io.ts'));
 const setup = sourceFile(path.join(SDK, 'src/cli/setup.ts'));
 const server = sourceFile(path.join(SDK, 'src/server.ts'));
+const values = sourceFile(path.join(SDK, 'src/values.ts'));
 const rights = sourceFile(path.join(SDK, 'src/rights.ts'));
 const webhooks = sourceFile(path.join(SDK, 'src/webhooks.ts'));
+const appCalls = sourceFile(path.join(SDK, 'src/apps.ts'));
 const client = sourceFile(path.join(SDK, 'src/index.ts'));
 const events = sourceFile(path.join(SDK, 'src/events.ts'));
 const jobs = sourceFile(path.join(SDK, 'src/jobs.ts'));
@@ -202,6 +204,44 @@ function exportedNames(file: ts.SourceFile): string[] {
 
 const printer = ts.createPrinter({ removeComments: true });
 
+/**
+ * The declaration as the author of an app reads it: without the members named by a symbol (marks of
+ * the types that no code uses) and without the `field?: never` of a variant that forbids a field of
+ * another one.
+ */
+function readable(node: ts.Node): ts.Node {
+  const own = (m: ts.TypeElement) =>
+    !(
+      ts.isPropertySignature(m) &&
+      (ts.isComputedPropertyName(m.name) || m.type?.kind === ts.SyntaxKind.NeverKeyword)
+    );
+  return ts.transform(node, [
+    (context) => (root) => {
+      const visit = (n: ts.Node): ts.Node => {
+        const seen = ts.visitEachChild(n, visit, context);
+        if (ts.isInterfaceDeclaration(seen)) {
+          return ts.factory.updateInterfaceDeclaration(
+            seen,
+            seen.modifiers,
+            seen.name,
+            seen.typeParameters,
+            seen.heritageClauses,
+            seen.members.filter(own)
+          );
+        }
+        if (ts.isTypeLiteralNode(seen)) {
+          return ts.factory.updateTypeLiteralNode(
+            seen,
+            ts.factory.createNodeArray(seen.members.filter(own))
+          );
+        }
+        return seen;
+      };
+      return visit(root);
+    },
+  ]).transformed[0];
+}
+
 /** A declaration as code without comments and bodies, two-space indented. */
 function printed(file: ts.SourceFile, name: string): string | null {
   for (const s of file.statements) {
@@ -247,7 +287,7 @@ function printed(file: ts.SourceFile, name: string): string | null {
     }
     if (!node) continue;
     return printer
-      .printNode(ts.EmitHint.Unspecified, node, file)
+      .printNode(ts.EmitHint.Unspecified, readable(node), file)
       .replace(/^export (declare )?/, '')
       .replace(/^( {4})+/gm, (m) => '  '.repeat(m.length / 4));
   }
@@ -263,6 +303,8 @@ function table(head: string[], rows: string[][]): string {
     .join('\n');
 }
 const code = (s: string) => `\`${s}\``;
+const words = (list: string[]) =>
+  list.length > 1 ? `${list.slice(0, -1).join(', ')} и ${list.at(-1)}` : (list[0] ?? '');
 const fence = (lang: string, body: string, title?: string) =>
   `\`\`\`${lang}${title ? ` title="${title}"` : ''}\n${body.trimEnd()}\n\`\`\``;
 
@@ -307,15 +349,19 @@ function commands() {
     "OPTIONS of packages/app-sdk/src/cli/main.ts with type: 'string'"
   );
 
-  const flagName = (name: string) => {
+  /** A flag that takes a value in one command only, like `audit --json <файл>`, says so in its usage. */
+  const flagName = (name: string, usage: string) => {
     const o = options.get(name)!;
-    const value = o.value ? ` <${texts.flagValues[name]}>` : '';
+    const placeholder = o.value
+      ? texts.flagValues[name]
+      : usage.match(new RegExp(`--${name} <([^>]+)>`))?.[1];
+    const value = placeholder ? ` <${placeholder}>` : '';
     if (name.length === 1) return code(`-${name}${value}`);
     const long = `--${name}${value}`;
     return o.short ? `${code(`-${o.short}`)}, ${code(long)}` : code(long);
   };
   const flagRows = (c: Texts['commands'][string]) =>
-    c.flags.map((f) => [flagName(f), c.flagText?.[f] ?? texts.flags[f]]);
+    c.flags.map((f) => [flagName(f, c.usage), c.flagText?.[f] ?? texts.flags[f]]);
 
   /** HELP, the usage lines and the flags table show one value of a flag: `--space-color <о,н,с>` in all three. */
   const sameValues = (where: string, text: string) => {
@@ -369,53 +415,37 @@ function commands() {
 /** Where Pachca opens the app at the width of a view: by the name without `-dark`. */
 const VIEW_PLACE: Record<string, string> = {
   panel: 'Сайдбар Пачки на компьютере',
-  phone: 'Мобильное приложение Пачки',
+  phone: 'Мобильное приложение Пачки, касание вместо мыши',
   window: 'Основное окно Пачки на компьютере',
-};
-
-const WIDGET_PLACE: Record<string, string> = {
   widget: 'Виджет сообщения в широком чате',
   'widget-narrow': 'Виджет сообщения в узком чате',
 };
 
 /** The table of views, read from packages/app-sdk/src/preview/views.ts itself. */
 function previewViews() {
-  const defaults = new Set<string>(DEFAULT_VIEWS);
-  const rows = Object.entries(VIEWS).map(([name, v]) => {
-    const place = VIEW_PLACE[name.replace(/-dark$/, '')];
-    if (!place) {
-      problems.push(
-        `apps/docs/scripts/generate-apps-reference.ts: add view ${name} to VIEW_PLACE (new in packages/app-sdk/src/preview/views.ts)`
-      );
-    }
-    return [
-      code(name),
-      `${place ?? name}, ${v.theme === 'dark' ? 'тёмная' : 'светлая'} тема`,
-      `${v.width} × ${v.height}, PNG ${v.width * v.scale} × ${v.height * v.scale}`,
-      v.touch ? 'Касание, без наведения' : 'Мышь',
-      defaults.has(name) ? 'да' : 'нет',
-    ];
-  });
-  const widgetDefaults = new Set<string>(DEFAULT_WIDGET_VIEWS);
-  for (const [name, v] of Object.entries(WIDGET_VIEWS)) {
-    const place = WIDGET_PLACE[name.replace(/-dark$/, '')];
-    if (!place) {
-      problems.push(
-        `apps/docs/scripts/generate-apps-reference.ts: add view ${name} to WIDGET_PLACE (new in packages/app-sdk/src/preview/views.ts)`
-      );
-    }
-    rows.push([
-      code(name),
-      `${place ?? name}, ${v.theme === 'dark' ? 'тёмная' : 'светлая'} тема`,
-      `Карточка ${v.width} × \`height\`, PNG вдвое крупнее с полями`,
-      'Мышь',
-      widgetDefaults.has(name) ? 'да' : 'нет',
-    ]);
+  const all: Record<string, { width: number; height?: number }> = { ...VIEWS, ...WIDGET_VIEWS };
+  const places = [...new Set(Object.keys(all).map((name) => name.replace(/-dark$/, '')))];
+  for (const name of places) {
+    if (VIEW_PLACE[name]) continue;
+    problems.push(
+      `apps/docs/scripts/generate-apps-reference.ts: add view ${name} to VIEW_PLACE (new in packages/app-sdk/src/preview/views.ts)`
+    );
   }
-  blocks['preview-views'] = table(
-    ['Вид', 'Где открыто', 'Окно и снимок, px', 'Ввод', 'Без `--view`'],
-    rows
-  );
+  const byDefault = new Set<string>([...DEFAULT_VIEWS, ...DEFAULT_WIDGET_VIEWS]);
+  const named = Object.keys(all).filter((name) => !byDefault.has(name));
+  const view = (name: string) => (name in all ? code(name) : 'нет');
+  blocks['preview-views'] = [
+    table(
+      ['Где открыто', 'Светлая тема', 'Тёмная тема', 'Окно, px'],
+      places.map((name) => [
+        VIEW_PLACE[name] ?? name,
+        view(name),
+        view(`${name}-dark`),
+        `${all[name].width} × ${all[name].height ?? code('height')}`,
+      ])
+    ),
+    `Без \`--view\` команда снимает все виды, кроме ${words(named.map(code))}. Чтобы снять и их, передайте \`--view all\` или имя вида.`,
+  ].join('\n\n');
 }
 
 // ---- manifest, schema, functions -------------------------------------------
@@ -435,15 +465,16 @@ function declarations() {
 }
 
 function validators() {
-  const names = object(server, 'v').properties.map(keyName);
-  same('v', names, Object.keys(texts.v), '`v` of packages/app-sdk/src/server.ts');
+  const names = object(values, 'v').properties.map(keyName);
+  same('v', names, Object.keys(texts.v), '`v` of packages/app-sdk/src/values.ts');
   blocks.v = table(
-    ['Описание', 'Тип', 'В таблице', 'Что это'],
+    ['Описание', 'Тип', 'Что это'],
     names
       .filter((n) => texts.v[n])
       .map((n) => {
         const t = texts.v[n];
-        return [code(t.args ?? `v.${n}()`), code(t.ts), t.table ? 'да' : 'нет', t.text];
+        const text = t.table ? t.text : `${t.text}. Только для аргументов и результатов`;
+        return [code(t.args ?? `v.${n}()`), code(t.ts), text];
       })
   );
 }
@@ -461,8 +492,8 @@ function functions() {
     const ctx =
       /Builder<[^>]*?\b(\w+)Caps\b/.exec(type)?.[1] ??
       (/(WebhookBuilder|PachcaEventBuilder)</.test(type) ? 'Background' : undefined) ??
-      // A widget gets the ctx of an action, its builder differs only in the answer.
-      (/WidgetBuilder</.test(type) ? 'Action' : undefined);
+      // A widget gets the ctx of an action without the functions of other apps.
+      /\b(Widget|Job)Builder</.exec(type)?.[1];
     if (!ctx) missing(`ctx type of ${keyName(p)}`, server);
     kinds[keyName(p)] = ctx!;
   }
@@ -479,52 +510,73 @@ function functions() {
   );
 
   const ctx = json(path.join(SDK, 'contract/ctx.json')) as Record<string, string[]>;
-  const columns = [
-    { key: 'query', ctx: 'Query' },
-    { key: 'mutation', ctx: 'Mutation' },
-    { key: 'action', ctx: 'Action' },
-    { key: 'background', ctx: 'Background' },
-  ];
-  const rows = new Set<string>();
-  for (const { key } of columns) {
-    for (const member of ctx[key] ?? []) {
-      if (member === 'pachca')
-        for (const side of ctx[`${key}.pachca`] ?? []) rows.add(`pachca.${side}`);
-      else rows.add(member);
-    }
-  }
+  const CONTRACT: Record<string, string[]> = {
+    Query: ['query'],
+    Mutation: ['mutation'],
+    Action: ['action'],
+    Job: ['job', 'job.transaction'],
+    Widget: ['widget'],
+    Background: ['background'],
+  };
+  const members = (key: string) =>
+    (ctx[key] ?? []).flatMap((m) =>
+      m === 'pachca' ? (ctx[`${key}.pachca`] ?? []).map((side) => `pachca.${side}`) : [m]
+    );
+  // An event addressed to the app has the rights of its author: the row says so.
+  const DIRECT = 'при обращении к приложению';
+  const rows = new Set([...Object.values(CONTRACT).flat(), 'direct'].flatMap(members));
   same('ctx', rows, Object.keys(texts.ctx), 'packages/app-sdk/contract/ctx.json');
-  const list = (key: string) => (ctx[key] ?? []).map(code).join(', ');
-  const value = (column: string, row: string): string => {
-    if (row.startsWith('pachca.'))
-      return ctx[`${column}.pachca`]?.includes(row.slice(7)) ? 'да' : 'нет';
-    if (!ctx[column]?.includes(row)) return 'нет';
-    // The contract lists the key everywhere, what is in it the platform decides:
-    // nobody opened the app when a schedule, a webhook or an event runs the code.
-    if (row === 'actor') {
-      if (column === 'background') return 'всегда `null`';
-      return 'да, без сотрудника `null`';
+
+  /** What a kind has of a member that is not whole there: `null` is no member, '' is all of it. */
+  const part = (key: string, row: string): string | null => {
+    if (!members(key).includes(row)) return null;
+    if (row === 'db' || row === 'files') return key === 'query' ? 'чтение' : '';
+    if (row !== 'schedules') return '';
+    const reads = key === 'query' || key === 'widget';
+    const has = ctx[reads ? 'reader.schedules' : `${key}.schedules`] ?? ctx.schedules;
+    return has.length === ctx.schedules.length ? '' : words(has.map(code));
+  };
+  /** The cell «У каких видов»: who has the member, then who has only a part of it. */
+  const kindsOf = (row: string): string => {
+    const all: string[] = [];
+    const partial = new Map<string, string[]>();
+    let everyone = true;
+    for (const name of names) {
+      const keys = CONTRACT[kinds[name]];
+      const parts = keys.map((key) => part(key, row));
+      const same = parts.every((p) => p === parts[0]);
+      if (parts.includes(null)) everyone = false;
+      keys.forEach((key, i) => {
+        if (same && i > 0) return;
+        const label =
+          keys.length > 1 && !same
+            ? `${code(name)} с ${code(`type: "${key === 'job' ? 'action' : 'mutation'}"`)}`
+            : code(name);
+        const direct = name === 'pachcaEvent' && members('direct').includes(row);
+        if (parts[i] === null) {
+          if (direct) all.push(`${label} ${DIRECT}`);
+          return;
+        }
+        all.push(label);
+        if (parts[i]) partial.set(parts[i]!, [...(partial.get(parts[i]!) ?? []), label]);
+      });
     }
-    const writes = column !== 'query';
-    if (row === 'db') return list(column === 'query' ? 'db.reader' : 'db.writer');
-    if (row === 'files') return list(writes ? 'files.writer' : 'files.reader');
-    if (row === 'scheduler') return list('scheduler');
-    return 'да';
+    return [
+      everyone ? 'Все' : all.join(', '),
+      ...[...partial].map(([what, who]) => `У ${words(who)} только ${what}`),
+      // The contract lists these everywhere, what is in them the platform decides: nobody opened the
+      // app when the bot's schedule, a webhook or an event runs the code.
+      ...(row === 'actor' ? ['Без сотрудника `null`'] : []),
+      ...(row === 'apps'
+        ? [
+            `У ${code('webhook')} только ${code('bot')}, а ${code('user')} у ${code('pachcaEvent')} ${DIRECT}`,
+          ]
+        : []),
+    ].join('. ');
   };
   blocks.ctx = table(
-    [
-      'В `ctx`',
-      ...columns.map((c) =>
-        names
-          .filter((n) => kinds[n] === c.ctx)
-          .map(code)
-          .join(', ')
-      ),
-    ],
-    Object.entries(texts.ctx).map(([row, text]) => [
-      `${code(row)}. ${text}`,
-      ...columns.map((c) => value(c.key, row)),
-    ])
+    ['В `ctx`', 'Что это', 'У каких видов'],
+    Object.entries(texts.ctx).map(([row, text]) => [code(row), text, kindsOf(row)])
   );
 }
 
@@ -604,12 +656,20 @@ async function fromSpec() {
 function errors() {
   const contract = json(path.join(SDK, 'contract/errors.json')) as Record<
     string,
-    Record<string, number | string> | string[] | string
+    Record<string, number | string | string[]> | string[] | string
   >;
   const inContract = new Map<string, Set<string>>();
   for (const [group, codes] of Object.entries(contract)) {
     if (typeof codes !== 'object' || Array.isArray(codes)) continue;
-    inContract.set(group, new Set(Object.keys(codes).filter((c) => c !== '_comment')));
+    // `codes` of the jobs is a list: the platform finishes a job with one of them, without a status.
+    inContract.set(
+      group,
+      new Set(
+        Object.entries(codes).flatMap(([key, value]) =>
+          key === '_comment' ? [] : Array.isArray(value) ? value : [key]
+        )
+      )
+    );
   }
   for (const [group, { codes, platformOnly, hideStatus }] of Object.entries(texts.errors)) {
     const known = inContract.get(group);
@@ -632,7 +692,7 @@ function errors() {
       if (of === group) described.add(key);
       const status = (contract[of] as Record<string, number | string> | undefined)?.[key];
       const statuses = ([] as number[]).concat(e.status ?? 0);
-      if (status === undefined) {
+      if (!inContract.get(of)?.has(key)) {
         problems.push(
           `${TEXTS}: remove errors.${group}.${name} (${of}.${key} not in contract/errors.json)`
         );
@@ -695,7 +755,20 @@ function signatures() {
       path.relative(path.resolve(DOCS, '../..'), file.fileName)
     );
   }
-  const files = [client, hooks, fileHooks, server, rights, webhooks, pachca, events, jobs, preview];
+  const files = [
+    client,
+    hooks,
+    fileHooks,
+    server,
+    values,
+    rights,
+    webhooks,
+    appCalls,
+    pachca,
+    events,
+    jobs,
+    preview,
+  ];
   for (const name of new Set(Object.values(texts.exports).flatMap((e) => e.public))) {
     const source = files.map((f) => printed(f, name)).find((p) => p !== null);
     const short = texts.signatures[name];

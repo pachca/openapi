@@ -8,7 +8,7 @@ export const LOGIN = 'pachca auth login';
 export const SETUP = [
   'Команды pachca-app работают через CLI Пачки и его вход:',
   `  ${INSTALL}`,
-  `  ${LOGIN}           владелец или администратор пространства`,
+  `  ${LOGIN}           владелец, администратор или сотрудник с правом создавать приложения`,
   'Без браузера (агент, CI) CLI берёт токен из PACHCA_TOKEN: токен со скоупами apps:read и apps:write.',
 ].join('\n');
 
@@ -28,7 +28,7 @@ const runSync: RunSync = (command, args) => {
 
 /** Что сделать с CLI Пачки перед первой загрузкой (поставить, обновить, войти), или пустая строка. */
 export function cliSetupHint(run: RunSync = runSync): string {
-  const login = `  ${LOGIN}        вход владельца или администратора пространства\n`;
+  const login = `  ${LOGIN}        вход владельца, администратора или сотрудника с правом создавать приложения\n`;
   const version = run('pachca', ['--version']);
   if (version.missing) return `\nЗагрузка идёт через CLI Пачки, поставьте его и войдите:\n\n  ${INSTALL}\n${login}`;
   const outdated = outdatedCli(version.stdout);

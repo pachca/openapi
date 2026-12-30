@@ -28,7 +28,7 @@ function imports(code: string): string[] {
   return [...new Set(found)].sort();
 }
 
-async function functionsOf(code: string): Promise<Record<string, { kind?: unknown; handler?: unknown }>> {
+async function functionsOf(code: string): Promise<Record<string, { kind?: unknown; handler?: unknown; steps?: Record<string, { handler?: unknown }> }>> {
   const dir = tmp('reference-code');
   mkdirSync(dir, { recursive: true });
   const path = join(dir, `code-${Date.now()}.mjs`);
@@ -51,5 +51,7 @@ test('совпадает с contract/build.json', async () => {
   for (const [name, f] of Object.entries(fns)) {
     expect(f.kind, `${name}: вид функции в коде. ${bump}`).toBe(want.app.functions[name].kind);
     expect(typeof f.handler, `${name}: handler в коде. ${bump}`).toBe('function');
+    expect(Object.keys(f.steps ?? {}), `${name}: шаги в коде. ${bump}`).toStrictEqual(Object.keys(want.app.functions[name].steps ?? {}));
+    for (const [step, s] of Object.entries(f.steps ?? {})) expect(typeof s.handler, `${name}: handler шага ${step}. ${bump}`).toBe('function');
   }
 });

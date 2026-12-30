@@ -1,3 +1,4 @@
+import { err } from "@pachca/app-sdk";
 import assert from "node:assert/strict";
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { StrictMode, act, useState, type ReactNode } from "react";
@@ -327,7 +328,7 @@ test("Whiteboard: отказ приложения показан уведомл�
   const host = globalThis as { pachca?: unknown };
   host.pachca = { FunctionError };
   onTestFinished(() => void delete host.pachca);
-  const onChange = vi.fn(() => Promise.reject(new FunctionError(403, "locked", "Доска закрыта для правок")));
+  const onChange = vi.fn(() => Promise.resolve(err(new FunctionError(403, "locked", "Доска закрыта для правок"))));
   await render(<Whiteboard ariaLabel="Летний выезд" items={[]} me={{ name: "Мария Белова" }} onChange={onChange} />);
   await key("KeyE");
   await tap(100, 100);

@@ -1,6 +1,5 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
-import { internal } from "../_generated/api";
-import { mutation, query } from "../_generated/server";
+import { err, ok, doc, v, type Id } from "@pachca/app-sdk/server";
+import { job, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 export const list = query({
@@ -11,7 +10,7 @@ export const list = query({
   returns: v.array(doc(schema, "requests")),
   handler: async (ctx) => {
     const actor = ctx.actor;
-    if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     return ctx.db
       .query("requests")
       .withIndex("by_owner", (q) => q.eq("owner", actor.id))
@@ -27,8 +26,8 @@ export const get = query({
   args: { id: v.id("requests") },
   returns: v.union(doc(schema, "requests"), v.null()),
   handler: async (ctx, { id }) => {
-    const request = await ctx.db.get("requests", id);
-    return request && request.owner === ctx.actor?.id ? request : null;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    return ok(request && request.owner === ctx.actor?.id ? request : null);
   },
 });
 
@@ -39,9 +38,9 @@ export const add = mutation({
   args: { title: v.string() },
   returns: v.id("requests"),
   handler: async (ctx, { title }) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    if (!title.trim()) throw new AppError("Напишите, что купить", { code: "empty_title" });
-    if (title.length > 200) throw new AppError("Не больше 200 символов", { code: "title_too_long" });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    if (!title.trim()) return err({ code: "empty_title", message: "Напишите, что купить" });
+    if (title.length > 200) return err({ code: "title_too_long", message: "Не больше 200 символов" });
     return ctx.db.insert("requests", { title: title.trim(), done: false, owner: ctx.actor.id });
   },
 });
@@ -52,27 +51,50 @@ export const setDone = mutation({
   db: { write: ["requests"] },
   args: { id: v.id("requests"), done: v.boolean() },
   handler: async (ctx, { id, done }) => {
-    const request = await ctx.db.get("requests", id);
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
     if (!request || request.owner !== ctx.actor?.id) {
-      throw new AppError("Заявки нет", { code: "request_not_found", status: 404 });
+      return err({ code: "request_not_found", status: 404, message: "Заявки нет" });
     }
-    await ctx.db.patch("requests", id, { done });
+    const patchResult = await ctx.db.patch("requests", id, { done });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
-export const order = mutation({
-  docs: "Ставит отправку заказа поставщику по своей заявке",
+export const order = job({
+  docs: "Отправляет поставщику заказ по своей заявке, второй раз не отправит",
+  type: "mutation",
   callers: { ui: true },
   db: { write: ["requests"] },
-  calls: ["catalog.order"],
   args: { id: v.id("requests") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const request = await ctx.db.get("requests", id);
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
     if (!request || request.owner !== ctx.actor?.id) {
-      throw new AppError("Заявки нет", { code: "request_not_found", status: 404 });
+      return err({ code: "request_not_found", status: 404, message: "Заявки нет" });
     }
-    if (request.order) throw new AppError("Заказ уже отправлен", { code: "already_ordered", status: 409 });
-    const order = await ctx.scheduler.runAfter(0, internal.catalog.order, { title: request.title });
-    await ctx.db.patch("requests", id, { order });
+    if (request.order) return err({ code: "already_ordered", status: 409, message: "Заказ уже отправлен" });
+    // Запуск идёт от имени сотрудника, поэтому по номеру его увидит useJobStatus
+    const patchResult = await ctx.db.patch("requests", id, { order: ctx.job.id as Id<"_scheduled"> });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ctx.job.next("send", { title: request.title });
+  },
+  steps: {
+    send: {
+      docs: "Передаёт заказ поставщику",
+      type: "action",
+      fetch: ["api.example.com"],
+      args: { title: v.string() },
+      handler: async (ctx, { title }) => {
+        const resResult = await ctx.fetch("https://api.example.com/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title }),
+        });
+        if (resResult.isErr()) return err(resResult.error);
+        if (!resResult.value.ok) return err({ code: "order_rejected", message: "Поставщик не принял заказ" });
+        return ok(null);
+      },
+    },
   },
 });

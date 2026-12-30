@@ -1,7 +1,10 @@
 // Объявления функции: что она делает, кто её вызывает и какие права за ней стоят. Из них строятся типы `ctx`,
 // `app.json` и отчёт о приложении, по ним же платформа применяет права. Чего нет в объявлении, того нет в типах.
 
+import type { AppFunction } from "./apps.js";
+import type { PachcaApi } from "./generated/pachca.js";
 import type { PachcaOp } from "./pachca.js";
+import type { FunctionKind, FunctionRef } from "./server.js";
 
 /** Роль сотрудника в компании. */
 export type Role = "owner" | "admin" | "user" | "multi_guest" | "guest";
@@ -40,6 +43,16 @@ export interface DbDecl<T extends string = string> {
 export interface PachcaDecl<Sc extends string = string> {
   readonly bot?: readonly Sc[];
   readonly user?: readonly Sc[];
+  readonly as?: Readonly<Record<string, readonly Sc[]>>;
+}
+
+/**
+ * Функции других приложений: ссылки из `apps.ts`, `user` от имени сотрудника, который вызвал функцию, `bot` от бота приложения.
+ * `apps: { user: [metabaseApp.sales.byRegion] }`.
+ */
+export interface AppsDecl {
+  readonly user?: readonly AppFunction[];
+  readonly bot?: readonly AppFunction[];
 }
 
 /** Файлы приложения: `read` адреса и описания, `write` ещё загрузка и удаление. */
@@ -88,8 +101,7 @@ export interface ConnectorInput {
  * Вход сотрудника во внешний сервис по OAuth (Sentry, Jira, Google): токен каждого сотрудника хранит платформа и сама
  * добавляет `Authorization: Bearer` в его запросы `ctx.fetch` к `hosts`, код токена не видит. Это данные приложения: права
  * даёт только `fetch` в объявлении функции (`fetch: [sentry]`), хосты коннектора ей открыты от имени сотрудника, который её
- * вызвал. Берёт его только `action`: в фоне (`internalAction`, `job`, `webhook`, `pachcaEvent`) сотрудника нет, и `fetch` с
- * коннектором там не компилируется. `action`, запущенная планировщиком, тоже без сотрудника: `ctx.fetch` к хосту коннектора откажет.
+ * вызвал. Доступен действию или заданию от имени сотрудника.
  */
 export type Connector<H extends string = string> = {
   readonly kind: "connector";
@@ -115,19 +127,29 @@ export interface FetchResponse {
   ok: boolean;
   /** Заголовки ответа, имя в любом регистре. `Set-Cookie`, `Content-Length` и `Content-Encoding` платформа не передаёт. */
   headers: Headers;
+  /** Тело читают один раз, любым из четырёх методов. Ответ приходит целиком, до 2 МиБ. */
   text(): Promise<string>;
   json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+  blob(): Promise<Blob>;
 }
+/** Тело запроса `ctx.fetch`: текст, байты, файл или форма, до 2 МиБ. Поток не передать. */
+export type FetchBody = string | Uint8Array | ArrayBuffer | Blob | FormData | URLSearchParams;
 export interface FetchInit {
   method?: string;
-  headers?: Record<string, string>;
-  body?: string;
+  headers?: Record<string, string> | Headers;
+  /** У строки тип задайте заголовком `Content-Type`, у формы, `URLSearchParams` и `Blob` он ставится сам. */
+  body?: FetchBody;
+  /** Отмена запроса: `AbortSignal.timeout(30_000)` или свой `AbortController`. Отменённый запрос возвращает отказ `platform_canceled`. */
+  signal?: AbortSignal;
 }
 
 /** Скоупы, которые встречаются в API Пачки. */
 export type ScopeOf<Api> = {
   [S in keyof Api]: { [M in keyof Api[S]]: Api[S][M] extends PachcaOp<infer Sc, boolean, unknown, unknown> ? Sc : never }[keyof Api[S]];
 }[keyof Api];
+/** Скоуп для объявления: методы API Пачки и файловые методы платформы (`uploadFile`, `saveFile`). */
+export type PachcaScope<Api = PachcaApi> = (ScopeOf<Api> & string) | "uploads:write" | "files:read";
 
 /** Объявления, общие для всех видов функций. Значения только литералами, другие `check` не пропустит. */
 export interface Declarations {
@@ -138,8 +160,32 @@ export interface Declarations {
   readonly db?: DbDecl;
   readonly files?: FilesDecl;
   readonly pachca?: PachcaDecl;
+  readonly apps?: AppsDecl;
   readonly fetch?: readonly FetchEntry[];
-  /** Функции, которые эта вызывает (`ctx.runQuery`, `ctx.runMutation`) или ставит в очередь (`ctx.scheduler`): `"модуль.функция"`. */
-  readonly calls?: readonly string[];
+  readonly schedules?: ScheduleDecl;
+  readonly calls?: readonly CallTarget[];
 }
 
+/** Функция своего приложения в `calls` и `schedules`: ссылка `internal.reports.save`, `api.reports.build` или её имя строкой. */
+export type CallTarget<K extends FunctionKind = FunctionKind, N extends string = string> = FunctionRef<K, any, any> | N;
+
+/**
+ * Расписания: `list` читать их (`ctx.schedules.list()`), `user` и `bot` задания, которые функция запускает по времени от
+ * имени сотрудника и от бота приложения.
+ */
+export interface ScheduleDecl<T = CallTarget<"job">> {
+  readonly list?: true;
+  readonly user?: readonly T[];
+  readonly bot?: readonly T[];
+}
+
+export type ConnectedBot<N extends string = string> = {
+  readonly kind: "bot";
+  readonly name: N;
+  readonly scopes: readonly string[];
+};
+
+/** Обычный бот пространства, которому администратор выдаёт отдельное подключение. */
+export function bot<const N extends string>(input: { name: N; scopes: readonly PachcaScope[] }): ConnectedBot<N> {
+  return { ...input, kind: "bot" };
+}

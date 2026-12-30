@@ -19,18 +19,30 @@ import { TeamContext } from "./useTeam";
  * Команду выбирают в строке фильтров раздела, она одна на оба раздела.
  */
 function Layout() {
-  const me = useMe();
-  const list = useQuery(api.teams.list);
+  const meResult = useMe();
+  const listResult = useQuery(api.teams.list);
+  const list = listResult?.isOk() ? listResult.value : undefined;
   const [picked, setPicked] = useState("");
   const [creating, setCreating] = useState(false);
   const team = list?.teams.find((x) => String(x._id) === picked) ?? list?.teams[0];
-  const members = useQuery(api.teams.members, team ? { team: team._id } : "skip");
-  const duty = useQuery(api.shifts.now, team ? { team: team._id } : "skip");
-  const swaps = useQuery(api.swaps.open, team ? { team: team._id } : "skip");
-  const call = useQuery(api.calls.latest, team ? { team: team._id } : "skip");
+  const membersResult = useQuery(api.teams.members, team ? { team: team._id } : "skip");
+  const dutyResult = useQuery(api.shifts.now, team ? { team: team._id } : "skip");
+  const swapsResult = useQuery(api.swaps.open, team ? { team: team._id } : "skip");
+  const callResult = useQuery(api.calls.latest, team ? { team: team._id } : "skip");
   const [calling, setCalling] = useState(false);
   const [showCall, setShowCall] = useState(false);
+  const me = meResult?.isOk() ? meResult.value : undefined;
+  const members = membersResult?.isOk() ? membersResult.value : undefined;
+  const duty = dutyResult?.isOk() ? dutyResult.value : undefined;
+  const swaps = swapsResult?.isOk() ? swapsResult.value : undefined;
+  const call = callResult?.isOk() ? callResult.value : undefined;
   const [shift, setShift] = useState<Id<"shifts">>();
+  if (callResult && callResult.isErr()) return <ErrorScreen error={callResult.error} />;
+  if (swapsResult && swapsResult.isErr()) return <ErrorScreen error={swapsResult.error} />;
+  if (dutyResult && dutyResult.isErr()) return <ErrorScreen error={dutyResult.error} />;
+  if (membersResult && membersResult.isErr()) return <ErrorScreen error={membersResult.error} />;
+  if (listResult && listResult.isErr()) return <ErrorScreen error={listResult.error} />;
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
   const coordinator = list?.coordinator ?? false;
 
   // Новая команда сразу выбрана

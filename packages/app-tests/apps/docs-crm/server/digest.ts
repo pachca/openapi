@@ -1,84 +1,81 @@
-import { PachcaError, v, type Id } from "@pachca/app-sdk/server";
+import { cron, err, ok, PachcaError, v, type Id } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, type Ctx } from "../_generated/server";
-import { addDays, at, isWeekend, today } from "../shared/dates";
+import { job, query } from "../_generated/server";
+import { OFFSET_HOURS, today } from "../shared/dates";
 import { OPEN_STAGES, short } from "../shared/deals";
 
 const HOUR_OF_DIGEST = 9;
+/** Порция укладывается в пять секунд обработчика, остаток отправляет следующий шаг. */
+const PORTION = 10;
+const PAUSE_MS = 60_000;
 
-/** Ближайшие 9 утра рабочего дня, которые ещё не наступили. */
-function nextMorning(): number {
-  let day = today();
-  while (isWeekend(day) || at(day, HOUR_OF_DIGEST) <= Date.now()) day = addDays(day, 1);
-  return at(day, HOUR_OF_DIGEST);
-}
-
-async function plan(ctx: Ctx<{ db: { write: ["digests"] }; calls: ["digest.tick"] }>, id: Id<"digests">): Promise<void> {
-  // ставит следующий запуск и запоминает его номер
-  const job = await ctx.scheduler.runAt(nextMorning(), internal.digest.tick, { id });
-  await ctx.db.patch("digests", id, { job });
-}
-
-export const tick = internalMutation({
-  docs: "Запуск напоминаний по расписанию: ставит следующий запуск, потом рассылку",
-  db: { write: ["digests"] },
-  calls: ["digest.tick", "digest.post"],
-  args: { id: v.id("digests") },
-  handler: async (ctx, args): Promise<void> => {
-    if (!(await ctx.db.get("digests", args.id))) return; // цепочку завели заново
-    await plan(ctx, args.id); // сначала следующий запуск
-    await ctx.scheduler.runAfter(0, internal.digest.post, {}); // потом работа
-  },
+/** По будням в 9 утра. Расписание считается в UTC, поэтому час команды переведён. */
+export const morning = cron({
+  name: "Утренние дела по сделкам",
+  as: "bot",
+  handler: internal.digest.post,
+  args: {},
+  cron: `0 ${HOUR_OF_DIGEST - OFFSET_HOURS} * * 1-5`,
 });
 
-export const post = internalAction({
+export const post = job({
   docs: "Пишет каждому ответственному в личку, какие дела по сделкам на сегодня и какие просрочены",
-  pachca: { bot: ["messages:create"] },
-  calls: ["digest.due"],
+  type: "action",
+  calls: [internal.digest.due],
   args: {},
-  handler: async (ctx): Promise<void> => {
+  returns: v.null(),
+  handler: async (ctx) => {
     const day = today();
-    for (const { owner, deals } of await ctx.runQuery(internal.digest.due, { day })) {
+    const found = await ctx.runQuery(internal.digest.due, { day });
+    if (found.isErr()) return err(found.error);
+    const messages = found.value.map(({ owner, deals }) => {
       const lines = deals.map((d) => {
         const when = d.stepOn === day ? "сегодня" : `просрочено с ${short(d.stepOn)}`;
         return `- [${d.company}](${ctx.app.url}/deals/${d.id}): ${d.step || "следующий шаг"}, ${when}`;
       });
-      try {
-        await ctx.pachca.bot.messages.createMessage({
-          body: { message: { entityType: "user", entityId: Number(owner), content: `Дела по сделкам на сегодня\n${lines.join("\n")}` } },
-        });
-      } catch (e) {
-        if (!(e instanceof PachcaError)) throw e; // одному написать не удалось, остальные напоминание получат
-      }
-    }
+      return { userId: owner, content: `Дела по сделкам на сегодня\n${lines.join("\n")}` };
+    });
+    return ctx.job.next("portion", { messages, attempt: 1 });
+  },
+  steps: {
+    portion: {
+      docs: "Отправляет одну порцию напоминаний",
+      type: "action",
+      pachca: { bot: ["messages:create"] },
+      args: { messages: v.array(v.object({ userId: v.string(), content: v.string() })), attempt: v.number() },
+      handler: async (ctx, { messages, attempt }) => {
+        for (const [i, { userId, content }] of messages.slice(0, PORTION).entries()) {
+          const sent = await ctx.pachca.bot.messages.createMessage({
+            body: { message: { entityType: "user", entityId: Number(userId), content } },
+          });
+          if (sent.isOk()) continue;
+          const e = sent.error;
+          if (!(e instanceof PachcaError)) return err(e);
+          if (e.status !== 429) continue; // одному написать не удалось, остальные напоминание получат
+          // Слишком часто: остаток отправим через минуту, не больше пяти попыток
+          return attempt < 5 ? ctx.job.next("portion", { messages: messages.slice(i), attempt: attempt + 1 }, { delay: PAUSE_MS }) : ok(null);
+        }
+        const rest = messages.slice(PORTION);
+        return rest.length ? ctx.job.next("portion", { messages: rest, attempt }) : ok(null);
+      },
+    },
   },
 });
 
-/**
- * Утренние напоминания идут всегда, переключателя нет. Цепочку запускает первая сделка, а если запуск уже стоит в очереди, второй
- * цепочки не появится.
- */
-export async function keepDigest(ctx: Ctx<{ db: { read: ["_scheduled"]; write: ["digests"] }; calls: ["digest.tick"] }>): Promise<void> {
-  const digest = await ctx.db.query("digests").first();
-  const job = digest?.job ? await ctx.db.get("_scheduled", digest.job) : null;
-  if (job?.state === "pending") return;
-  await plan(ctx, digest?._id ?? (await ctx.db.insert("digests", {})));
-}
-
 /** Сделки в работе, у которых шаг на этот день или раньше, по ответственным. */
-export const due = internalQuery({
+export const due = query({
   docs: "Дела на сегодня и просроченные у каждого ответственного",
   db: { read: ["deals"] },
   args: { day: v.string() },
   handler: async (ctx, { day }) => {
     const byOwner = new Map<string, { id: Id<"deals">; company: string; step: string; stepOn: string }[]>();
     for (const stage of OPEN_STAGES) {
-      for (const d of await ctx.db.query("deals").withIndex("by_stage", (q) => q.eq("stage", stage)).take(1000)) {
+      for (const d of await ctx.db.query("deals").withIndex("by_stage", (q) => q.eq("stage", stage)).take(1000).unwrapOr([])) {
         if (!d.stepOn || d.stepOn > day) continue;
         byOwner.set(d.owner, [...(byOwner.get(d.owner) ?? []), { id: d._id, company: d.company, step: d.step ?? "", stepOn: d.stepOn }]);
       }
     }
     // Самое старое дело первым
-    return [...byOwner].map(([owner, deals]) => ({ owner, deals: deals.sort((a, b) => a.stepOn.localeCompare(b.stepOn)) }));
+    return ok([...byOwner].map(([owner, deals]) => ({ owner, deals: deals.sort((a, b) => a.stepOn.localeCompare(b.stepOn)) })));
   },
 });

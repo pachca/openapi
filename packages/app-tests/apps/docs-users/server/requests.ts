@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { err, ok, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { requireEmployee, requireManager } from "./lib/access";
 import schema from "../schema";
@@ -10,7 +10,9 @@ export const list = query({
   args: {},
   returns: v.array(doc(schema, "requests")),
   handler: async (ctx) => {
-    const me = requireEmployee(ctx);
+    const meResult = requireEmployee(ctx);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
     return ctx.db
       .query("requests")
       .withIndex("by_owner", (q) => q.eq("owner", me.id))
@@ -26,8 +28,10 @@ export const add = mutation({
   args: { text: v.string() },
   returns: v.id("requests"),
   handler: async (ctx, args) => {
-    const me = requireEmployee(ctx);
-    if (!args.text.trim()) throw new AppError("Напишите, что нужно", { code: "bad_text", status: 422 });
+    const meResult = requireEmployee(ctx);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    if (!args.text.trim()) return err({ code: "bad_text", status: 422, message: "Напишите, что нужно" });
     return ctx.db.insert("requests", { owner: me.id, text: args.text.trim(), status: "new" });
   },
 });
@@ -38,10 +42,14 @@ export const remove = mutation({
   db: { write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {
-    const me = requireEmployee(ctx);
-    const request = await ctx.db.get("requests", args.id);
-    if (!request || request.owner !== me.id) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    await ctx.db.delete("requests", args.id);
+    const meResult = requireEmployee(ctx);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const request = await ctx.db.get("requests", args.id).unwrapOr(null);
+    if (!request || request.owner !== me.id) return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
+    const deleteResult = await ctx.db.delete("requests", args.id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+    return ok();
   },
 });
 
@@ -51,7 +59,8 @@ export const waiting = query({
   db: { read: ["requests", "members"] },
   args: {},
   handler: async (ctx) => {
-    await requireManager(ctx);
+    const requireManagerResult = await requireManager(ctx);
+    if (requireManagerResult.isErr()) return err(requireManagerResult.error);
     return ctx.db.query("requests").withIndex("by_status", (q) => q.eq("status", "new")).take(200);
   },
 });
@@ -62,10 +71,14 @@ export const approve = mutation({
   db: { read: ["members"], write: ["requests"] },
   args: { id: v.id("requests") },
   handler: async (ctx, args) => {
-    const me = await requireManager(ctx);
-    const request = await ctx.db.get("requests", args.id);
-    if (!request) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    if (request.owner === me.id) throw new AppError("Свою заявку согласует другой руководитель", { code: "own_request", status: 409 });
-    await ctx.db.patch("requests", args.id, { status: "approved" });
+    const meResult = await requireManager(ctx);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const request = await ctx.db.get("requests", args.id).unwrapOr(null);
+    if (!request) return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
+    if (request.owner === me.id) return err({ code: "own_request", status: 409, message: "Свою заявку согласует другой руководитель" });
+    const patchResult = await ctx.db.patch("requests", args.id, { status: "approved" });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });

@@ -196,7 +196,7 @@ export default definePreview(api, {
     { path: "/", name: "many", data: { requests: { board: { stages: DEFAULT_STAGES, editor: true, requests: many } } } },
     { path: "/", name: "empty", data: { requests: { board: { stages: DEFAULT_STAGES, editor: true, requests: [] } } } }, // «Заявок пока нет»
     { path: "/", name: "loading", data: { requests: { board: pending } } },
-    { path: "/", name: "error", data: { requests: { board: fail("function_error", "Сбой в функции", 500) } } },
+    { path: "/", name: "error", data: { requests: { board: fail("platform_function_error", "Сбой в функции", 500) } } },
     { path: "/", name: "board-employee", actor: { id: "3", role: "user" } }, // без «Настроек» и меню колонок, остальное как у всех
     { path: "/", name: "stages", click: ["Настройки"] }, // окно этапов: число заявок, меню строки, «Добавить этап»
     { path: "/", name: "stage-new", click: ["Настройки", "Добавить этап"] }, // новый этап: выбор цвета и название, сохранённые текстом

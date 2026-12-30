@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
@@ -27,7 +28,7 @@ import { LIMITS, MODES, MODE_HINTS, STATUSES, period, rubles } from "../shared/r
 import { STEP_STATES, STEP_WORDS, TONES, day, moment } from "./looks";
 import { useNewRequest } from "./NewRequest";
 
-type Request = NonNullable<ReturnType<typeof useQuery<typeof api.requests.get>>>;
+type Request = NonNullable<(typeof api.requests.get)["_return"]>;
 
 /** Отказ без причины не уходит: автор должен понять, что поправить. */
 export function RejectDialog({ request, onClose }: { request: Id<"requests">; onClose: () => void }) {
@@ -40,7 +41,8 @@ export function RejectDialog({ request, onClose }: { request: Id<"requests">; on
       danger
       onClose={onClose}
       onSubmit={async () => {
-        await decide({ request, approve: false, comment: form.values.comment });
+        const decideResult = await decide({ request, approve: false, comment: form.values.comment });
+        if (decideResult.isErr()) return decideResult;
         onClose();
       }}
     >
@@ -51,10 +53,12 @@ export function RejectDialog({ request, onClose }: { request: Id<"requests">; on
 
 /** Согласующий в отпуске или ушёл: администратор ставит на его место другого. */
 function ReplaceDialog({ request, onClose }: { request: Request; onClose: () => void }) {
-  const people = useQuery(api.people.list);
+  const peopleResult = useQuery(api.people.list);
   const replace = useMutation(api.approvals.replace);
   const open = request.steps.filter((s) => s.state === "waiting" || s.state === "queued");
   const form = useForm({ step: String(open[0]?.id ?? ""), userId: "" });
+  if (peopleResult && peopleResult.isErr()) return <ErrorScreen error={peopleResult.error} />;
+  const people = peopleResult?.value;
   const busy = new Set(request.steps.filter((s) => s.state !== "replaced").map((s) => s.userId));
 
   return (
@@ -63,7 +67,8 @@ function ReplaceDialog({ request, onClose }: { request: Request; onClose: () => 
       submit="Заменить"
       onClose={onClose}
       onSubmit={async () => {
-        await replace({ id: Number(form.values.step) as Id<"approvals">, userId: form.values.userId });
+        const replaceResult = await replace({ id: Number(form.values.step) as Id<"approvals">, userId: form.values.userId });
+        if (replaceResult.isErr()) return replaceResult;
         onClose();
       }}
     >
@@ -81,7 +86,7 @@ function ReplaceDialog({ request, onClose }: { request: Request; onClose: () => 
 
 /** Панель заявки: что просят, кто просит и как идёт согласование. Кнопки зависят от того, кто смотрит. */
 export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () => void }) {
-  const request = useQuery(api.requests.get, { id });
+  const requestResult = useQuery(api.requests.get, { id });
   const decide = useMutation(api.approvals.decide);
   const cancel = useMutation(api.requests.cancel);
   const resend = useMutation(api.approvals.resend);
@@ -89,6 +94,8 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
   const [rejecting, setRejecting] = useState(false);
   const [replacing, setReplacing] = useState(false);
 
+  if (requestResult && requestResult.isErr()) return <ErrorScreen error={requestResult.error} />;
+  const request = requestResult?.value;
   if (request === undefined) {
     return (
       <Sheet title="Заявка" onClose={onClose}>
@@ -100,7 +107,7 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
   const pending = request.status === "pending";
   const revoke = async () => {
     const yes = await confirm({ title: "Отзыв заявки", text: "Согласующим больше не нужно будет решать. Подать заявку заново можно в любой момент.", confirm: "Отозвать", danger: true });
-    if (yes) await cancel({ id });
+    if (yes) return cancel({ id });
   };
   const again = () => {
     onClose();
@@ -109,7 +116,8 @@ export function RequestSheet({ id, onClose }: { id: Id<"requests">; onClose: () 
 
   // Кнопки стоят под названием заявки: первой то, ради чего её открыл тот, кто смотрит, остальное в меню рядом
   const approve = async () => {
-    await decide({ request: id, approve: true });
+    const decideResult = await decide({ request: id, approve: true });
+    if (decideResult.isErr()) return decideResult;
     toast("Заявка согласована", { tone: "success" });
   };
   const replace = { label: "Заменить согласующего", icon: "user-plus" as const, onSelect: () => setReplacing(true) };

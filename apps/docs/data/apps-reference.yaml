@@ -7,18 +7,27 @@
 commands:
   check:
     usage: npx pachca-app check [--mode <режим>]
-    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями. Ничего не загружает
-    flags: [mode]
+    text: Проверяет типы, объявления функций, подключения, `browser.ts` и `device.ts`, импорты, связь обращений к `ctx` с объявлениями, контракты других приложений. Ничего не загружает
+    flags: [mode, profile]
+    flagText:
+      profile: 'Профиль CLI Пачки, от имени которого сверяются контракты других приложений'
   build:
     usage: npx pachca-app build [--mode <режим>]
     text: Проверяет и собирает приложение в `dist`. Ничего не загружает
-    flags: [mode]
+    flags: [mode, profile]
+  audit:
+    usage: npx pachca-app audit [--json <файл>] [--html <файл>] [--mode <режим>]
+    text: 'Составляет отчёт о приложении: кто запускает функции, что они вызывают и к каким данным, правам и ботам обращаются. Ничего не загружает'
+    flags: [json, html, mode, app, profile]
+    flagText:
+      json: 'Записать отчёт в файл `.json` вне `public`, `src` и `server`. Без `--json` и `--html` отчёт печатается в stdout'
+      html: 'Записать тот же отчёт страницей для человека. Файл `.html` вне `public`, `src` и `server`'
   preview:
     usage: |-
       npx pachca-app preview [--port <порт>] [--space-color <о,н,с>] [--mode <режим>]
       npx pachca-app preview --shots [снимок|/путь …] [--view <виды>] [--tall] [--space-color <о,н,с>] [--mode <режим>]
     text: Показывает экраны на этом компьютере с ответами из `preview.ts`, с `--shots` снимает их в PNG с отчётом. Функции не выполняет, ничего не загружает
-    flags: [shots, view, tall, port, space-color, mode]
+    flags: [shots, view, tall, port, space-color, mode, profile]
     flagText:
       mode: 'Режим: сборка экранов с `.env.<режим>`. Без флага `production`'
   ship:
@@ -33,6 +42,13 @@ commands:
     flags: [app, mode, profile]
     flagText:
       mode: 'Режим, за которым запишется id в новой папке. Без флага тот, под которым id записан в текущей папке, иначе рабочее приложение'
+  schedules:
+    usage: npx pachca-app schedules [-n <число>] [--json]
+    text: Показывает расписания приложения, последние запуски с шагами, задержки и причины пропусков
+    flags: ['n', json, mode, app, profile]
+    flagText:
+      'n': Сколько последних запусков показать у каждого расписания, от 1 до 200. Без флага 5
+      json: 'Напечатать в stdout JSON со всеми запусками, которые помнит платформа. Вместе с `-n` не указывают'
   logs:
     usage: npx pachca-app logs [-n <число>] [-f]
     text: Показывает журнал приложения
@@ -80,7 +96,7 @@ flags:
   basic: Кодировать пару `логин:пароль` в Base64 для Basic Auth
   force: Загрузить поверх версии из другой папки. Чужие изменения пропадут
   shots: 'Снимки PNG и отчёт в папку `.preview` вместо сервера, затем выход'
-  view: 'Виды снимков через запятую, `all` значит все. Без флага виды, отмеченные в таблице видов'
+  view: 'Виды снимков через запятую, `all` значит все. Без флага виды по умолчанию, они названы под таблицей видов'
   tall: Снимок во всю высоту прокрутки, а не только первый экран. Высота снимка не больше 4000 пикселей
   port: 'Порт сервера на 127.0.0.1. Без флага первый свободный, начиная с 4178'
   space-color: 'Экраны и снимки в цвете пространства. Три числа `оттенок,насыщенность,светлота` из настроек Пачки, например `155,0.15,0.56`'
@@ -125,7 +141,11 @@ exitCodes:
       text: SDK не подходит платформе,
       todo: 'Обновить `@pachca/app-sdk` и `@pachca/app-react` и загрузить снова, а если отказ `protocol_unsupported` говорит, что платформа ещё не знает протокол, ждать её обновления',
     }
-  6: { text: Пачка отклонила версию, todo: Исправить по коду отказа }
+  6:
+    {
+      text: 'Пачка отклонила версию, функции других приложений закрыты боту или не подключён бот, от которого пишет приложение',
+      todo: Исправить по тексту отказа,
+    }
   7:
     {
       text: Приложение загрузили из другой папки,
@@ -143,9 +163,11 @@ declarations:
   audiences: 'Аудитории приложения (экспорты `audience()`), которым открыта функция. Без него функцию вызывает каждый, кто видит приложение'
   db: 'Таблицы, которые функция читает (`read`) и пишет (`write`)'
   files: 'Файлы приложения: `"read"` адреса и описания, `"write"` ещё загрузка и удаление'
-  pachca: 'Скоупы API Пачки: от бота (`bot`) и от имени сотрудника (`user`)'
+  pachca: 'Скоупы API Пачки: от бота приложения (`bot`), от имени сотрудника (`user`) и от подключённых ботов (`as`)'
   fetch: 'Внешние хосты, подключения с ключом и коннекторы (вход сотрудника), куда функция ходит через `ctx.fetch`'
-  calls: 'Функции, которые эта вызывает или ставит в очередь: `"модуль.функция"`'
+  schedules: 'Задания, которые функция ставит по расписанию: от имени сотрудника (`user`) и от бота (`bot`). `list: true` открывает список расписаний'
+  calls: 'Функции приложения, которые вызывает эта: запросы, мутации и задания'
+  apps: 'Функции других приложений, ссылки из `apps.ts`: от имени сотрудника (`user`) и от бота (`bot`)'
 
 v:
   string: { ts: string, table: true, text: Строка }
@@ -164,6 +186,20 @@ v:
       args: 'v.ref("таблица")',
       table: true,
       text: 'Проверяемая ссылка на документ',
+    }
+  result:
+    {
+      ts: 'Result<T, AppFailure>',
+      args: 'v.result(тип)',
+      table: false,
+      text: 'Исход вызова в аргументах шага задания',
+    }
+  fetchResponse:
+    {
+      ts: FetchResponse,
+      args: 'v.fetchResponse()',
+      table: false,
+      text: 'Ответ HTTP внутри v.result',
     }
   file: { ts: FileId, table: true, text: Файл приложения }
   optional:
@@ -191,28 +227,17 @@ builders:
       text: 'Прочитать данные. Значение на экране обновляется само',
     }
   mutation:
-    {
-      who: 'Экран, внешний API, другая функция или расписание',
-      text: Записать данные одной транзакцией,
-    }
+    { who: 'Экран, внешний API или другая функция', text: Записать данные одной транзакцией }
   action:
     {
-      who: 'Экран, внешний API или расписание',
+      who: 'Экран или внешний API',
       text: 'Сходить во внешний сервис или в API Пачки, когда повтор безвреден: поиск, чтение',
     }
   job:
     {
-      who: 'Экран, внешний API или расписание',
-      text: 'Внешний вызов, который нельзя повторять: письмо, платёж, запись в CRM',
+      who: 'Экран, внешний API, расписание или другое задание',
+      text: 'Работа в фоне и по расписанию, из нескольких шагов, и внешний вызов, который нельзя повторять: письмо, платёж, запись в CRM',
     }
-  internalQuery:
-    { who: Другая функция, text: 'Прочитать данные из действия, задания, вебхука или события' }
-  internalMutation:
-    {
-      who: Другая функция или расписание,
-      text: 'Записать данные из действия, задания, вебхука или события',
-    }
-  internalAction: { who: Расписание, text: Отложенная работа с сетью или API Пачки }
   webhook: { who: Внешний сервис, text: Принять запрос внешнего сервиса }
   pachcaEvent: { who: Пачка, text: 'Ответить на сообщение, нажатие кнопки или отправку формы' }
   widget:
@@ -226,10 +251,13 @@ ctx:
   actor: 'Сотрудник: `id`, `role`, `audiences` и `via`'
   db: База приложения
   files: Файлы приложения
-  scheduler: Задания по расписанию
-  fetch: Запрос к внешнему сервису
+  job: 'Запуск задания: номер, шаг, сроки, переход к следующему шагу и вызов другого задания'
+  schedules: Запуск заданий сразу, на время и по расписанию
   pachca.bot: API Пачки от бота приложения
   pachca.user: API Пачки от имени сотрудника
+  pachca.as: API Пачки от подключённого бота
+  fetch: Запрос к внешнему сервису
+  apps: Функции других приложений
   runQuery: Вызвать запрос
   runMutation: Вызвать мутацию
 
@@ -239,11 +267,11 @@ events:
   view.submit: Отправка формы, которую открыл бот
 
 jobStates:
-  pending: Ждёт запуска. Можно отменить
-  running: Выполняется. Отменить нельзя
+  pending: Ждёт своего времени или места в очереди
+  running: 'Выполняется, в том числе ждёт следующего шага или другого задания'
   success: Закончилось, результат в `result`
   failed: Закончилось ошибкой, код и текст в `error`
-  canceled: Отменено до начала
+  canceled: 'Отменено, следующие шаги не начнутся'
 
 logKinds:
   function: 'Упавшие задания, вебхуки и события, ответы 400 и выше на запросы к адресу приложения'
@@ -251,6 +279,8 @@ logKinds:
   pachca: Вызовы API Пачки через `ctx.pachca`
   webhook: Принятые и отклонённые вебхуки
   event: События Пачки
+  widget: 'Виджеты, которые не собрались, и отказы на их кнопки'
+  schedule: Остановка и отмена расписаний в настройках приложения и через API
   csp: Что браузер не дал сделать интерфейсу
   platform: 'Загрузки версий, отказы в загрузке и предупреждения'
   api: Вызовы функций через внешний API
@@ -264,114 +294,124 @@ errors:
   function:
     title: Вызов функции
     codes:
-      invalid_args:
+      platform_invalid_args:
         {
           status: 400,
           when: Аргументы не подходят под `args`,
           todo: 'Исправить вызов, поле названо в тексте ошибки',
         }
-      invalid_result:
+      platform_invalid_result:
         {
           status: 500,
-          when: 'Результат не подходит под `returns` или больше 1 МБ',
+          when: 'Результат не подходит под `returns` или больше 2 МиБ',
           todo: 'Исправить функцию, большой список отдавать частями',
         }
-      unknown_function:
+      platform_unknown_function:
         {
           status: 404,
           when: 'Функции нет или с экрана её вызвать нельзя',
           todo: 'Проверить имя и вид функции',
         }
-      caller_forbidden:
+      platform_caller_forbidden:
         {
           status: 403,
           when: 'Функция не открыта этому способу вызова (`callers`)',
           todo: 'Открыть функцию в `callers` или вызывать её оттуда, где она открыта',
         }
-      not_in_audience:
+      platform_not_in_audience:
         {
           status: 403,
           when: 'Вызывающему не видно приложение или он не входит ни в одну аудиторию функции (`audiences`)',
           todo: 'Добавить сотрудника в аудиторию функции (`pachca apps update-audience`) или открыть функцию другой аудитории',
         }
-      consent_required:
+      platform_consent_required:
         {
           status: 403,
           when: Сотрудник не дал согласия на права,
           todo: 'Ничего: Пачка сама покажет экран согласия',
         }
-      function_error:
+      platform_function_error:
         {
           status: 500,
           when: Функция упала с непредвиденной ошибкой,
-          todo: 'Исправить функцию. Ожидаемый отказ бросать как `AppError`',
+          todo: 'Исправить функцию. Ожидаемый отказ передавать через `err`',
         }
-      app_error:
+      platform_app_error:
+        { status: 400, when: 'Отказ без своего кода', todo: 'Указать свой код в `err`' }
+      platform_transaction_rolled_back:
         {
-          status: 400,
-          when: '`AppError` без своего кода',
-          todo: 'Задать код вторым аргументом `AppError`',
+          status: 409,
+          when: 'Отказ записи или постановки задания отменил транзакцию',
+          todo: 'Разобрать err. Для необязательной операции указать rollback: false',
         }
-      conflict:
+      platform_file_too_large: { status: 413, when: Файл больше предела, todo: Уменьшить файл }
+      platform_quota_exceeded: { status: 422, when: Исчерпана квота, todo: Освободить место }
+      platform_conflict:
         {
           status: 503,
           when: 'Мутация несколько раз подряд столкнулась с другой записью',
           todo: Повторить позже,
           source: platform,
         }
-      nondeterministic:
+      platform_nondeterministic:
         {
           status: 500,
           when: '`crypto.getRandomValues` или `crypto.randomUUID` в мутации',
           todo: Создать значение в действии и передать мутации аргументом,
           source: platform,
         }
-      ref_missing:
+      platform_ref_missing:
         {
           status: 422,
           when: 'Документа, на который указывает `v.ref`, нет',
           todo: Проверить ссылку до записи,
-          source: platform,
         }
-      ref_in_use:
+      platform_ref_in_use:
         {
           status: 409,
           when: 'На удаляемый документ ссылается `v.ref`',
           todo: Удалить или поменять ссылки той же мутацией,
-          source: platform,
         }
-      bad_ref:
+      platform_bad_ref:
         {
           status: 400,
           when: 'В расписание или `runQuery`, `runMutation` передана функция не того вида',
           todo: Проверить вид функции,
           source: platform,
         }
-      bad_time:
+      platform_bad_time:
         { status: 400, when: Время запуска не число, todo: Передать миллисекунды, source: platform }
-      too_deep:
+      platform_too_deep:
         {
           status: 500,
           when: Функции слишком глубоко вызывают друг друга,
           todo: Сократить цепочку вызовов,
           source: platform,
         }
-      too_many_requests:
+      platform_too_many_requests:
         {
           status: 429,
           when: Экран отправил слишком много мутаций разом,
           todo: 'Дождаться прежних, отправлять порциями',
           source: platform,
         }
-      rate_limited: { status: 429, when: Слишком часто, todo: Повторить позже, source: platform }
-      timeout:
+      platform_rate_limited:
+        { status: 429, when: Слишком часто, todo: Повторить позже, source: platform }
+      platform_incompatible:
+        {
+          status: 409,
+          when: '`ctx.schedules.get` получил ссылку не на то задание, которое запускает расписание, или сохранённые аргументы не подходят под его `args`',
+          todo: 'Передать ссылку на задание этого расписания или читать аргументы без неё',
+          source: platform,
+        }
+      platform_timeout:
         {
           status: 504,
           when: Функция не успела,
           todo: 'Разбить работу или перенести её в `job`',
           source: platform,
         }
-      app_unavailable:
+      platform_app_unavailable:
         {
           status: [404, 502],
           when: 'Приложение недоступно, при 404 функция не запускалась, при 502 могла выполниться',
@@ -381,217 +421,477 @@ errors:
   api:
     title: Вызов через внешний API
     codes:
-      unauthorized:
+      platform_unauthorized:
         {
           status: 401,
           when: 'Токена нет, он отозван или выпущен в другом пространстве',
           todo: 'Передать токен сотрудника в `Authorization: Bearer`',
         }
-      scope_required:
+      platform_scope_required:
         {
           status: 403,
           when: 'Токену не хватает скоупов, они названы в тексте',
           todo: Выпустить токен с ними,
         }
-      consent_required:
+      platform_consent_required:
         {
           status: 403,
           when: Сотрудник не подтвердил права приложения,
           todo: 'Открыть приложение в Пачке и нажать **Разрешить**',
-          contract: function.consent_required,
+          contract: function.platform_consent_required,
         }
-      caller_forbidden:
+      platform_caller_forbidden:
         {
           status: 403,
-          when: 'У функции нет `callers.api`',
-          todo: Открыть её внешнему API,
-          contract: function.caller_forbidden,
+          when: 'У функции нет `callers.api`, или бот вызывает функцию, которая работает от имени сотрудника',
+          todo: 'Открыть её внешнему API. Функцию с правами сотрудника вызывать токеном сотрудника',
+          contract: function.platform_caller_forbidden,
         }
-      not_in_audience:
+      platform_not_in_audience:
         {
           status: 403,
           when: Сотруднику не открыто приложение или функция,
           todo: Изменить аудиторию,
-          contract: function.not_in_audience,
+          contract: function.platform_not_in_audience,
         }
-      unknown_function:
+      platform_unknown_function:
         {
           status: 404,
           when: Функции нет или она внутренняя,
           todo: 'Проверить имя в `GET /api`',
-          contract: function.unknown_function,
+          contract: function.platform_unknown_function,
         }
-      invalid_args:
+      platform_invalid_args:
         {
           status: [400, 413],
           when: 'Тело не JSON-объект, `Idempotency-Key` длиннее 255 знаков или не из видимых символов ASCII. 413, если тело больше 256 КБ',
           todo: 'Исправить запрос, крупное передать файлом',
-          contract: function.invalid_args,
+          contract: function.platform_invalid_args,
         }
-      method_not_allowed:
+      platform_method_not_allowed:
         {
           status: 405,
           when: '`GET` у функции, которая не `query`',
           todo: 'Вызвать через `POST`',
-          contract: function.method_not_allowed,
+          contract: function.platform_method_not_allowed,
         }
-      idempotency_in_progress:
+      platform_idempotency_in_progress:
         {
           status: 409,
           when: 'Запрос с этим `Idempotency-Key` ещё выполняется',
           todo: Повторить позже с тем же ключом,
         }
-      idempotency_conflict:
+      platform_idempotency_conflict:
         {
           status: 422,
           when: 'Этот `Idempotency-Key` уже был с другой функцией или аргументами',
           todo: Взять новый ключ,
         }
-      rate_limited:
+      platform_rate_limited:
         {
           status: 429,
           when: 'Слишком часто, срок в заголовке `Retry-After`',
           todo: Повторить позже,
         }
-      timeout:
+      platform_timeout:
         {
           status: 504,
-          when: 'Вызов на адресе приложения не уложился в срок, функция могла выполниться',
+          when: 'Вызов не уложился в срок, функция могла выполниться',
           todo: 'Проверить результат и повторить, только если его нет',
           source: platform,
         }
       service_unavailable:
         {
           status: 502,
-          when: 'Вызов через метод API Пачки, CLI или MCP не уложился в срок или остался без ответа, функция могла выполниться',
+          when: 'Вызов через метод API Пачки, CLI или MCP остался без ответа платформы приложений, функция могла выполниться',
           todo: 'Проверить результат и повторить, только если его нет',
           source: platform,
         }
-      app_unavailable:
+      platform_app_unavailable:
         {
           status: [502, 503],
           when: 'Приложение недоступно, при 503 функция не запускалась, при 502 могла выполниться',
           todo: 'После 503 повторить позже, после 502 сначала проверить результат',
           source: platform,
         }
-      unavailable: { status: 503, when: Токен не удалось проверить, todo: Повторить позже }
+      platform_unavailable: { status: 503, when: Токен не удалось проверить, todo: Повторить позже }
+  apps:
+    title: Вызов другого приложения
+    codes:
+      platform_consent_required:
+        {
+          status: 403,
+          when: 'Приложению, из которого сделан вызов, нужны дополнительные права сотрудника',
+          todo: 'Сотрудник подтверждает права в исходном приложении и повторяет действие',
+        }
+      platform_not_in_audience:
+        {
+          status: 403,
+          when: 'Сотруднику или боту не открыто вызываемое приложение или функция',
+          todo: 'Проверить доступ к приложению и аудитории функции. Сотруднику сказать, у кого просить доступ',
+        }
+      platform_scope_required:
+        {
+          status: 403,
+          when: 'Токен сотрудника не даёт прав, нужных вызываемой функции',
+          todo: 'Проверить права токена и запросить недостающие',
+        }
+      platform_caller_forbidden:
+        {
+          status: 403,
+          when: 'Функция больше не открыта внешнему API (`callers.api`), или бот вызывает функцию, которая работает от имени сотрудника',
+          todo: 'Договориться с автором приложения. Функцию, которая работает от имени сотрудника, вызывать на стороне `user`',
+        }
+      platform_unknown_function:
+        {
+          status: 404,
+          when: Приложение удалили или такой функции в нём больше нет,
+          todo: 'Проверить id в `apps.ts` и выполнить `npx pachca-app check`',
+        }
+      platform_contract_changed:
+        {
+          status: 409,
+          when: 'Функция принимает или возвращает уже не то, что записано в контракте. Функция не запускалась',
+          todo: 'Выполнить `npx pachca-app check`, поправить код и загрузить версию',
+        }
+      platform_outdated:
+        {
+          status: 409,
+          when: 'Вызываемое приложение собрано на устаревшем SDK, и платформа его больше не запускает',
+          todo: Попросить автора приложения загрузить новую версию,
+        }
+      platform_call_cycle:
+        {
+          status: 409,
+          when: 'Функция вызывает ту, которая ещё ждёт её ответа. Два приложения могут вызывать друг друга, если это разные функции',
+          todo: Убрать вызов по кругу,
+        }
+      platform_call_too_deep:
+        {
+          status: 409,
+          when: 'Больше 3 вызовов друг в друге или 10 переходов через задания',
+          todo: 'Сократить цепочку, вызвать нужное приложение напрямую',
+        }
+      platform_invalid_args:
+        {
+          status: 400,
+          when: 'Аргументы не подходят функции. Она не запускалась',
+          todo: 'Исправить вызов, поле названо в тексте ошибки',
+        }
+      platform_args_too_large:
+        {
+          status: 413,
+          when: 'Аргументы больше 2 МиБ. Функция не запускалась',
+          todo: 'Передать меньше данных или вызвать функцию несколько раз',
+        }
+      platform_rate_limited:
+        {
+          status: 429,
+          when: 'Слишком часто. Функция не запускалась',
+          todo: 'Повторить позже, собирать вызовы в один',
+        }
+      platform_idempotency_in_progress:
+        {
+          status: 409,
+          when: Вызов с этим `idempotencyKey` ещё выполняется,
+          todo: Повторить позже с тем же ключом,
+        }
+      platform_idempotency_conflict:
+        {
+          status: 422,
+          when: 'Этот `idempotencyKey` уже был с другими аргументами',
+          todo: Взять новый ключ,
+        }
+      platform_unavailable:
+        {
+          status: 503,
+          when: 'Проверить доступ не вышло или время вышло до запуска. Функция не запускалась',
+          todo: Повторить позже,
+        }
+      platform_conflict:
+        {
+          status: 503,
+          when: 'Мутация проиграла все попытки другим записям и откатилась. Действие до этого могло что-то сделать',
+          todo: Повторить позже,
+        }
+      platform_app_unavailable:
+        {
+          status: 502,
+          when: 'Вызываемое приложение не ответило. Исход неизвестен, функция могла выполниться',
+          todo: 'Чтение повторить. Изменение повторять с тем же `idempotencyKey`',
+        }
+      platform_timeout:
+        {
+          status: 504,
+          when: 'Функция не уложилась во время. Исход неизвестен, она могла выполниться',
+          todo: 'Чтение повторить. Изменение повторять с тем же `idempotencyKey`, долгое просить сделать заданием',
+        }
+      platform_function_error:
+        {
+          status: 500,
+          when: Функция вызываемого приложения упала с непредвиденной ошибкой,
+          todo: Сообщить автору приложения,
+        }
+      platform_invalid_result:
+        {
+          status: 500,
+          when: 'Результат функции не подходит под её `returns`',
+          todo: Сообщить автору приложения,
+        }
+      platform_undeclared:
+        {
+          status: 403,
+          when: 'Вызова нет в поле `apps` функции, а типы обошли',
+          todo: 'Добавить приложение, сторону и функцию в `apps`',
+        }
+      platform_no_user:
+        {
+          status: 403,
+          when: 'Сторона `user` там, где сотрудника нет: расписание бота, вебхук, фоновое событие или вызов от чужого бота',
+          todo: 'Вызывать функцию от бота, на стороне `bot`',
+        }
   client:
     title: Соединение и экран
     codes:
-      connection_lost:
+      platform_connection_lost:
         {
           status: 0,
           when: 'Связь оборвалась во время действия, чем оно кончилось, неизвестно',
           todo: 'Показать человеку и дать повторить. Для действий, которые нельзя повторять, брать `job`',
         }
-      version_changed:
+      platform_version_changed:
         {
           status: 409,
           when: Загружена новая версия,
           todo: 'Ничего: Пачка предложит открыть приложение заново',
         }
-      access_changed:
+      platform_access_changed:
         {
           status: 409,
           when: 'Изменился доступ сотрудника: аудитории, роль',
           todo: 'Ничего: Пачка предложит перезапустить приложение',
         }
-      launch_required:
+      platform_launch_required:
         { status: 401, when: Приложение открыто не в Пачке, todo: Открыть по ссылке Пачки }
-      host_unsupported:
+      platform_host_unsupported:
         {
           status: 0,
           when: Эта Пачка не умеет скачивать файлы из приложения,
           todo: 'Ничего: Пачка сама покажет плашку «Эта функция недоступна в вашей версии Пачки». Сотрудник обновит страницу Пачки на компьютере или приложение Пачки на телефоне',
         }
-      bad_url:
+      platform_bad_url:
         {
           status: 0,
           when: 'В `pachca.download` передан не тот адрес или `ctx.fetch` получил адрес не на `https://` объявленного хоста',
           todo: 'Взять адрес из `ctx.files.url` с `{ download: true }`, у `ctx.fetch` объявить хост в `fetch` функции',
         }
-      undeclared:
+      platform_undeclared:
         {
           status: 0,
           when: 'Функция обратилась к таблице, скоупу, хосту или функции, которых нет в её объявлениях',
           todo: 'Добавить в объявление функции. Обычно это ловит ещё TypeScript',
         }
-      bad_filename:
+      platform_invalid_transition:
+        {
+          status: 0,
+          when: 'В `ctx.job.next` передан шаг, которого нет в `steps` задания',
+          todo: 'Исправить имя шага. Обычно это ловит ещё TypeScript',
+        }
+      platform_bad_filename:
         { status: 0, when: 'Для `Blob` не задано имя файла', todo: 'Передать `filename`' }
-      busy:
+      platform_busy:
         {
           status: 0,
           when: Уже открыто другое окно скачивания,
           todo: Повторить после него,
           source: client,
         }
-      expired:
+      platform_expired:
         { status: 0, when: Адрес файла устарел, todo: Запросить адрес заново, source: client }
-      not_found:
+      platform_not_found:
         { status: 0, when: Файла по этому адресу нет, todo: Проверить uuid, source: client }
-      download_failed: { status: 0, when: Скачать не получилось, todo: Повторить }
+      platform_download_failed: { status: 0, when: Скачать не получилось, todo: Повторить }
   job:
     title: Задание
     codes:
-      job_failed: { when: Непредвиденная ошибка задания, todo: Посмотреть журнал, contract: failed }
-      no_function:
+      platform_job_failed:
+        { when: Непредвиденная ошибка задания, todo: Посмотреть журнал, contract: failed }
+      platform_no_function:
         {
-          when: 'В текущей версии нет функции задания или той, через которую его поставили',
-          todo: Вернуть функцию и поставить задание заново,
+          when: 'Обработчика вебхука или события, который ждал очереди, нет в текущей версии',
+          todo: Вернуть функцию. Прежний вызов не повторится,
           source: platform,
         }
-      access_changed:
+      platform_access_changed:
         {
-          when: 'Сотрудник, который поставил задание, потерял доступ к приложению или к функции',
-          todo: 'Запустить заново от имени сотрудника, у которого доступ есть',
+          when: 'Автор события потерял доступ к приложению, пока обработчик ждал очереди',
+          todo: 'Открыть ему доступ, он повторит действие',
           source: platform,
         }
-      timeout:
-        { when: Задание не успело, todo: Разбить работу на несколько заданий, source: platform }
-      unavailable:
+      platform_unavailable:
         {
           when: 'Приложение было недоступно или сутки не удавалось проверить доступ сотрудника',
           todo: Запустить заново,
           source: platform,
         }
-      result_too_large:
+      platform_invalid_transition:
         {
-          when: Результат слишком большой,
-          todo: 'Записать данные в базу и вернуть id',
+          when: 'Обработчик вернул не то: переход к шагу, которого нет, аргументы не по `args` шага, вызов функции не из `calls` или срок позже общего срока задания',
+          todo: 'Исправить `return ctx.job.next(…)` или `return ctx.job.call(…)`, подробности в журнале',
+        }
+      platform_incompatible:
+        {
+          when: 'К старту или следующему шагу запуск не подошёл текущей версии: нет функции, которая его поставила, задания или шага, не сходятся аргументы, или шагу нужны права, которых у задания не было при запуске',
+          todo: 'Проверить, что успело выполниться, и запустить заново. Если отменилось расписание, создать его снова',
+        }
+      platform_interrupted:
+        {
+          when: 'Выполнение шага `type: "action"` прервалось на полпути, чем кончились внешние запросы, неизвестно',
+          todo: 'Проверить, что успело выполниться, и запустить заново',
+        }
+      platform_expired:
+        {
+          when: Задание не началось до своего срока,
+          todo: Запустить заново или дать больше времени на ожидание,
+        }
+      platform_timeout:
+        {
+          when: Задание вместе со всеми шагами и ожиданиями не уложилось в общий срок,
+          todo: 'Сократить работу или разбить её на несколько запусков',
+        }
+      platform_call_cycle:
+        { when: 'Задание вызвало то, которое ещё ждёт его ответа', todo: Убрать вызов по кругу }
+      platform_call_too_deep:
+        { when: Задания слишком глубоко вызывают друг друга, todo: Сократить цепочку вызовов }
+      platform_call_limit:
+        {
+          when: За один запуск вызвано слишком много других заданий,
+          todo: Обрабатывать записи пачками внутри одного задания,
+        }
+      platform_args_too_large:
+        {
+          when: Аргументы шага или вызванного задания слишком большие,
+          todo: Записать данные в базу и передать id,
+        }
+      platform_result_too_large:
+        { when: Результат слишком большой, todo: Записать данные в базу и вернуть id }
+      platform_contract_changed:
+        {
+          when: Аргументы или результат функции другого приложения больше не подходят,
+          todo: 'Обновить контракт командой `npx pachca-app check` и загрузить версию',
+        }
+      platform_consent_required:
+        {
+          when: 'Сотрудник, от имени которого идёт задание, не дал согласия на права',
+          todo: 'Попросить его открыть приложение и нажать **Разрешить**',
+        }
+      platform_scope_required:
+        {
+          when: 'Токену, с которым запущено задание, не хватает скоупов',
+          todo: Выпустить токен с ними,
+        }
+      platform_access_denied:
+        {
+          when: 'Сотрудник, который поставил задание, потерял доступ к приложению или к функции',
+          todo: 'Запустить заново от имени сотрудника, у которого доступ есть',
+        }
+      platform_not_in_audience:
+        {
+          when: 'Сотрудник не входит в аудитории функции (`audiences`)',
+          todo: Добавить его в аудиторию или запустить от имени другого сотрудника,
+        }
+      platform_bot_not_connected:
+        { when: Бот не подключён к приложению, todo: Подключить бота в настройках приложения }
+      platform_bot_scope_missing:
+        { when: Подключённому боту не хватает скоупов, todo: Выдать их боту и запустить заново }
+      platform_connector_consent_required:
+        {
+          when: Сотрудник не вошёл в сервис коннектора,
+          todo: Показать на экране вход и запустить заново,
+        }
+      platform_connector_user_required:
+        {
+          when: Задание без сотрудника обратилось к сервису коннектора,
+          todo: Запускать его от имени сотрудника,
+        }
+      platform_canceled: { when: Задание отменили, todo: Ничего }
+      platform_start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
+  fetch:
+    title: Запрос во внешний сервис
+    codes:
+      platform_request_too_large:
+        {
+          status: 413,
+          when: Тело запроса больше 2 МиБ. Запрос не отправлен,
+          todo: 'Уменьшить тело, большой файл отдать сервису ссылкой',
+        }
+      platform_response_too_large:
+        {
+          status: 502,
+          when: 'Ответ больше 2 МиБ. Сервис запрос уже выполнил',
+          todo: 'Запрашивать частями, если сервис это умеет',
+        }
+      platform_rate_limited:
+        {
+          status: 429,
+          when: 'Слишком много запросов сразу. Запрос не отправлен',
+          todo: 'Повторить позже, в задании следующим шагом с паузой',
+        }
+      platform_timeout:
+        {
+          status: 504,
+          when: 'Сервис не ответил за время функции или своего срока. Выполнил ли он запрос, неизвестно',
+          todo: 'Чтение повторить. Изменение повторять с ключом запроса, долгое перенести в задание',
+        }
+      platform_connection_lost:
+        {
+          when: 'Сервис не ответил, соединение оборвалось, перенаправлений слишком много или не задан ключ подключения',
+          todo: 'Прочитать причину в `npx pachca-app logs`. После обрыва чтение повторить, изменение повторять с ключом запроса',
           source: platform,
         }
-      interrupted:
+      platform_canceled:
         {
-          when: Выполнение прервалось на полпути,
-          todo: 'Проверить, что успело выполниться, и поставить заново',
-          source: platform,
+          status: 499,
+          when: 'Запрос отменил ваш код через `signal` или отменили само задание',
+          todo: Ничего,
         }
-      start_failed: { when: Запуск не дошёл до платформы, todo: Повторить, source: client }
   pachca:
     title: API Пачки в коде
     hideStatus: true
     codes:
-      scope_missing:
+      platform_scope_missing:
         {
           status: 403,
           when: Скоупа нет в объявлении функции,
           todo: 'Добавить скоуп в `pachca.bot` или `pachca.user` функции',
         }
-      response_too_large:
+      platform_response_too_large:
         {
           status: 502,
           when: Ответ API слишком большой,
           todo: 'Запрашивать страницами, `limit` и `cursor`',
         }
-      bot_only:
+      platform_bot_not_connected:
+        {
+          status: 403,
+          when: 'Бот из `pachca.as` не подключён к приложению или его отключили',
+          todo: Попросить администратора подключить бота в настройках приложения,
+        }
+      platform_bot_scope_missing:
+        {
+          status: 403,
+          when: Подключению бота не выдано право этого метода,
+          todo: Попросить администратора расширить права подключения,
+        }
+      platform_bot_only:
         {
           when: Метод только для бота вызван от имени сотрудника,
           todo: 'Вызвать через `ctx.pachca.bot`',
           source: client,
         }
-      no_user:
+      platform_no_user:
         {
-          when: 'Действие по расписанию обратилось к `ctx.pachca.user`',
+          when: 'К `ctx.pachca.user` обратились там, где сотрудника нет',
           todo: 'Вызвать через `ctx.pachca.bot`',
           source: platform,
         }
@@ -660,40 +960,51 @@ errors:
     title: Файлы
     platformOnly: true
     codes:
-      unauthorized:
+      platform_unauthorized:
         {
           status: 401,
           when: 'Нет сотрудника: загрузка из задания, вебхука или события',
           todo: Загружать файл с экрана,
         }
-      file_too_large: { status: 413, when: Файл больше предела, todo: Уменьшить файл }
-      quota_exceeded:
+      platform_file_too_large: { status: 413, when: Файл больше предела, todo: Уменьшить файл }
+      platform_quota_exceeded:
         { status: 422, when: Место под файлы пространства кончилось, todo: Удалить ненужные файлы }
-      file_invalid:
+      platform_file_invalid:
         {
           status: 422,
           when: 'Файл не подходит полю: не подтверждён, чужой или из другого приложения',
           todo: 'Передать uuid из `pachca.files.upload`',
         }
-      bad_filename:
+      platform_bad_filename:
         { status: 422, when: Имя файла не подходит, todo: Убрать переводы строк и разделители пути }
-      bad_uuid:
+      platform_bad_uuid:
         { status: 422, when: Это не uuid файла, todo: 'Передать uuid из `pachca.files.upload`' }
-      bad_content_type:
+      platform_bad_content_type:
         {
           status: 422,
           when: Тип файла не вида `type/subtype`,
           todo: Передать тип файла из браузера,
         }
-      bad_size:
+      platform_bad_size:
         { status: 422, when: Размер файла не подходит, todo: Передать размер файла из браузера }
-      not_found: { status: 404, when: Файла нет, todo: Проверить uuid }
-      rate_limited: { status: 429, when: Загрузки идут слишком часто, todo: Повторить позже }
-      files_disabled: { status: 503, when: Файлы временно недоступны, todo: Повторить позже }
+      platform_not_found: { status: 404, when: Файла нет, todo: Проверить uuid }
+      platform_rate_limited:
+        { status: 429, when: Загрузки идут слишком часто, todo: Повторить позже }
+      platform_files_disabled:
+        { status: 503, when: Файлы временно недоступны, todo: Повторить позже }
 # Codes of contract/errors.json that no author meets. `absent` comes only to code
 # that went around the wrapper of ctx, and check does not let such code through.
 errorsInternal:
-  [method_not_allowed, read_only, protocol, overloaded, unauthorized, outdated, closed, absent]
+  [
+    platform_method_not_allowed,
+    platform_read_only,
+    platform_protocol,
+    platform_overloaded,
+    platform_unauthorized,
+    platform_outdated,
+    platform_closed,
+    platform_absent,
+  ]
 
 # What the packages export. public: an author uses it, `sig` names the block with
 # its signature. internal: an author does not need it, with the reason.
@@ -701,6 +1012,14 @@ exports:
   '@pachca/app-sdk':
     public:
       [
+        ok,
+        err,
+        safeTry,
+        AppFailure,
+        Result,
+        ResultAsync,
+        http,
+        FetchRequest,
         FunctionError,
         OptimisticStore,
         ConnectionStatus,
@@ -720,6 +1039,7 @@ exports:
         Id,
         UploadSession,
         JobId,
+        JobPhase,
         JobState,
         JobStatus,
         defineBrowser,
@@ -739,6 +1059,7 @@ exports:
     public:
       [
         useQuery,
+        useSuspenseQuery,
         useMutation,
         useAction,
         useJob,
@@ -761,6 +1082,7 @@ exports:
         FunctionError,
         FunctionRef,
         JobId,
+        JobPhase,
         JobState,
         JobStatus,
         OptimisticStore,
@@ -776,10 +1098,26 @@ exports:
         defineTable,
         connection,
         connector,
+        app,
         audience,
         doc,
-        AppError,
+        ok,
+        err,
+        safeTry,
+        AppFailure,
+        Result,
+        ResultAsync,
+        http,
+        FetchRequest,
+        WriteOptions,
+        AppCallError,
+        AppCallOptions,
         PachcaError,
+        HandlerType,
+        JobInfo,
+        JobDelay,
+        Addressing,
+        EventMatch,
         Actor,
         Via,
         AppInfo,
@@ -788,7 +1126,13 @@ exports:
         QueryBuilder,
         OrderedQuery,
         IndexRange,
-        Scheduler,
+        ScheduleInfo,
+        ScheduleDetails,
+        ScheduleTime,
+        ScheduleDecl,
+        ConnectedBot,
+        bot,
+        cron,
         FilesReader,
         FilesWriter,
         FileMetadata,
@@ -801,9 +1145,11 @@ exports:
         DbDecl,
         FilesDecl,
         PachcaDecl,
+        AppsDecl,
         FetchEntry,
         FetchUrl,
         FetchInit,
+        FetchBody,
         FetchResponse,
         ConnectionInput,
         ConnectionPlace,
@@ -878,9 +1224,6 @@ exports:
       QueryDef: представление функций
       MutationDef: представление функций
       ActionDef: представление функций
-      InternalQueryDef: представление функций
-      InternalMutationDef: представление функций
-      InternalActionDef: представление функций
       WebhookDef: представление функций
       PachcaEventDef: представление функций
       JobDef: представление функций
@@ -897,6 +1240,18 @@ exports:
       CallsCtx: части ctx, их собирает FnCtx
       FetchCtx: части ctx, их собирает FnCtx
       PachcaCtx: части ctx, их собирает FnCtx
+      AppsCtx: части ctx, их собирает FnCtx
+      SchedulesCtx: части ctx, их собирает FnCtx
+      JobCtx: части ctx, их собирает FnCtx
+      JobNext: значение ctx.job.next(), его возвращают из обработчика
+      JobCall: значение ctx.job.call(), его возвращают из обработчика
+      JobOutcome: результат обработчика задания
+      AppJob: задание другого приложения из ctx.apps(), его передают в ctx.job.call
+      CallTarget: элемент calls и schedules
+      OtherApp: значение app(), пишут через app
+      AppFunction: функция другого приложения, ссылка вида reportsApp.sales.month
+      AppContracts: контракты приложений из apps.ts, их дополняет сгенерированный код
+      LimitHints: подсказки полей с лимитами, их дополняет сгенерированный код
       HelperCtx: тип Ctx из _generated/server
       FnCtx: ctx функции, его выводит строитель
       FunctionNames: типы сгенерированного кода
@@ -917,6 +1272,9 @@ exports:
         Actor,
         pending,
         Pending,
+        queued,
+        running,
+        Unfinished,
         fail,
         Failure,
         file,
@@ -928,9 +1286,33 @@ exports:
 # printed declaration. `of` is the fingerprint of that declaration, so a changed
 # one fails the check and the text is read again.
 signatures:
-  useQuery: { code: 'useQuery(ref, args?: args | "skip"): значение | undefined', of: '1c28a98c' }
+  useConnector:
+    code: |-
+      useConnector(name: string): ConnectorView
+      useConnector(name: string, ownerAppId: string): Omit<ConnectorView, "disconnect">
+    of: '40d7f20d'
+  UploadFunction:
+    code: 'type UploadFunction = FunctionRef<"action" | "mutation", UploadRequest, UploadSession>'
+    of: 'c6907942'
+  ConnectionInput:
+    code: |-
+      type ConnectionInput = {
+        host: string;
+        secret?: string;
+        headers?: { header: string; secret: string; prefix?: string }[];
+        proxy?: string;
+      } & (ConnectionPlace | {}) // место ключа не нужно, когда ключи заданы в headers
+    of: 'b27f4806'
+  Pending: { code: 'type Pending // запрос ещё в загрузке, действие ещё идёт', of: '1ebc9234' }
+  Unfinished: { code: 'type Unfinished // задание ещё не закончилось', of: '0615d6e6' }
+  useQuery:
+    {
+      code: 'useQuery(ref, args?: args | "skip"): Result<значение, FunctionError> | undefined',
+      of: 'f8d2179d',
+    }
   useMutation: { code: 'useMutation(ref): ReactMutation', of: 'c5970ad9' }
-  useAction: { code: 'useAction(ref): (args) => Promise<результат>', of: 'c98748fd' }
+  useAction:
+    { code: 'useAction(ref): (args) => ResultAsync<результат, FunctionError>', of: '10940db6' }
   useJob: { code: 'useJob(ref, options?: UseJobOptions): ReactJob', of: '6a46c2e9' }
   useJobStatus:
     { code: 'useJobStatus(id: JobId | undefined | null): JobStatusView', of: 'ae4af613' }
@@ -940,6 +1322,7 @@ signatures:
   FileImage:
     { code: '<FileImage src={адрес из ctx.files.url} {...свойства img} />', of: 'ee48755d' }
   pending: { code: 'const pending: Pending', of: 'e3b0c442' }
+  queued: { code: 'const queued: Unfinished', of: 'e3b0c442' }
   Plain:
     code: |-
       // T, где Id<"таблица"> и JobId это number, а FileId это string
@@ -952,7 +1335,7 @@ signatures:
         | Pending
         | Failure
         | ((args: Plain<аргументы>, ctx: PreviewCtx) => Plain<результат> | Pending | Failure)
-      // у мутации и действия функция может вернуть и Promise<Plain<результат>>
+      // у мутации и действия функция может вернуть и Promise<Plain<результат>>, у задания ответом бывает и Unfinished
     of: 'e0e889eb'
   WidgetShot:
     code: |-

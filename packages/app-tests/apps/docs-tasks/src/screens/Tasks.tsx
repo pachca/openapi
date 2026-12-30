@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Badge, Board, BoardCard, Button, Empty, Icon, Loading, Row, SearchInput, Select, Switch, Text, Toolbar, plural, today } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Badge, Board, BoardCard, Button, Empty, Icon, Loading, Row, SearchInput, Select, Switch, Text, Toolbar, plural, today } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { COLUMNS, dueText, FIRST_COLUMN, LAST_COLUMN, PROJECTS } from "../../shared/tasks";
 import { columns, dueTone, projects } from "../looks";
@@ -9,19 +9,23 @@ import { useNewTask } from "../TaskForm";
 import { useMe } from "../useMe";
 
 export function TasksScreen() {
-  const me = useMe();
+  const meResult = useMe();
   const add = useNewTask();
   const navigate = useNavigate();
   const [mine, setMine] = useState(false);
   const [project, setProject] = useState("");
   const [search, setSearch] = useState("");
-  const tasks = useQuery(api.tasks.board);
+  const tasksResult = useQuery(api.tasks.board);
+  const tasks = tasksResult?.isOk() ? tasksResult.value : undefined;
   // Карточка переезжает сразу. Если сервер откажет, она вернётся на место сама
   const move = useMutation(api.tasks.move).withOptimisticUpdate((store, { id, status }) => {
     const all = store.getQuery(api.tasks.board, {});
     if (all) store.setQuery(api.tasks.board, {}, all.map((t) => (t._id === id ? { ...t, status } : t)));
   });
 
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  const me = meResult?.value;
+  if (tasksResult && tasksResult.isErr()) return <ErrorScreen error={tasksResult.error} />;
   if (me === undefined) return <Loading />;
   const now = today();
   const text = search.trim().toLowerCase();

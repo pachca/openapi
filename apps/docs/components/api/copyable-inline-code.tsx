@@ -3,6 +3,23 @@
 import { useState } from 'react';
 import { CopiedTooltip } from './copied-tooltip';
 
+/** Флаг, имя файла или пакета до этой длины помещается в строку на любом экране. */
+const WHOLE_WORD = 18;
+
+/** Браузер переносит строку после каждого дефиса, и `--from` рвётся на `--` и `from`.
+    Короткие слова с дефисом держим целыми, длинные переносятся как обычно. */
+function keepWords(code: string) {
+  return code.split(/(\s+)/).map((word, i) =>
+    word.includes('-') && word.length <= WHOLE_WORD ? (
+      <span key={i} className="whitespace-nowrap">
+        {word}
+      </span>
+    ) : (
+      word
+    )
+  );
+}
+
 export function CopyableInlineCode({
   children,
   className,
@@ -42,7 +59,7 @@ export function CopyableInlineCode({
         onClick={handleCopy}
         className={`bg-glass border border-glass-border px-1 py-0.5 rounded-md text-[13px] font-mono text-text-primary mx-0.5 cursor-pointer hover:bg-glass-hover transition-colors whitespace-nowrap max-sm:whitespace-normal max-sm:wrap-anywhere max-sm:box-decoration-clone ${className || ''}`}
       >
-        {children}
+        {keepWords(children)}
       </code>
     </CopiedTooltip>
   );

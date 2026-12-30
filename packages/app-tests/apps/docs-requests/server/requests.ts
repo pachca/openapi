@@ -1,5 +1,6 @@
-import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
-import { internalQuery, mutation, query, type Ctx } from "../_generated/server";
+import { err, ok, type Result, type AppFailure, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { internal } from "../_generated/api";
+import { query, mutation, type Ctx } from "../_generated/server";
 import type schema from "../schema";
 import { daysIn, isDate } from "../shared/dates";
 import { CUSTOM_EMOJI, LIMITS, MODES } from "../shared/requests";
@@ -7,7 +8,6 @@ import { employee, isManager, manager } from "./lib/access";
 import { finish, start, stepsOf } from "./lib/route";
 import { isMember, membersOf } from "./people";
 import { routeOf } from "./types";
-import { keepDigest } from "./digest";
 
 type Request = Doc<typeof schema, "requests">;
 type Reader = Ctx<{ db: { read: ["approvals", "people"] } }>;
@@ -67,9 +67,11 @@ export const mine = query({
     })
   ),
   handler: async (ctx) => {
-    const { id } = employee(ctx.actor);
-    const requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", id)).order("desc").take(100);
-    return Promise.all(requests.map((request) => rowOf(ctx, request)));
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id } = employeeResult.value;
+    const requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", id)).order("desc").take(100).unwrapOr([]);
+    return ok(await Promise.all(requests.map((request) => rowOf(ctx, request))));
   },
 });
 
@@ -80,9 +82,10 @@ export const all = query({
   db: { read: ["requests", "approvals", "people"] },
   args: {},
   handler: async (ctx) => {
-    manager(ctx.actor);
-    const requests = await ctx.db.query("requests").order("desc").take(200);
-    return Promise.all(requests.map((request) => rowOf(ctx, request)));
+    const managerResult = manager(ctx.actor);
+    if (managerResult.isErr()) return err(managerResult.error);
+    const requests = await ctx.db.query("requests").order("desc").take(200).unwrapOr([]);
+    return ok(await Promise.all(requests.map((request) => rowOf(ctx, request))));
   },
 });
 
@@ -96,17 +99,20 @@ export const list = query({
   db: { read: ["requests", "approvals", "people"] },
   args: { whose: v.string() },
   handler: async (ctx, { whose }) => {
-    const me = employee(ctx.actor);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
     let requests: Request[];
-    if (whose === "mine") requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", me.id)).order("desc").take(100);
+    if (whose === "mine") requests = await ctx.db.query("requests").withIndex("by_author", (q) => q.eq("author", me.id)).order("desc").take(100).unwrapOr([]);
     else if (whose === "approve") {
-      const steps = (await Promise.all(["waiting", "approved", "rejected"].map((state) => ctx.db.query("approvals").withIndex("by_user", (q) => q.eq("userId", me.id).eq("state", state)).order("desc").take(100)))).flat();
+      const steps = (await Promise.all(["waiting", "approved", "rejected"].map((state) => ctx.db.query("approvals").withIndex("by_user", (q) => q.eq("userId", me.id).eq("state", state)).order("desc").take(100).unwrapOr([])))).flat();
       const ids = [...new Set(steps.map((s) => s.request))];
-      requests = (await Promise.all(ids.map((id) => ctx.db.get("requests", id)))).filter((r) => r !== null).sort((a, b) => b._creationTime - a._creationTime);
+      requests = (await Promise.all(ids.map((id) => ctx.db.get("requests", id).unwrapOr(null)))).filter((r) => r !== null).sort((a, b) => b._creationTime - a._creationTime);
     } else if (whose === "all") {
-      manager(ctx.actor);
-      requests = await ctx.db.query("requests").order("desc").take(200);
-    } else throw new AppError("Такого отбора нет", { code: "bad_whose" });
+      const managerResult = manager(ctx.actor);
+      if (managerResult.isErr()) return err(managerResult.error);
+      requests = await ctx.db.query("requests").order("desc").take(200).unwrapOr([]);
+    } else return err({ code: "bad_whose", message: "Такого отбора нет" });
     const rows = await Promise.all(
       requests.map(async (request) => {
         const row = await rowOf(ctx, request);
@@ -115,7 +121,7 @@ export const list = query({
       })
     );
     // Что ждёт моего решения, сверху
-    return rows.sort((a, b) => Number(b.toDecide) - Number(a.toDecide));
+    return ok(rows.sort((a, b) => Number(b.toDecide) - Number(a.toDecide)));
   },
 });
 
@@ -126,16 +132,18 @@ export const get = query({
   db: { read: ["requests", "approvals", "people", "types"] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }) => {
-    const me = employee(ctx.actor);
-    const request = await ctx.db.get("requests", id);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
     const steps = request ? await stepsOf(ctx, id) : [];
     if (!request || (request.author !== me.id && !isManager(me) && !steps.some((s) => s.userId === me.id))) {
-      throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
+      return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
     }
     const members = await membersOf(ctx, [request.author, ...steps.map((s) => s.userId)]);
     const pending = request.status === "pending";
-    const type = request.type ? await ctx.db.get("types", request.type) : null;
-    return {
+    const type = request.type ? await ctx.db.get("types", request.type).unwrapOr(null) : null;
+    return ok({
       ...(await rowOf(ctx, request)),
       mode: request.mode,
       // «Подать заново» открывает ту же форму, если тип ещё есть; у своей заявки типа нет
@@ -155,28 +163,28 @@ export const get = query({
       isAuthor: request.author === me.id,
       canDecide: pending && steps.some((s) => s.userId === me.id && s.state === "waiting"),
       canReplace: pending && isManager(me),
-    };
+    });
   },
 });
 
-const textOf = (text: string | undefined): string | undefined => {
-  if ((text ?? "").trim().length > LIMITS.text) throw new AppError(`Текст до ${LIMITS.text} символов`, { code: "bad_text" });
-  return text?.trim() || undefined;
+const textOf = (text: string | undefined): Result<string | undefined, AppFailure> => {
+  if ((text ?? "").trim().length > LIMITS.text) return err({ code: "bad_text", message: `Текст до ${LIMITS.text} символов` });
+  return ok(text?.trim() || undefined);
 };
 
 /** Своя заявка включена, пока администратор её не выключил: строки настроек до первого изменения нет. */
 export const customAllowed = async (ctx: Ctx<{ db: { read: ["settings"] } }>): Promise<boolean> =>
-  (await ctx.db.query("settings").first())?.custom ?? true;
+  (await ctx.db.query("settings").first().unwrapOr(null))?.custom ?? true;
 
 /**
  * Типовую заявку сотрудник только заполняет: согласующих и порядок сервер берёт из настроек типа.
  * В своей заявке он называет их сам. Маршрут записан в заявке, поэтому правка типа уже поданных не трогает.
  */
 export const create = mutation({
-  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым. Первая заявка запускает утреннюю сводку",
+  docs: "Подаёт заявку: типовую по id типа или свою с названием и согласующими. Бот пишет тем, чьё решение нужно первым.",
   callers: { ui: true, api: true },
-  db: { read: ["types", "approvers", "people", "settings", "_scheduled"], write: ["requests", "approvals", "digests"] },
-  calls: ["notify.ask", "notify.close", "notify.result", "digest.tick"],
+  db: { read: ["types", "approvers", "people", "settings"], write: ["requests", "approvals"] },
+  schedules: { bot: [internal.notify.ask, internal.notify.close, internal.notify.result] },
   args: {
     type: v.optional(v.id("types")),
     title: v.optional(v.string()),
@@ -188,26 +196,30 @@ export const create = mutation({
     mode: v.optional(v.string()),
   },
   returns: v.id("requests"),
-  handler: async (ctx, args): Promise<Id<"requests">> => {
-    const { id: author } = employee(ctx.actor);
-    const text = textOf(args.text);
+  handler: async (ctx, args): Promise<Result<Id<"requests">, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id: author } = employeeResult.value;
+    const textResult = textOf(args.text);
+    if (textResult.isErr()) return err(textResult.error);
+    const text = textResult.value;
     let fields: Pick<Request, "type" | "title" | "emoji" | "startsOn" | "endsOn" | "sum" | "mode">;
     let route: string[];
 
     if (args.type !== undefined) {
-      const type = await ctx.db.get("types", args.type);
-      if (!type || type.hidden) throw new AppError("Такой заявки больше нет, выберите другую", { code: "bad_type" });
+      const type = await ctx.db.get("types", args.type).unwrapOr(null);
+      if (!type || type.hidden) return err({ code: "bad_type", message: "Такой заявки больше нет, выберите другую" });
       route = (await routeOf(ctx, type._id)).map((r) => r.userId).filter((userId) => userId !== author);
-      if (route.length === 0) throw new AppError("Эту заявку согласуете только вы. Подайте свою и выберите согласующего", { code: "no_approver" });
+      if (route.length === 0) return err({ code: "no_approver", message: "Эту заявку согласуете только вы. Подайте свою и выберите согласующего" });
       if (type.dates) {
-        if (!args.startsOn || !args.endsOn || !isDate(args.startsOn) || !isDate(args.endsOn)) throw new AppError("Укажите даты", { code: "bad_dates" });
-        if (args.endsOn < args.startsOn) throw new AppError("Дата окончания раньше даты начала", { code: "bad_dates" });
-        if (daysIn(args.startsOn, args.endsOn) > LIMITS.days) throw new AppError("Период не длиннее года", { code: "bad_dates" });
+        if (!args.startsOn || !args.endsOn || !isDate(args.startsOn) || !isDate(args.endsOn)) return err({ code: "bad_dates", message: "Укажите даты" });
+        if (args.endsOn < args.startsOn) return err({ code: "bad_dates", message: "Дата окончания раньше даты начала" });
+        if (daysIn(args.startsOn, args.endsOn) > LIMITS.days) return err({ code: "bad_dates", message: "Период не длиннее года" });
       }
       if (type.sum && (!Number.isInteger(args.sum) || args.sum! < 1 || args.sum! > LIMITS.sum)) {
-        throw new AppError("Сумма в рублях, без копеек", { code: "bad_sum" });
+        return err({ code: "bad_sum", message: "Сумма в рублях, без копеек" });
       }
-      if (!type.dates && !type.sum && !text) throw new AppError("Напишите, что нужно", { code: "bad_text" });
+      if (!type.dates && !type.sum && !text) return err({ code: "bad_text", message: "Напишите, что нужно" });
       fields = {
         type: type._id,
         title: type.title,
@@ -218,26 +230,28 @@ export const create = mutation({
         mode: type.mode,
       };
     } else {
-      if (!(await customAllowed(ctx))) throw new AppError("Подать можно только типовую заявку", { code: "bad_type" });
+      if (!(await customAllowed(ctx))) return err({ code: "bad_type", message: "Подать можно только типовую заявку" });
       const title = (args.title ?? "").trim();
-      if (!title || title.length > LIMITS.title) throw new AppError(`Название от 1 до ${LIMITS.title} символов`, { code: "bad_title" });
+      if (!title || title.length > LIMITS.title) return err({ code: "bad_title", message: `Название от 1 до ${LIMITS.title} символов` });
       route = args.approvers ?? [];
-      if (route.length === 0) throw new AppError("Выберите, кто согласует", { code: "bad_approver" });
-      if (route.length > LIMITS.approvers) throw new AppError(`Согласующих не больше ${LIMITS.approvers}`, { code: "bad_approver" });
-      if (new Set(route).size !== route.length) throw new AppError("Сотрудник согласует один раз", { code: "bad_approver" });
-      if (route.includes(author)) throw new AppError("Свою заявку согласовать нельзя", { code: "bad_approver" });
+      if (route.length === 0) return err({ code: "bad_approver", message: "Выберите, кто согласует" });
+      if (route.length > LIMITS.approvers) return err({ code: "bad_approver", message: `Согласующих не больше ${LIMITS.approvers}` });
+      if (new Set(route).size !== route.length) return err({ code: "bad_approver", message: "Сотрудник согласует один раз" });
+      if (route.includes(author)) return err({ code: "bad_approver", message: "Свою заявку согласовать нельзя" });
       for (const userId of route) {
-        if (!(await isMember(ctx, userId))) throw new AppError("Согласующим может быть только сотрудник", { code: "bad_approver" });
+        if (!(await isMember(ctx, userId))) return err({ code: "bad_approver", message: "Согласующим может быть только сотрудник" });
       }
       const mode = args.mode ?? "chain";
-      if (!Object.hasOwn(MODES, mode)) throw new AppError("Выберите порядок согласования", { code: "bad_mode" });
+      if (!Object.hasOwn(MODES, mode)) return err({ code: "bad_mode", message: "Выберите порядок согласования" });
       fields = { title, emoji: CUSTOM_EMOJI, mode };
     }
 
-    const id = await ctx.db.insert("requests", { author, ...fields, text, status: "pending" });
-    await start(ctx, id, route, fields.mode);
-    await keepDigest(ctx);
-    return id;
+    const idResult = await ctx.db.insert("requests", { author, ...fields, text, status: "pending" });
+    if (idResult.isErr()) return err(idResult.error);
+    const id = idResult.value;
+    const startResult = await start(ctx, id, route, fields.mode);
+    if (startResult.isErr()) return err(startResult.error);
+    return ok(id);
   },
 });
 
@@ -245,26 +259,30 @@ export const cancel = mutation({
   docs: "Отзывает свою заявку, пока по ней нет решения. Бот убирает кнопки у согласующих",
   callers: { ui: true },
   db: { write: ["requests", "approvals"] },
-  calls: ["notify.ask", "notify.close", "notify.result"],
+  schedules: { bot: [internal.notify.ask, internal.notify.close, internal.notify.result] },
   args: { id: v.id("requests") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const request = await ctx.db.get("requests", id);
-    if (!request || request.author !== me.id) throw new AppError("Заявка не найдена", { code: "not_found", status: 404 });
-    if (request.status !== "pending") throw new AppError("По заявке уже есть решение", { code: "closed", status: 409 });
-    await finish(ctx, id, "canceled", await stepsOf(ctx, id));
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    if (!request || request.author !== me.id) return err({ code: "not_found", status: 404, message: "Заявка не найдена" });
+    if (request.status !== "pending") return err({ code: "closed", status: 409, message: "По заявке уже есть решение" });
+    const finishResult = await finish(ctx, id, "canceled", await stepsOf(ctx, id));
+    if (finishResult.isErr()) return err(finishResult.error);
+    return ok();
   },
 });
 
-export const byId = internalQuery({
+export const byId = query({
   docs: "Заявка с ходом согласования и именами: её читают сообщения бота",
   db: { read: ["requests", "approvals", "people"] },
   args: { id: v.id("requests") },
   handler: async (ctx, { id }) => {
-    const request = await ctx.db.get("requests", id);
-    if (!request) return null;
+    const request = await ctx.db.get("requests", id).unwrapOr(null);
+    if (!request) return ok(null);
     const steps = await stepsOf(ctx, id);
     const members = await membersOf(ctx, [request.author, ...steps.map((s) => s.userId)]);
-    return { ...request, authorName: members.get(request.author)!.name, steps: steps.map((s) => ({ ...s, name: members.get(s.userId)!.name })) };
+    return ok({ ...request, authorName: members.get(request.author)!.name, steps: steps.map((s) => ({ ...s, name: members.get(s.userId)!.name })) });
   },
 });

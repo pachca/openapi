@@ -1,4 +1,4 @@
-import { AppError, v, type Doc } from "@pachca/app-sdk/server";
+import { err, ok, v, type Doc } from "@pachca/app-sdk/server";
 import { query } from "../_generated/server";
 import { addDays } from "../shared/dates";
 import { MAX_ROWS } from "../shared/csv";
@@ -28,13 +28,14 @@ export const get = query({
   db: { read: ["uploads", "rows", "people"] },
   args: { upload: v.id("uploads"), period: v.string(), project: v.optional(v.string()) },
   handler: async (ctx, { upload: id, period, project }) => {
-    employee(ctx.actor);
-    const upload = await ctx.db.get("uploads", id);
-    if (!upload?.ready || upload.removing || !upload.last) throw new AppError("Файл удалили или его ещё импортируют", { code: "not_found", status: 404 });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const upload = await ctx.db.get("uploads", id).unwrapOr(null);
+    if (!upload?.ready || upload.removing || !upload.last) return err({ code: "not_found", status: 404, message: "Файл удалили или его ещё импортируют" });
     const length = PERIODS[period];
-    if (!length) throw new AppError("Такого периода нет", { code: "bad_period" });
+    if (!length) return err({ code: "bad_period", message: "Такого периода нет" });
 
-    const file = await ctx.db.query("rows").withIndex("by_upload", (q) => q.eq("upload", id)).take(MAX_ROWS);
+    const file = await ctx.db.query("rows").withIndex("by_upload", (q) => q.eq("upload", id)).take(MAX_ROWS).unwrapOr([]);
     const projects = [...new Set(file.flatMap((r) => (r.project ? [r.project] : [])))].sort((a, b) => a.localeCompare(b, "ru"));
     const all = project ? file.filter((r) => r.project === project) : file;
     const day = upload.last;
@@ -84,7 +85,7 @@ export const get = query({
     // Фото по id: имена и фото сотрудников приложение берёт из Пачки после загрузки файла
     const photos = new Map<string, string | undefined>();
     for (const { personId } of byPerson.values()) {
-      if (personId) photos.set(personId, (await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", personId)).first())?.photo);
+      if (personId) photos.set(personId, (await ctx.db.query("people").withIndex("by_user", (q) => q.eq("userId", personId)).first().unwrapOr(null))?.photo);
     }
     const people = [...byPerson.values()]
       .map((p) => ({ name: p.name, photo: p.personId ? photos.get(p.personId) : undefined, counts: p.counts }))
@@ -101,7 +102,7 @@ export const get = query({
       });
     });
 
-    return {
+    return ok({
       last: day,
       projects,
       total: all.length,
@@ -114,6 +115,6 @@ export const get = query({
       overdue: waiting.filter((r) => r.dueOn !== undefined && r.dueOn < day).length,
       open: waiting.length,
       people,
-    };
+    });
   },
 });

@@ -1,12 +1,15 @@
+import { type Result, type AppFailure, err, ok } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { webhook } from "../_generated/server";
 
 export const gitlab = webhook({
   docs: "Событие GitLab становится задачей",
   signature: { from: "gitlab", secret: "GITLAB_HOOK" },
-  calls: ["tasks.addFromDeal"],
-  handler: async (ctx, req): Promise<void> => {
-    await ctx.runMutation(internal.tasks.addFromDeal, { title: req.headers["x-gitlab-event"] ?? "GitLab", owner: "1" });
+  calls: [internal.tasks.addFromDeal],
+  handler: async (ctx, req): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.tasks.addFromDeal, { title: req.headers["x-gitlab-event"] ?? "GitLab", owner: "1" });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -14,9 +17,11 @@ export const gitlab = webhook({
 export const shop = webhook({
   docs: "Заказ магазина становится задачей",
   signature: { from: "custom", secret: "SHOP_HOOK", header: "X-Shop-Token", value: "{secret}" },
-  calls: ["tasks.addFromDeal"],
-  handler: async (ctx): Promise<void> => {
-    await ctx.runMutation(internal.tasks.addFromDeal, { title: "Новый заказ", owner: "1" });
+  calls: [internal.tasks.addFromDeal],
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.tasks.addFromDeal, { title: "Новый заказ", owner: "1" });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });
 
@@ -33,8 +38,10 @@ export const payments = webhook({
     timestamp: { header: "Stripe-Signature", value: "t={timestamp}", tolerance: 300 },
   },
   id: { json: "id" },
-  calls: ["tasks.addFromDeal"],
-  handler: async (ctx): Promise<void> => {
-    await ctx.runMutation(internal.tasks.addFromDeal, { title: "Пришла оплата", owner: "1" });
+  calls: [internal.tasks.addFromDeal],
+  handler: async (ctx): Promise<Result<null, AppFailure>> => {
+    const runMutationResult = await ctx.runMutation(internal.tasks.addFromDeal, { title: "Пришла оплата", owner: "1" });
+    if (runMutationResult.isErr()) return err(runMutationResult.error);
+    return ok();
   },
 });

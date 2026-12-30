@@ -1,12 +1,12 @@
-import { AppError, type Actor } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, type Actor } from "@pachca/app-sdk/server";
 
 /** Сотрудник, который открыл приложение. Гостям оно недоступно. */
-export function employee(actor: Actor | null): Actor {
-  if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+export function employee(actor: Actor | null): Result<Actor, AppFailure> {
+  if (!actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
   if (actor.role === "guest" || actor.role === "multi_guest") {
-    throw new AppError("Приложение доступно только сотрудникам", { code: "forbidden", status: 403 });
+    return err({ code: "forbidden", status: 403, message: "Приложение доступно только сотрудникам" });
   }
-  return actor;
+  return ok(actor);
 }
 
 export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";

@@ -67,7 +67,7 @@ export function standPage(site: Pick<PreviewSite, 'title' | 'shots' | 'widgets' 
     <label>Снимок <select id="shot"><option value="">без снимка</option>${options}</select></label>
     <form id="go"><label>Адрес экрана <input id="path" value="/" spellcheck="false" autocomplete="off"></label> <button type="submit">Открыть</button></form>
   </header>
-  <p class="note">Функции не выполняются: ответы из preview.ts. В Пачку ничего не уходит. После правок остановите просмотр и запустите снова.</p>
+  <p class="note">Ответы функций берутся из preview.ts. Приложение работает локально. После правок остановите просмотр и запустите снова.</p>
   <p class="note">Касание без наведения, как в мобильном приложении Пачки, видно на снимках <code>--shots</code> и в копии приложения на телефоне. В браузере компьютера мышь остаётся мышью. У каждого фрейма свои примеры, и добавленное в одном не появится в другом.</p>${noPreview}
   <main class="frames">
     ${frames}

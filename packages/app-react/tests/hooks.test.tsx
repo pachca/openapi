@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { expect, test } from "vitest";
-import { Component, act, useState, type ReactNode } from "react";
+import { Component, Suspense, act, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { ResultAsync, type FunctionError } from "@pachca/app-sdk";
 import type { FunctionRef, JobId, JobStatus, OptimisticStore, Pachca } from "@pachca/app-sdk";
 import jobs from "@pachca/app-sdk/contract/jobs.json" with { type: "json" };
-import { useAction, useConnector, useJob, useJobStatus, useMutation, usePachca, useQuery } from "../src/index.ts";
+import { useAction, useConnector, useJob, useJobStatus, useMutation, usePachca, useQuery, useSuspenseQuery } from "../src/index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,7 +24,7 @@ function fake() {
   const answers = new Map<string, (args: any) => unknown>();
   const answer = (name: string, args: unknown) => {
     const fn = answers.get(name);
-    return fn ? Promise.resolve().then(() => fn(args)) : Promise.resolve(null);
+    return ResultAsync.fromPromise(Promise.resolve().then(() => fn?.(args) ?? null), (e) => e as FakeError);
   };
   const p: Pachca = {
     files: {} as Pachca["files"],
@@ -79,11 +80,9 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
 
 test("useQuery: undefined пока грузится, дальше живое значение", async () => {
   const f = fake();
-  const seen: (string[] | undefined)[] = [];
   function App() {
     const rows = useQuery(list);
-    seen.push(rows);
-    return <p>{rows === undefined ? "грузится" : rows.join(",")}</p>;
+    return <p>{rows === undefined ? "грузится" : rows._unsafeUnwrap().join(",")}</p>;
   }
   const r = await render(<App />);
   assert.equal(r.el.textContent, "грузится");
@@ -107,7 +106,7 @@ test("useQuery: новый литерал тех же аргументов не 
     setId = set;
     tick = () => force((n) => n + 1);
     const v = useQuery(get, { id });
-    return <p>{v ?? "…"}</p>;
+    return <p>{v?._unsafeUnwrap() ?? "…"}</p>;
   }
   const r = await render(<App />);
   await act(async () => f.open("notes.get")[0]!.onData("первая"));
@@ -125,7 +124,7 @@ test("useQuery: skip не подписывается", async () => {
   const f = fake();
   function App() {
     const v = useQuery(get, "skip");
-    return <p>{v === undefined ? "нет" : v}</p>;
+    return <p>{v === undefined ? "нет" : v._unsafeUnwrap()}</p>;
   }
   const r = await render(<App />);
   assert.equal(f.subs.length, 0);
@@ -133,11 +132,11 @@ test("useQuery: skip не подписывается", async () => {
   await r.unmount();
 });
 
-test("useQuery: ошибка запроса уходит в Error Boundary", async () => {
+test("useQuery: отказ разбирает компонент, а не Error Boundary", async () => {
   const f = fake();
   function App() {
     const v = useQuery(list, {});
-    return <p>{String(v)}</p>;
+    return <p>{v?.match((rows) => rows.join(","), (e) => e.code)}</p>;
   }
   const orig = console.error;
   console.error = () => {};
@@ -148,19 +147,39 @@ test("useQuery: ошибка запроса уходит в Error Boundary", asy
       </Boundary>
     );
     await act(async () => f.open("notes.list")[0]!.onError!(new FakeError(403, "forbidden", "нельзя")));
-    assert.equal(r.el.textContent, "ошибка forbidden");
+    assert.equal(r.el.textContent, "forbidden");
+    await act(async () => f.open("notes.list")[0]!.onData(["новые данные"]));
+    assert.equal(r.el.textContent, "новые данные");
     await r.unmount();
   } finally {
     console.error = orig;
   }
 });
 
+test("useSuspenseQuery: ждёт первый ответ, показывает отказ и продолжает живое чтение", async () => {
+  const f = fake();
+  let decline!: (reason: Error) => void;
+  const first = new Promise((_, reject) => { decline = reject; });
+  f.answers.set("notes.list", () => first);
+  function App() {
+    return <p>{useSuspenseQuery(list).match((rows) => rows.join(","), (e) => e.message)}</p>;
+  }
+  const r = await render(<Boundary><Suspense fallback="загрузка"><App /></Suspense></Boundary>);
+  assert.equal(r.el.textContent, "загрузка");
+  await act(async () => decline(new FakeError(403, "forbidden", "нельзя")));
+  assert.equal(r.el.textContent, "нельзя");
+  await act(async () => f.open("notes.list")[0]!.onData(["можно"]));
+  assert.equal(r.el.textContent, "можно");
+  await r.unmount();
+  assert.equal(f.open("notes.list").length, 0);
+});
+
 test("useMutation: вызов, стабильная функция и оптимистичное обновление", async () => {
   const f = fake();
   f.answers.set("notes.add", () => 7);
   const fns: unknown[] = [];
-  let call: (text: string) => Promise<number> = async () => 0;
-  let callOptimistic: (text: string) => Promise<number> = async () => 0;
+  let call!: (text: string) => ResultAsync<number, FunctionError>;
+  let callOptimistic!: (text: string) => ResultAsync<number, FunctionError>;
   let rerender: () => void = () => {};
   function App() {
     const [, force] = useState(0);
@@ -175,8 +194,8 @@ test("useMutation: вызов, стабильная функция и оптим
     return null;
   }
   const r = await render(<App />);
-  assert.equal(await call("x"), 7);
-  assert.equal(await callOptimistic("y"), 7);
+  assert.equal((await call("x"))._unsafeUnwrap(), 7);
+  assert.equal((await callOptimistic("y"))._unsafeUnwrap(), 7);
   assert.deepEqual(f.calls, [
     { kind: "mutation", name: "notes.add", args: { text: "x" }, optimistic: false },
     { kind: "mutation", name: "notes.add", args: { text: "y" }, optimistic: true },
@@ -186,33 +205,33 @@ test("useMutation: вызов, стабильная функция и оптим
   await r.unmount();
 });
 
-test("useMutation: отказ сервера отклоняет промис FunctionError", async () => {
+test("useMutation: отказ приходит в err", async () => {
   const f = fake();
   f.answers.set("notes.add", () => {
     throw new FakeError(409, "taken", "занято");
   });
-  let call: () => Promise<number> = async () => 0;
+  let call!: () => ResultAsync<number, FunctionError>;
   function App() {
     const m = useMutation(add);
     call = () => m({ text: "x" });
     return null;
   }
   const r = await render(<App />);
-  await assert.rejects(call(), (e: FakeError) => e.code === "taken");
+  assert.equal((await call())._unsafeUnwrapErr().code, "taken");
   await r.unmount();
 });
 
 test("useAction: вызывает действие с аргументами", async () => {
   const f = fake();
   f.answers.set("notes.search", (a: { q: string }) => [a.q]);
-  let call: () => Promise<string[]> = async () => [];
+  let call!: () => ResultAsync<string[], FunctionError>;
   function App() {
     const s = useAction(search);
     call = () => s({ q: "кот" });
     return null;
   }
   const r = await render(<App />);
-  assert.deepEqual(await call(), ["кот"]);
+  assert.deepEqual((await call())._unsafeUnwrap(), ["кот"]);
   assert.equal(f.calls[0]!.kind, "action");
   await r.unmount();
 });
@@ -230,11 +249,11 @@ test("useJob: start ставит задание, статус живой, рез
   assert.equal(job.state, undefined);
   assert.equal(job.isRunning, false);
 
-  let started: Promise<JobId<{ id: string }> | undefined> = Promise.resolve(undefined);
+  let started!: ReturnType<typeof job.start>;
   await act(async () => {
     started = job.start({ to: "a@b" });
   });
-  assert.equal(await started, 42);
+  assert.equal((await started)._unsafeUnwrap(), 42);
   assert.deepEqual(f.calls[0], { kind: "mutation", name: "mail.send", args: { to: "a@b" }, optimistic: false });
   assert.equal(job.id, 42);
   assert.equal(job.state, "pending", "до первого статуса задание ждёт");
@@ -242,15 +261,20 @@ test("useJob: start ставит задание, статус живой, рез
   const sub = f.open("_jobs.get")[0]!;
   assert.deepEqual(sub.args, { id: 42 });
 
-  const st = (s: Partial<JobStatus<{ id: string }>>): JobStatus<{ id: string }> => ({ state: "pending", result: null, error: null, runAt: 1, finishedAt: null, ...s });
-  await act(async () => sub.onData(st({ state: "running" })));
+  const st = (s: Partial<JobStatus<{ id: string }>>): JobStatus<{ id: string }> => ({ state: "pending", step: null, phase: null, result: null, error: null, runAt: 1, startedAt: null, finishedAt: null, ...s });
+  assert.deepEqual([job.step, job.phase], [undefined, undefined]);
+  await act(async () => sub.onData(st({ state: "running", phase: "running", startedAt: 1 })));
   assert.equal(r.el.textContent, "running");
-  assert.equal(await job.cancel(), true);
+  assert.deepEqual([job.step, job.phase], [undefined, "running"], "вход задания: шага ещё нет");
+  await act(async () => sub.onData(st({ state: "running", step: "save", phase: "waiting", startedAt: 1 })));
+  assert.deepEqual([job.state, job.step, job.phase, job.isRunning], ["running", "save", "waiting", true]);
+  assert.equal((await job.cancel())._unsafeUnwrap(), true);
   assert.equal(f.calls[1]!.name, "_jobs.cancel");
   assert.deepEqual(f.calls[1]!.args, { id: 42 });
 
   await act(async () => sub.onData(st({ state: "success", result: { id: "m1" }, finishedAt: 2 })));
   assert.equal(job.state, "success");
+  assert.deepEqual([job.step, job.phase], [undefined, undefined]);
   assert.equal(job.isRunning, false);
   assert.deepEqual(job.result, { id: "m1" });
   assert.equal(job.error, undefined);
@@ -262,12 +286,12 @@ test("useJob: start ставит задание, статус живой, рез
   await r.unmount();
 });
 
-test("useJob: ошибка задания и отказ запуска попадают в error, промис start не отклоняется", async () => {
+test("useJob: отказ при постановке отличается от ошибки задания", async () => {
   const f = fake();
   let n = 0;
   f.answers.set("mail.send", () => {
     if (n++ === 0) return 5;
-    throw new FakeError(400, "invalid_args", "to: ожидается string");
+    throw new FakeError(400, "platform_invalid_args", "to: ожидается string");
   });
   let job!: ReturnType<typeof useJob<typeof send>>;
   function App() {
@@ -277,18 +301,18 @@ test("useJob: ошибка задания и отказ запуска попа�
   const r = await render(<App />);
   await act(async () => void (await job.start({ to: "x" })));
   await act(async () =>
-    f.open("_jobs.get")[0]!.onData({ state: "failed", result: null, error: { code: "mail_rejected", message: "почта не приняла" }, runAt: 1, finishedAt: 2 })
+    f.open("_jobs.get")[0]!.onData({ state: "failed", step: null, phase: null, startedAt: 1, result: null, error: { code: "mail_rejected", message: "почта не приняла" }, runAt: 1, finishedAt: 2 })
   );
   assert.equal(job.state, "failed");
   assert.deepEqual(job.error, { code: "mail_rejected", message: "почта не приняла" });
 
   let id: unknown = "не тронут";
-  await act(async () => void (id = await job.start({ to: "y" })));
-  assert.equal(id, undefined);
-  assert.equal(job.state, "failed");
-  assert.deepEqual(job.error, { code: "invalid_args", message: "to: ожидается string" });
+  await act(async () => void (id = (await job.start({ to: "y" }))._unsafeUnwrapErr().code));
+  assert.equal(id, "platform_invalid_args");
+  assert.equal(job.state, undefined);
+  assert.equal(job.error, undefined);
   assert.equal(job.id, undefined);
-  assert.equal(await job.cancel(), false, "отменять нечего");
+  assert.equal((await job.cancel())._unsafeUnwrap(), false, "отменять нечего");
   await r.unmount();
 });
 
@@ -322,8 +346,9 @@ test("useJob: номер задания переживает перезагру�
   r = await render(<App />);
   assert.equal(job.id, 13);
   await act(async () => f.open("_jobs.get")[0]!.onData(null));
-  assert.equal(job.id, undefined);
-  assert.equal(job.state, undefined);
+  assert.equal(job.id, 13);
+  assert.equal(job.state, "missing");
+  assert.equal(job.isRunning, false);
   assert.equal(localStorage.getItem("pachca:job:mail.send"), null);
   await r.unmount();
 });
@@ -352,7 +377,7 @@ test("useJob: свой ключ разделяет места запуска, ke
   localStorage.clear();
 });
 
-test("useJobStatus: чужое или несуществующее задание без состояния", async () => {
+test("useJobStatus: чужое или несуществующее задание в состоянии missing", async () => {
   const f = fake();
   let s!: ReturnType<typeof useJobStatus>;
   function App({ id }: { id: JobId | undefined }) {
@@ -361,7 +386,7 @@ test("useJobStatus: чужое или несуществующее задани�
   }
   const r = await render(<App id={9 as JobId} />);
   await act(async () => f.open("_jobs.get")[0]!.onData(null));
-  assert.equal(s.state, undefined);
+  assert.equal(s.state, "missing");
   await r.unmount();
   const r2 = await render(<App id={undefined} />);
   assert.equal(f.open("_jobs.get").length, 0);
@@ -416,12 +441,14 @@ test("контракт: статус задания из _jobs.get (contract/job
     await act(async () => f.open("_jobs.get")[0]!.onData(status));
     const st = status as JobStatus;
     same("jobs.json", `${st.state}: состояние`, s.state, st.state);
+    same("jobs.json", `${st.state}: шаг`, s.step, st.step ?? undefined);
+    same("jobs.json", `${st.state}: чем занято`, s.phase, st.phase ?? undefined);
     same("jobs.json", `${st.state}: результат`, s.result, st.state === "success" ? st.result : undefined);
     same("jobs.json", `${st.state}: ошибка`, s.error, st.error ?? undefined);
     same("jobs.json", `${st.state}: идёт`, s.isRunning, st.state === "pending" || st.state === "running");
   }
   await act(async () => f.open("_jobs.get")[0]!.onData(jobs.foreign));
-  same("jobs.json", "чужое задание", s.state, undefined);
+  same("jobs.json", "чужое задание", s.state, "missing");
   await r.unmount();
 });
 
@@ -492,4 +519,55 @@ test("useConnector: коннектор не настроен и ошибка п�
   assert.equal(second.el.textContent, "error");
   assert.equal(view.error?.message, "нет связи");
   await second.unmount();
+});
+
+test("useConnector: владельцы одноимённых коннекторов не разделяют адрес, статус и право отключения", async () => {
+  const calls: string[] = [];
+  let resolve!: (url: string) => void;
+  let connected = false;
+  (globalThis as { pachca?: unknown }).pachca = {
+    connectors: {
+      status: async (name: string, owner: string) => {
+        calls.push(`status ${name} ${owner}`);
+        return { configured: true, connected };
+      },
+      start: async (name: string, owner: string) => {
+        calls.push(`start ${name} ${owner}`);
+        return owner === "codereview01" ? new Promise<string>((done) => { resolve = done; }) : "https://github.com/oauth?state=second";
+      },
+    },
+  };
+  let switchTo!: (owner: string) => void;
+  let view!: Omit<ReturnType<typeof useConnector>, "disconnect">;
+  function Probe() {
+    const [owner, change] = useState("codereview01");
+    switchTo = change;
+    const hook = useConnector("github", owner);
+    // @ts-expect-error Снять вход разрешено только из приложения-владельца.
+    assert.equal(hook.disconnect, undefined);
+    view = hook;
+    return <span>{view.ownerAppId} · {view.status}</span>;
+  }
+  const { el, unmount } = await render(<Probe />);
+  assert.equal(el.textContent, "codereview01 · disconnected");
+  const pending = view.prepare();
+  await act(async () => switchTo("codereview02"));
+  await act(async () => view.prepare());
+  await act(async () => {
+    resolve("https://github.com/oauth?state=first");
+    await pending;
+  });
+  assert.equal(view.url, "https://github.com/oauth?state=second");
+  connected = true;
+  await act(async () => view.refresh());
+  assert.equal(el.textContent, "codereview02 · connected");
+  assert.equal(view.url, null);
+  assert.deepEqual(calls, [
+    "status github codereview01",
+    "start github codereview01",
+    "status github codereview02",
+    "start github codereview02",
+    "status github codereview02",
+  ]);
+  await unmount();
 });

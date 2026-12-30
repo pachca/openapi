@@ -79,9 +79,8 @@ function AddOption({ onAdd, maxLength, many }: { onAdd: (label: string) => unkno
     const label = text.trim();
     if (!label || busy) return;
     // Отказ оставляет набранное в поле
-    void run(async () => {
-      await onAdd(label);
-      setText("");
+    void run(() => onAdd(label)).then((ok) => {
+      if (ok) setText((current) => current === text ? "" : current);
     });
   };
   return (
@@ -150,10 +149,8 @@ export function Poll<Value extends string | number = string>(props: PollProps<Va
     }
   };
   const send = () =>
-    void run(async () => {
-      if (props.multiple) await props.onChange([...picked]);
-      else await props.onChange(picked[0]!);
-      setDraft(undefined);
+    void run(() => props.multiple ? props.onChange([...picked]) : props.onChange(picked[0]!)).then((ok) => {
+      if (ok) setDraft(undefined);
     });
 
   return (

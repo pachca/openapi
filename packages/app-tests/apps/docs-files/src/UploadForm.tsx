@@ -9,11 +9,12 @@ export function UploadForm() {
   // Ход загрузки поле покажет в строке файла, крестик отменит её через signal, отказ действия или мутации покажет своим текстом и
   // предложит повторить загрузку
   const save: FileInputProps["onFile"] = async (file, upload) => {
-    const id = await pachca.files.upload(api.documents.createUpload, file, upload);
-    await add({ title: file.name, file: id }).catch(async (err) => {
-      await discard({ file: id }).catch(() => {}); // документ не записан, файл больше не нужен
-      throw err;
-    });
+    const idResult = await pachca.files.upload(api.documents.createUpload, file, upload);
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
+    const added = await add({ title: file.name, file: id });
+    if (added.isErr()) await discard({ file: id }).unwrapOr(null); // документ не записан, файл больше не нужен
+    return added;
   };
 
   return <FileInput label="Документ" accept="image/png,image/jpeg,application/pdf" onFile={save} />;

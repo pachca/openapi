@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, Empty, Form, Input, Loading, Page, PeopleMultiSelect, RadioGroup, SettingsRow, Switch, Segments, confirm, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Card, Empty, Form, Input, Loading, Page, PeopleMultiSelect, RadioGroup, SettingsRow, Switch, Segments, confirm, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { LIMITS, MODES, MODE_HINTS } from "../../shared/requests";
@@ -25,14 +25,20 @@ function Naming({ type }: { type: { id: Id<"types">; title: string; emoji: strin
 /** Настройки одного типа заявки: что спросить у сотрудника и кто согласует. */
 export function TypeSettingsScreen() {
   const { id } = useParams({ strict: false });
-  const me = useQuery(api.people.me);
-  const types = useQuery(api.types.list, me?.manager ? { manage: true } : "skip");
-  const people = useQuery(api.people.list);
+  const meResult = useQuery(api.people.me);
+  const me = meResult?.isOk() ? meResult.value : undefined;
+  const typesResult = useQuery(api.types.list, me?.manager ? { manage: true } : "skip");
+  const types = typesResult?.isOk() ? typesResult.value : undefined;
+  const peopleResult = useQuery(api.people.list);
   const update = useMutation(api.types.update);
   const setApprovers = useMutation(api.types.setApprovers);
   const remove = useMutation(api.types.remove);
   const navigate = useNavigate();
 
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  if (typesResult && typesResult.isErr()) return <ErrorScreen error={typesResult.error} />;
+  if (peopleResult && peopleResult.isErr()) return <ErrorScreen error={peopleResult.error} />;
+  const people = peopleResult?.value;
   if (me?.manager === false) return <Empty icon="lock" title="Настройки меняют те, кто ведёт заявки" />;
   if (types === undefined) return <Loading />;
   const type = types.find((t) => String(t.id) === id);
@@ -42,7 +48,7 @@ export function TypeSettingsScreen() {
     const yes = await confirm({ title: "Удаление типа", text: `Тип «${type.title}» пропадёт у сотрудников. Уже поданные заявки останутся и дойдут до решения.`, confirm: "Удалить", danger: true });
     if (!yes) return;
     await navigate({ to: "/settings" });
-    await remove({ id: type.id });
+    return remove({ id: type.id });
   };
 
   return (

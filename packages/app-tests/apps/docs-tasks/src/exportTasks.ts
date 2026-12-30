@@ -7,7 +7,9 @@ const cell = (value: string | number) => `"${String(value).replace(/^[=+\-@]/, "
 
 /** Собирает CSV из всех задач и отдаёт его скачать. */
 export async function exportTasks() {
-  const rows = await pachca.query(api.csv.rows, {});
+  const rowsResult = await pachca.query(api.csv.rows, {});
+  if (rowsResult.isErr()) return rowsResult;
+  const rows = rowsResult.value;
   const lines = [
     CSV_COLUMNS,
     ...rows.map((t) => [t.number, t.title, t.project, t.status, t.urgent ? "да" : "нет", t.dueOn, t.assignee, t.assigneeId, t.createdOn, t.doneOn]),

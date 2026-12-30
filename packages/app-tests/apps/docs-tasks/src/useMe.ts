@@ -6,7 +6,7 @@ import { api } from "../_generated/api";
 export function useMe() {
   const hello = useAction(api.people.hello);
   useEffect(() => {
-    hello({}).catch(() => {}); // имя останется прежним, приложение работает и без него
+    void hello({}).unwrapOr(null); // имя останется прежним, приложение работает и без него
   }, [hello]);
   return useQuery(api.people.me);
 }

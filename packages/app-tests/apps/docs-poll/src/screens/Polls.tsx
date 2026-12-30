@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
-import { AvatarGroup, Badge, BarList, Button, Card, Empty, Grid, Heading, Loading, Page, Progress, Row, Stack, Tabs, Text } from "@pachca/app-react/ui";
+import { ErrorScreen, AvatarGroup, Badge, BarList, Button, Card, Empty, Grid, Heading, Loading, Page, Progress, Row, Stack, Tabs, Text } from "@pachca/app-react/ui";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../_generated/api";
 import { term, useNow } from "../time";
 
 type Tab = "open" | "closed" | "mine";
-type Item = NonNullable<ReturnType<typeof useQuery<typeof api.polls.list>>>[number];
+type Item = NonNullable<(typeof api.polls.list)["_return"]>[number];
 
 const EMPTY: Record<Tab, { title: string; description: string }> = {
   open: { title: "Сейчас никого не спрашивают", description: "Задайте команде вопрос: куда поехать, что делать первым, когда созвон" },
@@ -74,11 +74,13 @@ const Cards = ({ polls, now }: { polls: Item[]; now: number }) => (
 );
 
 export function PollsScreen() {
-  const polls = useQuery(api.polls.list);
+  const pollsResult = useQuery(api.polls.list);
   const [tab, setTab] = useState<Tab>("open");
   const now = useNow();
 
   // Сначала ближайший срок, потом свежие
+  if (pollsResult && pollsResult.isErr()) return <ErrorScreen error={pollsResult.error} />;
+  const polls = pollsResult?.value;
   const soon = (a: Item, b: Item) => (a.closesAt ?? Infinity) - (b.closesAt ?? Infinity) || b.created - a.created;
   const open = (polls?.filter((p) => !p.closed) ?? []).sort(soon);
   const asked = open.filter((p) => p.canVote && !p.voted);

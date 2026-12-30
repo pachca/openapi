@@ -1,6 +1,6 @@
-import type { FunctionRef, JobId, JobStatus, Pachca } from "@pachca/app-sdk";
+import type { FunctionError, Result, ResultAsync, FunctionRef, JobId, JobPhase, JobStatus, Pachca } from "@pachca/app-sdk";
 import type { JobsApi } from "@pachca/app-sdk/api";
-import { useAction, useJob, useMutation, useQuery } from "../src/index.ts";
+import { useAction, useJob, useMutation, useQuery, useSuspenseQuery } from "../src/index.ts";
 
 declare const send: FunctionRef<"job", { to: string }, { id: string }>;
 declare const add: FunctionRef<"mutation", { text: string }, number>;
@@ -14,11 +14,11 @@ const is = <T extends true>(_: T) => {};
 
 export function types() {
   const id = p.mutation(send, { to: "a" });
-  is<Eq<typeof id, Promise<JobId<{ id: string }>>>>(true);
-  is<Eq<ReturnType<typeof p.mutation<"mutation", { text: string }, number>>, Promise<number>>>(true);
+  is<Eq<typeof id, ResultAsync<JobId<{ id: string }>, FunctionError>>>(true);
+  is<Eq<ReturnType<typeof p.mutation<"mutation", { text: string }, number>>, ResultAsync<number, FunctionError>>>(true);
   // @ts-expect-error действие не мутация
   p.mutation(search, { q: "x" });
-  void p.query(jobs.get, { id: 1 as JobId }).then((s) => is<Eq<typeof s, JobStatus<unknown> | null>>(true));
+  void p.query(jobs.get, { id: 1 as JobId }).then((s) => is<Eq<typeof s, Result<JobStatus<unknown> | null, FunctionError>>>(true));
 
   const job = useJob(send);
   void job.start({ to: "a" });
@@ -28,16 +28,21 @@ export function types() {
   useJob(add);
   is<Eq<typeof job.result, { id: string } | undefined>>(true);
   is<Eq<typeof job.id, JobId<{ id: string }> | undefined>>(true);
+  is<Eq<typeof job.step, string | undefined>>(true);
+  is<Eq<typeof job.phase, JobPhase | undefined>>(true);
 
   const m = useMutation(add);
-  void m({ text: "x" }).then((n) => is<Eq<typeof n, number>>(true));
+  void m({ text: "x" }).then((n) => is<Eq<typeof n, Result<number, FunctionError>>>(true));
   // @ts-expect-error задание запускается через useJob
   useMutation(send);
   // @ts-expect-error обязательные аргументы
   void m();
 
-  is<Eq<ReturnType<typeof useQuery<typeof list>>, string[] | undefined>>(true);
+  is<Eq<ReturnType<typeof useQuery<typeof list>>, Result<string[], FunctionError> | undefined>>(true);
   useQuery(list);
+  is<Eq<ReturnType<typeof useSuspenseQuery<typeof list>>, Result<string[], FunctionError>>>(true);
+  // @ts-expect-error неявно отложить запрос внутри Suspense нельзя
+  useSuspenseQuery(get, "skip");
   useQuery(get, "skip");
   // @ts-expect-error обязательные аргументы
   useQuery(get);

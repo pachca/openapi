@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useAction, useMutation, useQuery } from "@pachca/app-react";
-import { AvatarGroup, Button, Card, confirm, Empty, FormDialog, Input, List, ListItem, Menu, Page, PeopleMultiSelect, Row, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, AvatarGroup, Button, Card, confirm, Empty, FormDialog, Input, List, ListItem, Menu, Page, PeopleMultiSelect, Row, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { useTeam, type Team } from "../useTeam";
@@ -12,7 +12,7 @@ function useColleagues(on: boolean) {
   const load = useAction(api.teams.colleagues);
   const [colleagues, setColleagues] = useState<Member[]>();
   useEffect(() => {
-    if (on) load({}).then(setColleagues, () => setColleagues([]));
+    if (on) load({}).match(setColleagues, () => setColleagues([]));
   }, [load, on]);
   return colleagues;
 }
@@ -53,11 +53,13 @@ export function SettingsScreen() {
 
 /** Строка команды: название и кто в ней, справа аватары участников и «…» с правкой и удалением. */
 function TeamRow({ team, onEdit }: { team: Team; onEdit: (members: Member[]) => void }) {
-  const members = useQuery(api.teams.members, { team: team._id });
+  const membersResult = useQuery(api.teams.members, { team: team._id });
   const remove = useMutation(api.teams.remove);
+  if (membersResult && membersResult.isErr()) return <ErrorScreen error={membersResult.error} />;
+  const members = membersResult?.value;
   const drop = async () => {
     const text = `Команда «${team.name}» пропадёт вместе с прошедшими дежурствами и историей замен. Действие нельзя отменить.`;
-    if (await confirm({ title: "Удаление команды", text, confirm: "Удалить", danger: true })) await remove({ id: team._id });
+    if (await confirm({ title: "Удаление команды", text, confirm: "Удалить", danger: true })) return remove({ id: team._id });
   };
   return (
     <ListItem
@@ -95,11 +97,24 @@ function TeamForm({ team, members, colleagues, onClose }: { team?: Team; members
   const options = colleagues && [...members, ...colleagues.filter((c) => !members.some((m) => m.id === c.id))];
 
   const save = async () => {
-    const id = team ? team._id : await create({ name: form.values.name });
-    if (team && form.values.name !== team.name) await rename({ id, name: form.values.name });
+    let id = team?._id;
+    if (id === undefined) {
+      const added = await create({ name: form.values.name });
+      if (added.isErr()) return added;
+      id = added.value;
+    } else if (form.values.name !== team?.name) {
+      const renamed = await rename({ id, name: form.values.name });
+      if (renamed.isErr()) return renamed;
+    }
     const was = members.map((m) => m.id);
-    for (const userId of form.values.people.filter((x) => !was.includes(x))) await add({ team: id, userId });
-    for (const userId of was.filter((x) => !form.values.people.includes(x))) await remove({ team: id, userId });
+    for (const userId of form.values.people.filter((x) => !was.includes(x))) {
+      const added = await add({ team: id, userId });
+      if (added.isErr()) return added;
+    }
+    for (const userId of was.filter((x) => !form.values.people.includes(x))) {
+      const removed = await remove({ team: id, userId });
+      if (removed.isErr()) return removed;
+    }
   };
 
   return (
@@ -120,7 +135,9 @@ export function NewTeam({ onClose }: { onClose: (id?: Id<"teams">) => void }) {
       title="Новая команда"
       submit="Создать"
       onSubmit={async () => {
-        created.current = await create({ name: form.values.name });
+        const response = await create({ name: form.values.name });
+        if (response.isErr()) return response;
+        created.current = response.value;
       }}
       onClose={() => onClose(created.current)}
     >

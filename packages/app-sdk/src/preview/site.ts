@@ -191,7 +191,7 @@ function readWidgets(value: unknown, kinds: Kinds, audiences: Audiences, taken: 
 }
 
 /** Шаг 1: та же проверка, что `check` (типы и preview.ts). Функции нужны сборке просмотра. */
-export const previewCheck = (dir: string, options: SiteOptions = {}): Promise<CheckResult> => check(dir, { ...options, functions: true });
+export const previewCheck = (dir: string, options: SiteOptions = {}): Promise<CheckResult> => check(dir, { ...options, details: true });
 
 /** Шаг 2: экраны, примеры и подменный window.pachca. `functions` из результата проверки. */
 export async function previewBuild(dir: string, functions: Readonly<Record<string, { kind: string; audiences?: readonly string[] }>>, options: SiteOptions = {}): Promise<PreviewSite> {
@@ -291,5 +291,5 @@ export async function previewBuild(dir: string, functions: Readonly<Record<strin
 export async function previewSite(dir: string, options: SiteOptions = {}): Promise<PreviewSite> {
   const r = await previewCheck(dir, options);
   if (!r.ok) throw new BuildError(`check не прошёл:\n${r.problems.join('\n')}`);
-  return previewBuild(dir, r.functions ?? {}, options);
+  return previewBuild(dir, r.app?.functions ?? {}, options);
 }

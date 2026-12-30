@@ -103,7 +103,7 @@ export function useMore({ hasMore, onLoadMore, more = "scroll", count, loading =
     void run(() => {
       const result = onLoadMore();
       // Промис завершился: строки уже пришли, ждать смены числа не нужно
-      return isPromise(result) ? Promise.resolve(result).then(() => setAskedAt(null)) : result;
+      return isPromise(result) ? Promise.resolve(result).then((value) => { setAskedAt(null); return value; }) : result;
     });
   };
   const load = () => {

@@ -1,11 +1,11 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQuery } from "@pachca/app-react";
-import { today } from "@pachca/app-react/ui";
+import { ErrorScreen, today } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 import { blank, NewBooking, type BookingValues } from "./BookingForm";
 import { FreeRooms } from "./FreeRooms";
 
-type Places = NonNullable<ReturnType<typeof useQuery<typeof api.offices.list>>>;
+type Places = NonNullable<(typeof api.offices.list)["_return"]>;
 
 interface Booking {
   places: Places | undefined;
@@ -23,12 +23,14 @@ const Context = createContext<Booking | null>(null);
 
 /** Офис, день и окна брони общие для разделов: кнопки «Найти свободную» и «Забронировать» стоят в шапке приложения. */
 export function BookingProvider({ children }: { children: ReactNode }) {
-  const places = useQuery(api.offices.list);
+  const placesResult = useQuery(api.offices.list);
   const [officeId, setOfficeId] = useState("");
   const [date, setDate] = useState(today());
   const [draft, setDraft] = useState<BookingValues>();
   const [finding, setFinding] = useState(false);
   // Пока не выбрали, первый офис
+  if (placesResult && placesResult.isErr()) return <ErrorScreen error={placesResult.error} />;
+  const places = placesResult?.value;
   const office = places?.offices.find((o) => String(o._id) === officeId) ?? places?.offices[0];
   const book = (next?: BookingValues) => {
     const room = office?.rooms[0];

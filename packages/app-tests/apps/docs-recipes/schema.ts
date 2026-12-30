@@ -5,7 +5,6 @@ export default defineSchema({
   temp: defineTable({ key: v.string(), value: v.string(), expiresAt: v.number() })
     .index("by_key", ["key"])
     .index("by_expires", ["expiresAt"]),
-  sweeps: defineTable({ job: v.id("_scheduled") }), // одна строка: номер следующей очистки
   // #endregion
 
   // #region pages
@@ -28,7 +27,7 @@ export default defineSchema({
     rate: v.number(),
     count: v.number(), // сколько заявок готово
     state: v.string(), // running или done
-    job: v.optional(v.id("_scheduled")), // следующая порция
+    schedule: v.optional(v.string()), // id расписания, которое ведёт пересчёт
   }),
   // #endregion
 
@@ -37,11 +36,10 @@ export default defineSchema({
     author: v.string(),
     text: v.string(),
     revision: v.number(), // растёт при каждой правке текста и списка
-    state: v.string(), // review, returned, sending, stopped или done
+    state: v.string(), // review, returned, sending или done
     decidedBy: v.optional(v.string()),
     decidedAt: v.optional(v.number()),
-    misses: v.number(), // сколько отправок подряд Пачка не приняла и не отклонила
-    pausedUntil: v.optional(v.number()), // до этого момента никому не писать
+    schedule: v.optional(v.string()), // id расписания, которое отправляет сообщения
   })
     .index("by_author", ["author"])
     .index("by_state", ["state"]),

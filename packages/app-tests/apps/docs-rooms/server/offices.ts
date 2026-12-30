@@ -1,4 +1,4 @@
-import { AppError, audience, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, audience, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { internal } from "../_generated/api";
 import { startsAt, todayIn } from "../shared/time";
@@ -15,32 +15,36 @@ export const list = query({
   db: { read: ["offices", "rooms"] },
   args: {},
   handler: async (ctx) => {
-    const actor = employee(ctx.actor);
-    const offices = await ctx.db.query("offices").take(LIMITS.offices);
+    const actorResult = employee(ctx.actor);
+    if (actorResult.isErr()) return err(actorResult.error);
+    const actor = actorResult.value;
+    const offices = await ctx.db.query("offices").take(LIMITS.offices).unwrapOr([]);
     const withRooms = await Promise.all(
       offices.map(async (office) => {
-        const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office._id)).take(LIMITS.rooms);
+        const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office._id)).take(LIMITS.rooms).unwrapOr([]);
         return { ...office, rooms: rooms.sort((a, b) => a.name.localeCompare(b.name, "ru")) };
       })
     );
-    return { offices: withRooms.sort((a, b) => a.name.localeCompare(b.name, "ru")), canManage: managesOffice(actor) };
+    return ok({ offices: withRooms.sort((a, b) => a.name.localeCompare(b.name, "ru")), canManage: managesOffice(actor) });
   },
 });
 
-function cleanName(name: string): string {
+function cleanName(name: string): Result<string, AppFailure> {
   const clean = name.trim();
-  if (!clean || clean.length > LIMITS.name) throw new AppError(`Напишите название до ${LIMITS.name} символов`, { code: "bad_name" });
-  return clean;
+  if (!clean || clean.length > LIMITS.name) return err({ code: "bad_name", message: `Напишите название до ${LIMITS.name} символов` });
+  return ok(clean);
 }
 
-function knownZone(offset: number): number {
-  if (!ZONES.some((z) => z.value === String(offset))) throw new AppError("Выберите пояс из списка", { code: "bad_zone" });
-  return offset;
+function knownZone(offset: number): Result<number, AppFailure> {
+  if (!ZONES.some((z) => z.value === String(offset))) return err({ code: "bad_zone", message: "Выберите пояс из списка" });
+  return ok(offset);
 }
 
 function cleanRoom(room: { name: string; seats: number; screen: boolean; video: boolean }) {
-  if (!Number.isInteger(room.seats) || room.seats < 1 || room.seats > LIMITS.seats) throw new AppError(`Вместимость от 1 до ${LIMITS.seats} человек`, { code: "bad_seats" });
-  return { ...room, name: cleanName(room.name) };
+  if (!Number.isInteger(room.seats) || room.seats < 1 || room.seats > LIMITS.seats) return err({ code: "bad_seats", message: `Вместимость от 1 до ${LIMITS.seats} человек` });
+  const cleanNameResult = cleanName(room.name);
+  if (cleanNameResult.isErr()) return err(cleanNameResult.error);
+  return ok({ ...room, name: cleanNameResult.value });
 }
 
 const office = { name: v.string(), offset: v.number() };
@@ -53,9 +57,14 @@ export const addOffice = mutation({
   args: office,
   returns: v.id("offices"),
   handler: async (ctx, { name, offset }) => {
-    employee(ctx.actor);
-    if ((await ctx.db.query("offices").take(LIMITS.offices)).length >= LIMITS.offices) throw new AppError(`Офисов не больше ${LIMITS.offices}`, { code: "too_many" });
-    return ctx.db.insert("offices", { name: cleanName(name), offset: knownZone(offset) });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if ((await ctx.db.query("offices").take(LIMITS.offices).unwrapOr([])).length >= LIMITS.offices) return err({ code: "too_many", message: `Офисов не больше ${LIMITS.offices}` });
+    const cleanNameResult = cleanName(name);
+    if (cleanNameResult.isErr()) return err(cleanNameResult.error);
+    const knownZoneResult = knownZone(offset);
+    if (knownZoneResult.isErr()) return err(knownZoneResult.error);
+    return ctx.db.insert("offices", { name: cleanNameResult.value, offset: knownZoneResult.value });
   },
 });
 
@@ -64,26 +73,39 @@ export const updateOffice = mutation({
   callers: { ui: true },
   audiences: [officeAdmins],
   db: { write: ["offices", "bookings"], read: ["rooms"] },
-  calls: ["remind.send"],
+  schedules: { bot: [internal.remind.send] },
   args: { id: v.id("offices"), ...office },
-  handler: async (ctx, { id, name, offset }): Promise<void> => {
-    employee(ctx.actor);
-    const was = await ctx.db.get("offices", id);
-    if (!was) throw new AppError("Офис не найден", { code: "not_found", status: 404 });
-    await ctx.db.patch("offices", id, { name: cleanName(name), offset: knownZone(offset) });
-    if (offset === was.offset) return;
+  handler: async (ctx, { id, name, offset }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const was = await ctx.db.get("offices", id).unwrapOr(null);
+    if (!was) return err({ code: "not_found", status: 404, message: "Офис не найден" });
+    const cleanNameResult = cleanName(name);
+    if (cleanNameResult.isErr()) return err(cleanNameResult.error);
+    const knownZoneResult = knownZone(offset);
+    if (knownZoneResult.isErr()) return err(knownZoneResult.error);
+    const patchResult = await ctx.db.patch("offices", id, { name: cleanNameResult.value, offset: knownZoneResult.value });
+    if (patchResult.isErr()) return err(patchResult.error);
+    if (offset === was.offset) return ok();
     // Время брони записано по часам офиса: с другим поясом то же «10:00» наступает в другой момент, напоминание переезжает
-    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", id)).take(LIMITS.rooms);
+    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", id)).take(LIMITS.rooms).unwrapOr([]);
     const today = todayIn(Math.min(offset, was.offset));
     for (const room of rooms) {
-      const soon = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id)).order("desc").take(LIMITS.perDay * 7);
+      const soon = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", room._id)).order("desc").take(LIMITS.perDay * 7).unwrapOr([]);
       for (const booking of soon.filter((b) => b.date >= today)) {
-        if (booking.job) await ctx.scheduler.cancel(booking.job);
+        if (booking.reminder) {
+          const cancelResult = await ctx.schedules.cancel(booking.reminder);
+          if (cancelResult.isErr()) return err(cancelResult.error);
+        }
         const at = startsAt(booking.date, booking.start, offset) - REMIND_MS;
-        const job = at > Date.now() ? await ctx.scheduler.runAt(at, internal.remind.send, { id: booking._id }) : undefined;
-        await ctx.db.patch("bookings", booking._id, { job: job ?? null });
+        const createResult = (at > Date.now()) ? await ctx.schedules.create({ name: "Напоминание о встрече", as: "bot", handler: internal.remind.send, args: { id: booking._id }, at }) : null;
+        if (createResult && createResult.isErr()) return err(createResult.error);
+        const reminder = createResult?.value;
+        const patchResult2 = await ctx.db.patch("bookings", booking._id, { reminder: reminder ?? null });
+        if (patchResult2.isErr()) return err(patchResult2.error);
       }
     }
+    return ok();
   },
 });
 
@@ -93,12 +115,17 @@ export const removeOffice = mutation({
   audiences: [officeAdmins],
   db: { write: ["offices"], read: ["rooms"] },
   args: { id: v.id("offices") },
-  handler: async (ctx, { id }): Promise<void> => {
-    employee(ctx.actor);
-    if (await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", id)).first()) {
-      throw new AppError("Сначала удалите переговорки этого офиса", { code: "has_rooms", status: 409 });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", id)).first().unwrapOr(null)) {
+      return err({ code: "has_rooms", status: 409, message: "Сначала удалите переговорки этого офиса" });
     }
-    if (await ctx.db.get("offices", id)) await ctx.db.delete("offices", id);
+    if (await ctx.db.get("offices", id).unwrapOr(null)) {
+      const deleteResult = await ctx.db.delete("offices", id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    return ok();
   },
 });
 
@@ -112,11 +139,14 @@ export const addRoom = mutation({
   args: { office: v.id("offices"), ...room },
   returns: v.id("rooms"),
   handler: async (ctx, { office, ...args }) => {
-    employee(ctx.actor);
-    if (!(await ctx.db.get("offices", office))) throw new AppError("Офис не найден", { code: "not_found", status: 404 });
-    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office)).take(LIMITS.rooms);
-    if (rooms.length >= LIMITS.rooms) throw new AppError(`В офисе не больше ${LIMITS.rooms} переговорок`, { code: "too_many" });
-    return ctx.db.insert("rooms", { office, ...cleanRoom(args) });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!(await ctx.db.get("offices", office).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Офис не найден" });
+    const rooms = await ctx.db.query("rooms").withIndex("by_office", (q) => q.eq("office", office)).take(LIMITS.rooms).unwrapOr([]);
+    if (rooms.length >= LIMITS.rooms) return err({ code: "too_many", message: `В офисе не больше ${LIMITS.rooms} переговорок` });
+    const cleanRoomResult = cleanRoom(args);
+    if (cleanRoomResult.isErr()) return err(cleanRoomResult.error);
+    return ctx.db.insert("rooms", { office, ...cleanRoomResult.value });
   },
 });
 
@@ -126,10 +156,15 @@ export const updateRoom = mutation({
   audiences: [officeAdmins],
   db: { write: ["rooms"] },
   args: { id: v.id("rooms"), ...room },
-  handler: async (ctx, { id, ...args }): Promise<void> => {
-    employee(ctx.actor);
-    if (!(await ctx.db.get("rooms", id))) throw new AppError("Переговорка не найдена", { code: "not_found", status: 404 });
-    await ctx.db.patch("rooms", id, cleanRoom(args));
+  handler: async (ctx, { id, ...args }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!(await ctx.db.get("rooms", id).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Переговорка не найдена" });
+    const cleanRoomResult = cleanRoom(args);
+    if (cleanRoomResult.isErr()) return err(cleanRoomResult.error);
+    const patchResult = await ctx.db.patch("rooms", id, cleanRoomResult.value);
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -139,22 +174,29 @@ export const removeRoom = mutation({
   audiences: [officeAdmins],
   db: { write: ["rooms", "bookings", "guests"], read: ["offices"] },
   args: { id: v.id("rooms") },
-  handler: async (ctx, { id }): Promise<void> => {
-    employee(ctx.actor);
-    const room = await ctx.db.get("rooms", id);
-    if (!room) return;
-    const office = await ctx.db.get("offices", room.office);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const room = await ctx.db.get("rooms", id).unwrapOr(null);
+    if (!room) return ok();
+    const office = await ctx.db.get("offices", room.office).unwrapOr(null);
     // Брони идут по дате: последняя показывает, есть ли будущие
-    const last = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", id)).order("desc").first();
+    const last = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", id)).order("desc").first().unwrapOr(null);
     if (last && office && last.date >= todayIn(office.offset)) {
-      throw new AppError("В переговорке есть будущие брони. Отмените их или дождитесь, когда пройдут", { code: "has_bookings", status: 409 });
+      return err({ code: "has_bookings", status: 409, message: "В переговорке есть будущие брони. Отмените их или дождитесь, когда пройдут" });
     }
-    const past = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", id)).take(500);
+    const past = await ctx.db.query("bookings").withIndex("by_room", (q) => q.eq("room", id)).take(500).unwrapOr([]);
     for (const booking of past) {
-      const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", booking._id)).take(LIMITS.guests);
-      for (const guest of guests) await ctx.db.delete("guests", guest._id);
-      await ctx.db.delete("bookings", booking._id);
+      const guests = await ctx.db.query("guests").withIndex("by_booking", (q) => q.eq("booking", booking._id)).take(LIMITS.guests).unwrapOr([]);
+      for (const guest of guests) {
+        const deleteResult = await ctx.db.delete("guests", guest._id);
+        if (deleteResult.isErr()) return err(deleteResult.error);
+      }
+      const deleteResult2 = await ctx.db.delete("bookings", booking._id);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
     }
-    await ctx.db.delete("rooms", id);
+    const deleteResult3 = await ctx.db.delete("rooms", id);
+    if (deleteResult3.isErr()) return err(deleteResult3.error);
+    return ok();
   },
 });

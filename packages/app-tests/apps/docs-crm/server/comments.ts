@@ -1,6 +1,6 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, mutation, query } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 import { LIMITS } from "../shared/deals";
 import { employee } from "./lib/access";
 import { membersOf } from "./people";
@@ -12,12 +12,14 @@ export const list = query({
   db: { read: ["comments", "people"] },
   args: { deal: v.id("deals") },
   handler: async (ctx, { deal }) => {
-    const me = employee(ctx.actor);
-    const comments = await ctx.db.query("comments").withIndex("by_deal", (q) => q.eq("deal", deal)).order("desc").take(100);
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const comments = await ctx.db.query("comments").withIndex("by_deal", (q) => q.eq("deal", deal)).order("desc").take(100).unwrapOr([]);
     const members = await membersOf(ctx, comments.map((c) => c.author));
-    return {
+    return ok({
       comments: comments.reverse().map((c) => ({ _id: c._id, _creationTime: c._creationTime, text: c.text, authorName: members.get(c.author)!.name, authorPhoto: members.get(c.author)!.src })),
-    };
+    });
   },
 });
 
@@ -26,30 +28,37 @@ export const add = mutation({
   docs: "Новый комментарий к сделке, ответственному приходит сообщение от бота",
   callers: { ui: true },
   db: { read: ["people"], write: ["deals", "comments"] },
-  calls: ["comments.notify"],
+  schedules: { bot: [internal.comments.notify] },
   args: { deal: v.id("deals"), text: v.string() },
-  handler: async (ctx, args): Promise<void> => {
-    const me = employee(ctx.actor);
+  handler: async (ctx, args): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
     const text = args.text.trim();
-    if (!text || text.length > LIMITS.comment) throw new AppError(`Комментарий от 1 до ${LIMITS.comment} символов`, { code: "bad_text" });
-    const deal = await ctx.db.get("deals", args.deal);
-    if (!deal) throw new AppError("Сделку уже удалили", { code: "not_found", status: 404 });
-    await ctx.db.insert("comments", { deal: deal._id, author: me.id, text });
-    await ctx.db.patch("deals", deal._id, { comments: deal.comments + 1 });
+    if (!text || text.length > LIMITS.comment) return err({ code: "bad_text", message: `Комментарий от 1 до ${LIMITS.comment} символов` });
+    const deal = await ctx.db.get("deals", args.deal).unwrapOr(null);
+    if (!deal) return err({ code: "not_found", status: 404, message: "Сделку уже удалили" });
+    const insertResult = await ctx.db.insert("comments", { deal: deal._id, author: me.id, text });
+    if (insertResult.isErr()) return err(insertResult.error);
+    const patchResult = await ctx.db.patch("deals", deal._id, { comments: deal.comments + 1 });
+    if (patchResult.isErr()) return err(patchResult.error);
     const to = [deal.owner].filter((id) => id !== me.id);
-    if (!to.length) return;
+    if (!to.length) return ok();
     const from = (await membersOf(ctx, [me.id])).get(me.id)!.name;
-    await ctx.scheduler.runAfter(0, internal.comments.notify, { to, id: deal._id, title: deal.company, from, text });
+    const createResult = await ctx.schedules.create({ name: "Сообщить о комментарии", as: "bot", handler: internal.comments.notify, args: { to, id: deal._id, title: deal.company, from, text }, delay: 0 });
+    if (createResult.isErr()) return err(createResult.error);
+    return ok();
   },
 });
 
-export const notify = internalAction({
+export const notify = job({
   docs: "Пишет ответственному за сделку о новом комментарии",
+  type: "action",
   pachca: { bot: ["messages:create"] },
   args: { to: v.array(v.string()), id: v.id("deals"), title: v.string(), from: v.string(), text: v.string() },
-  handler: async (ctx, { to, id, title, from, text }): Promise<void> => {
+  handler: async (ctx, { to, id, title, from, text }): Promise<Result<null, AppFailure>> => {
     for (const user of to) {
-      await ctx.pachca.bot.messages.createMessage({
+      const createMessageResult = await ctx.pachca.bot.messages.createMessage({
         body: {
           message: {
             entityType: "user",
@@ -59,6 +68,8 @@ export const notify = internalAction({
           },
         },
       });
+      if (createMessageResult.isErr()) return err(createMessageResult.error);
     }
+    return ok();
   },
 });

@@ -1,6 +1,6 @@
 import { createContext, use, useEffect } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Checkbox, DateInput, FormDialog, ListInput, type ListInputItem, PeopleSelect, Select, Textarea, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Checkbox, DateInput, FormDialog, ListInput, type ListInputItem, PeopleSelect, Select, Textarea, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { COLUMNS, FIRST_COLUMN, LIMITS } from "../shared/tasks";
@@ -31,8 +31,8 @@ export function useTaskForm(task?: Task, status?: string) {
     // Строка прежнего пункта несёт его id: так сервер сохранит отметку
     const known = new Map(task?.checklist.map((c) => [String(c.id), c.id]));
     const values = { ...form.values, checklist: form.values.checklist.map((item) => ({ id: known.get(item.id), text: item.label })) };
-    if (task) await update({ id: task._id, ...values });
-    else await create({ ...values, status });
+    if (task) return update({ id: task._id, ...values });
+    return create({ ...values, status });
   };
   // Начать правку с того, что в задаче сейчас
   const restart = () => form.reset(valuesOf(task));
@@ -40,12 +40,14 @@ export function useTaskForm(task?: Task, status?: string) {
 }
 
 export function TaskFields({ form }: { form: ReturnType<typeof useTaskForm>["form"] }) {
-  const people = useQuery(api.team.list);
+  const peopleResult = useQuery(api.team.list);
   const refresh = useMutation(api.team.refresh);
   // Форма открыта: список сотрудников сверяется с Пачкой, новые появятся в выборе сами
   useEffect(() => {
-    refresh({}).catch(() => {}); // список останется прежним
+    void refresh({}).unwrapOr(null); // список останется прежним
   }, [refresh]);
+  if (peopleResult && peopleResult.isErr()) return <ErrorScreen error={peopleResult.error} />;
+  const people = peopleResult?.value;
   return (
     <>
       {/* Название бывает длинным: поле растёт с текстом. Переносы строк в названии не нужны */}

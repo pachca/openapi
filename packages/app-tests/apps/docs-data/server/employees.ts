@@ -1,8 +1,8 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
-import { internalMutation, query } from "../_generated/server";
+import { err, ok, doc, v } from "@pachca/app-sdk/server";
+import { mutation, query } from "../_generated/server";
 import schema from "../schema";
 
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет сотрудников в справочник: новых добавляет, у знакомых обновляет имя, должность и отдел",
   db: { write: ["employees"] },
   args: {
@@ -10,17 +10,20 @@ export const save = internalMutation({
   },
   handler: async (ctx, { people }) => {
     for (const person of people) {
-      const row = await ctx.db.query("employees").withIndex("by_user", (q) => q.eq("user", person.user)).first();
+      const row = await ctx.db.query("employees").withIndex("by_user", (q) => q.eq("user", person.user)).first().unwrapOr(null);
       if (!row) {
-        await ctx.db.insert("employees", person);
+        const insertResult = await ctx.db.insert("employees", person);
+        if (insertResult.isErr()) return err(insertResult.error);
       } else if (row.name !== person.name || row.title !== person.title || row.department !== person.department) {
-        await ctx.db.patch("employees", row._id, {
+        const patchResult = await ctx.db.patch("employees", row._id, {
           name: person.name,
           title: person.title ?? null,
           department: person.department ?? null,
         });
+        if (patchResult.isErr()) return err(patchResult.error);
       }
     }
+    return ok();
   },
 });
 
@@ -32,8 +35,8 @@ export const list = query({
   returns: v.array(doc(schema, "employees")),
   handler: async (ctx) => {
     const role = ctx.actor?.role;
-    if (!role) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    if (role === "guest" || role === "multi_guest") throw new AppError("Справочник не для гостей", { code: "guests_denied", status: 403 });
+    if (!role) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    if (role === "guest" || role === "multi_guest") return err({ code: "guests_denied", status: 403, message: "Справочник не для гостей" });
     return ctx.db.query("employees").withIndex("by_name").take(1000);
   },
 });

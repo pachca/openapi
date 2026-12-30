@@ -2,6 +2,7 @@ import { OTPField } from "@base-ui/react/otp-field";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { errorText } from "./errorText.js";
 import type { Base } from "./internal/base.js";
+import { isResult } from "./internal/result.js";
 import { isPromise, runReported, useBusy } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
 import { FieldFrame, useField, type FieldBase } from "./internal/field.js";
@@ -18,7 +19,7 @@ export interface OtpInputProps extends FieldBase, Omit<Base<HTMLDivElement>, "re
   /** Прятать знаки точками, как пароль */
   mask?: boolean;
   /**
-   * Код набран целиком: проверьте его. Вернули промис: пока он идёт, ячейки только для чтения и бледнее. Промис выполнился: ячейки
+   * Код набран целиком: проверьте его. Вернули промис: пока он идёт, ячейки только для чтения и бледнее. При успехе: ячейки
    * зелёные, код принят. Отказ: его текст под полем, ячейки красные и вздрагивают, код стирается для нового набора, первый знак убирает
    * отказ
    */
@@ -89,7 +90,7 @@ export function OtpInput({ value, onChange, length = 6, kind = "digits", mask, o
           let checked = false;
           void run(() => {
             const result = onComplete?.(complete);
-            checked = isPromise(result);
+            checked = isPromise(result) || isResult(result);
             return result;
           }).then((ok) => {
             if (ok && checked) setAccepted(complete);

@@ -1,18 +1,21 @@
-import { v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction } from "../_generated/server";
+import { job } from "../_generated/server";
 import { taskHeight } from "../shared/card";
 
 /** Исполнителю назначили задачу: личное сообщение со ссылкой и виджетом задачи. Текст остаётся для уведомления и поиска. */
-export const assigned = internalAction({
+export const assigned = job({
   docs: "Пишет исполнителю в личные сообщения, что ему назначили задачу",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["tasks.byId"],
+  calls: [internal.tasks.byId],
   args: { id: v.id("tasks") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const task = await ctx.runQuery(internal.tasks.byId, { id });
-    if (!task?.assignee) return; // задачу успели удалить или снять исполнителя
-    await ctx.pachca.bot.messages.createMessage({
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const taskResult = await ctx.runQuery(internal.tasks.byId, { id });
+    if (taskResult.isErr()) return err(taskResult.error);
+    const task = taskResult.value;
+    if (!task?.assignee) return ok(); // задачу успели удалить или снять исполнителя
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: {
         message: {
           entityType: "user",
@@ -23,20 +26,27 @@ export const assigned = internalAction({
         },
       },
     });
+    if (createMessageResult.isErr()) return err(createMessageResult.error);
+    return ok();
   },
 });
 
 /** Задачу без исполнителя взял сотрудник: автору сообщение, кто именно. */
-export const taken = internalAction({
+export const taken = job({
   docs: "Пишет автору задачи, что её взял в работу сотрудник",
+  type: "action",
   pachca: { bot: ["messages:create"] },
-  calls: ["tasks.byId"],
+  calls: [internal.tasks.byId],
   args: { id: v.id("tasks") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const task = await ctx.runQuery(internal.tasks.byId, { id });
-    if (!task?.assigneeName) return; // задачу успели удалить или снять исполнителя
-    await ctx.pachca.bot.messages.createMessage({
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const taskResult = await ctx.runQuery(internal.tasks.byId, { id });
+    if (taskResult.isErr()) return err(taskResult.error);
+    const task = taskResult.value;
+    if (!task?.assigneeName) return ok(); // задачу успели удалить или снять исполнителя
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: { message: { entityType: "user", entityId: Number(task.author), content: `${task.assigneeName} берёт в работу задачу [#${task.number} ${task.title}](${ctx.app.url}/tasks/${id})` } },
     });
+    if (createMessageResult.isErr()) return err(createMessageResult.error);
+    return ok();
   },
 });

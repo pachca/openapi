@@ -70,6 +70,15 @@
         "code": "insufficient_scope",
         "message": "ctx.pachca.bot.messages.createMessage: у токена нет скоупа \"messages:create\". Он нужен в pachca.bot объявления функции, права токену выдаёт загрузка версии"
       }
+    },
+    {
+      "what": "лимит Пачки: через сколько секунд повторить",
+      "side": "bot",
+      "method": "messages.createMessage",
+      "args": { "body": { "message": { "entityId": 7, "content": "привет" } } },
+      "request": { "method": "POST", "path": "/messages", "body": { "message": { "entity_id": 7, "content": "привет" } } },
+      "reply": { "status": 429, "data": { "error": "too_many_requests", "error_description": "Too many requests" }, "retryAfter": 30 },
+      "error": { "name": "PachcaError", "status": 429, "code": "too_many_requests", "message": "Too many requests", "retryAfter": 30 }
     }
   ],
   "refusals": [
@@ -77,14 +86,14 @@
       "what": "скоупа нет в объявлении",
       "side": "bot",
       "method": "threads.createStandaloneThread",
-      "code": "scope_missing",
+      "code": "platform_scope_missing",
       "message": "ctx.pachca.bot.threads.createStandaloneThread: добавьте \"threads:create\" в pachca.bot объявления функции"
     },
     {
       "what": "метод только для бота",
       "side": "user",
       "method": "messages.unfurl",
-      "code": "bot_only",
+      "code": "platform_bot_only",
       "message": "ctx.pachca.user.messages.unfurl: метод доступен только боту, вызывайте ctx.pachca.bot.messages.unfurl"
     }
   ]

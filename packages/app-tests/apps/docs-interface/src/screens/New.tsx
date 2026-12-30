@@ -12,9 +12,11 @@ export function NewScreen() {
 
   useEffect(() => draft.write(form.values.title), [form.values.title]);
 
-  // Отказ AppError форма покажет строкой над кнопкой, введённое останется
+  // Отказ из err форма покажет строкой над кнопкой, введённое останется
   const submit = async () => {
-    const id = await add(form.values);
+    const idResult = await add(form.values);
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
     draft.write("");
     await navigate({ to: "/requests/$id", params: { id: String(id) } });
   };

@@ -1,6 +1,7 @@
 import { day, definePreview, fail, file, pending, type Actor } from "@pachca/app-sdk/preview";
 import { api } from "./_generated/api";
 import { vacationBlocks, VACATION_HEIGHT } from "./shared/card";
+import { needsStatus } from "./shared/calendar";
 import { daysIn, overlap } from "./shared/dates";
 
 /** Имена придуманы: файл уходит с исходниками версии. Длинное имя первым ломает узкую вёрстку. */
@@ -55,7 +56,7 @@ const getFor = (id: number, actor: Actor) => {
   const x = vacations.find((y) => y._id === id);
   const admin = actor.role === "owner" || actor.role === "admin";
   if (!x || (x.state === "rejected" && actor.id !== x.owner && actor.id !== x.approver && !admin)) return null;
-  return { ...withNames(x), approverName: x.approver && nameOf(x.approver), approverPhoto: x.approver && photoOf(x.approver), canDecide: x.state === "pending" && x.approver === actor.id };
+  return { ...withNames(x), approverName: x.approver && nameOf(x.approver), approverPhoto: x.approver && photoOf(x.approver), canDecide: x.state === "pending" && x.approver === actor.id, canSetStatus: x.owner === actor.id && needsStatus(x) };
 };
 
 const approver = { actor: { id: "4", role: "user" } } as const;
@@ -112,6 +113,13 @@ export default definePreview(api, {
         Object.assign(found, approve ? { state: undefined } : { state: "rejected", reason });
       },
     },
+    statuses: {
+      now: ({ id }, { actor }) => {
+        const found = vacations.find((x) => x._id === id && x.owner === actor.id);
+        if (!found) return fail("not_found", "Запись не найдена", 404);
+        found.statusSet = true;
+      },
+    },
     card: {
       vacation: ({ id }, { actor }) => ({ blocks: vacationBlocks(getFor(id, actor)) }),
     },
@@ -134,5 +142,6 @@ export default definePreview(api, {
   widgets: [
     { fn: api.card.vacation, args: { id: 12 }, height: VACATION_HEIGHT, path: "/vacations/12", name: "vacation-approver", ...approver },
     { fn: api.card.vacation, args: { id: 7 }, height: VACATION_HEIGHT, path: "/vacations/7", name: "vacation-author", actor: { id: "6", role: "user" } },
+    { fn: api.card.vacation, args: { id: 2 }, height: VACATION_HEIGHT, path: "/vacations/2", name: "vacation-status", actor: { id: "2", role: "user" } }, // отпуск уже идёт, а статус не стоит
   ],
 });

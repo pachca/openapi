@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Attachment, Facts, FileInput, confirm } from "@pachca/app-react/ui";
+import { ErrorScreen, Attachment, Facts, FileInput, confirm } from "@pachca/app-react/ui";
 import type { FileId, Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 
@@ -15,12 +15,14 @@ type Props = {
 
 /** Счёт или чек: приложенный скачивают нажатием, у заявки без счёта файл выбирают в поле. */
 export function Invoice({ request, canAttach, canRemove }: Props) {
-  const invoice = useQuery(api.requests.invoice, request.invoice ? { id: request._id } : "skip");
+  const invoiceResult = useQuery(api.requests.invoice, request.invoice ? { id: request._id } : "skip");
   const setInvoice = useMutation(api.requests.setInvoice);
 
+  if (invoiceResult && invoiceResult.isErr()) return <ErrorScreen error={invoiceResult.error} />;
+  const invoice = invoiceResult?.value;
   const remove = async () => {
     const yes = await confirm({ title: "Убрать счёт", text: "Файл удалится, вместо него можно будет приложить другой.", confirm: "Убрать", danger: true });
-    if (yes) await setInvoice({ id: request._id, file: null });
+    if (yes) return setInvoice({ id: request._id, file: null });
   };
 
   if (!request.invoice) {
@@ -33,8 +35,10 @@ export function Invoice({ request, canAttach, canRemove }: Props) {
         accept=".pdf,.png,.jpg,.jpeg"
         maxSize={10 * 1024 * 1024}
         onFile={async (file, upload) => {
-          const id = await pachca.files.upload(api.requests.invoiceUpload, file, upload);
-          await setInvoice({ id: request._id, file: id });
+          const idResult = await pachca.files.upload(api.requests.invoiceUpload, file, upload);
+          if (idResult.isErr()) return idResult;
+          const id = idResult.value;
+          return setInvoice({ id: request._id, file: id });
         }}
       />
     );

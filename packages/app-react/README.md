@@ -4,11 +4,11 @@ React для приложений Пачки: хуки к данным прил�
 
 ## Хуки
 
-`@pachca/app-react` это хуки поверх `window.pachca`, который подставляет платформа: `useQuery`, `useMutation`, `useAction`, `useJob`, `useJobStatus`, `usePachca`. Аргументы и результаты типизированы функциями сервера. Вход сотрудника во внешний сервис (Sentry, Jira и подобные) даёт `useConnector`, картинку файла приложения показывают `FileImage` и `useFileSrc`, виджет из сообщения читает `useWidget`, а код отказа функции проверяет `isFunctionError`.
+`@pachca/app-react` это хуки поверх `window.pachca`, который подставляет платформа: `useQuery`, `useSuspenseQuery`, `useMutation`, `useAction`, `useJob`, `useJobStatus`, `usePachca`. Аргументы и результаты типизированы функциями сервера. Вход сотрудника во внешний сервис (Sentry, Jira и подобные) даёт `useConnector`, картинку файла приложения показывают `FileImage` и `useFileSrc`, виджет из сообщения читает `useWidget`, а при отказе функции `result.isErr()` даёт доступ к `result.error.code`.
 
 ## Компоненты
 
-`@pachca/app-react/ui` это дизайн-система Пачки: раскладка, списки, таблицы, доски, формы, окна и уведомления. Компоненты сами подстраиваются, когда приложение открыто во весь экран, в сайдбаре рядом с чатом (от 350 пикселей) или в мобильном приложении Пачки для iOS и Android, и адаптированы для работы на тач-интерфейсах. Светлая и тёмная тема, клавиатура, загрузка и ошибки в них уже есть. Компонент принимает значение, отдаёт значение, а обработчик возвращает промис. Стили подключает первая строка `src/styles.css`:
+`@pachca/app-react/ui` это дизайн-система Пачки: раскладка, списки, таблицы, доски, формы, окна и уведомления. Компоненты сами подстраиваются, когда приложение открыто во весь экран, в сайдбаре рядом с чатом (от 350 пикселей) или в мобильном приложении Пачки для iOS и Android, и адаптированы для работы на тач-интерфейсах. Светлая и тёмная тема, клавиатура, загрузка и ошибки в них уже есть. Компонент принимает значение, отдаёт значение, а обработчик возвращает результат вызова. При `err` кнопка показывает уведомление, форма сохраняет ввод и показывает причину отказа над кнопкой. Стили подключает первая строка `src/styles.css`:
 
 ```css
 @import "@pachca/app-react/ui.css";
@@ -16,12 +16,13 @@ React для приложений Пачки: хуки к данным прил�
 
 ```tsx
 import { useMutation, useQuery } from "@pachca/app-react";
-import { FormDialog, Input, List, ListItem, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, FormDialog, Input, List, ListItem, useForm } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 
 export function Requests() {
   const requests = useQuery(api.requests.list);
-  return <List empty="Заявок пока нет">{requests?.map((one) => <ListItem key={one._id} title={one.title} />)}</List>;
+  if (requests && requests.isErr()) return <ErrorScreen error={requests.error} />;
+  return <List empty="Заявок пока нет">{requests?.value.map((one) => <ListItem key={one._id} title={one.title} />)}</List>;
 }
 
 export function NewRequest({ onClose }: { onClose: () => void }) {

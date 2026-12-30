@@ -54,7 +54,8 @@ export function NewShift({ team, members, from, userId, onClose }: { team: Id<"t
       title="Новое дежурство"
       submit="Назначить"
       onSubmit={async () => {
-        await add({ team, ...argsOf(form.values) });
+        const addResult = await add({ team, ...argsOf(form.values) });
+        if (addResult.isErr()) return addResult;
         added.current = form.values.from;
       }}
       onClose={() => onClose(added.current)}

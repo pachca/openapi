@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Button, confirm, Empty, Icon, List, ListItem, Loading, Menu, plural, Row, Segments, Toolbar } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Button, confirm, Empty, Icon, List, ListItem, Loading, Menu, plural, Row, Segments, Toolbar } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { KINDS } from "../../shared/plans";
 import { NewMaterial, useOpenForm } from "../forms";
@@ -18,12 +18,16 @@ const SHOW = { all: "Все", ...Object.fromEntries(Object.entries(KINDS).map(([
 
 /** Курсы и документы списком: ссылка открывается в браузере. */
 export function MaterialsScreen() {
-  const materials = useQuery(api.materials.list);
-  const access = useQuery(api.newcomers.access);
+  const materialsResult = useQuery(api.materials.list);
+  const materials = materialsResult?.isOk() ? materialsResult.value : undefined;
+  const accessResult = useQuery(api.newcomers.access);
   const remove = useMutation(api.materials.remove);
   const open = useOpenForm();
   const [kind, setKind] = useState("all");
+  const access = accessResult?.isOk() ? accessResult.value : undefined;
   const [editing, setEditing] = useState<NonNullable<typeof materials>[number]>();
+  if (accessResult && accessResult.isErr()) return <ErrorScreen error={accessResult.error} />;
+  if (materialsResult && materialsResult.isErr()) return <ErrorScreen error={materialsResult.error} />;
 
   if (materials === undefined) return <Loading />;
   if (materials.length === 0) {
@@ -71,7 +75,7 @@ export function MaterialsScreen() {
                           danger: true,
                           onSelect: async () => {
                             if (await confirm({ title: "Убрать материал", text: `«${m.title}» пропадёт из материалов. Ссылки в шагах планов останутся.`, confirm: "Убрать", danger: true })) {
-                              await remove({ id: m._id });
+                              return remove({ id: m._id });
                             }
                           },
                         },

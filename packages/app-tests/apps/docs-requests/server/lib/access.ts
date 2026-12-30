@@ -1,12 +1,12 @@
-import { AppError, type Actor } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, type Actor } from "@pachca/app-sdk/server";
 
 /** Сотрудник, который открыл приложение. Гостям оно недоступно. */
-export function employee(actor: Actor | null): Actor {
-  if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+export function employee(actor: Actor | null): Result<Actor, AppFailure> {
+  if (!actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
   if (actor.role === "guest" || actor.role === "multi_guest") {
-    throw new AppError("Приложение доступно только сотрудникам", { code: "forbidden", status: 403 });
+    return err({ code: "forbidden", status: 403, message: "Приложение доступно только сотрудникам" });
   }
-  return actor;
+  return ok(actor);
 }
 
 export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner" || actor?.role === "admin";
@@ -15,8 +15,10 @@ export const isAdmin = (actor: Actor | null): boolean => actor?.role === "owner"
 export const isManager = (actor: Actor | null): boolean => actor?.audiences.includes("managers") ?? false;
 
 /** Проверка там, где функция открыта всем, а часть ответа только аудитории «Ведут заявки». */
-export function manager(actor: Actor | null): Actor {
-  const who = employee(actor);
-  if (!isManager(who)) throw new AppError("Это доступно тем, кто ведёт заявки", { code: "forbidden", status: 403 });
-  return who;
+export function manager(actor: Actor | null): Result<Actor, AppFailure> {
+  const whoResult = employee(actor);
+  if (whoResult.isErr()) return err(whoResult.error);
+  const who = whoResult.value;
+  if (!isManager(who)) return err({ code: "forbidden", status: 403, message: "Это доступно тем, кто ведёт заявки" });
+  return ok(who);
 }

@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
 import { mutation, query } from "../_generated/server";
 import { today } from "../shared/dates";
@@ -14,15 +14,16 @@ export const open = query({
   db: { read: ["swaps", "shifts", "people"] },
   args: { team: v.id("teams") },
   handler: async (ctx, { team }) => {
-    employee(ctx.actor);
-    const swaps = await ctx.db.query("swaps").withIndex("by_team", (q) => q.eq("team", team).eq("state", "open")).take(100);
-    const shifts = await Promise.all(swaps.map((x) => ctx.db.get("shifts", x.shift)));
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const swaps = await ctx.db.query("swaps").withIndex("by_team", (q) => q.eq("team", team).eq("state", "open")).take(100).unwrapOr([]);
+    const shifts = await Promise.all(swaps.map((x) => ctx.db.get("shifts", x.shift).unwrapOr(null)));
     const names = await membersOf(ctx, swaps.map((x) => x.from));
     const now = today();
-    return swaps
+    return ok(swaps
       .map((x, i) => ({ _id: x._id, shift: x.shift, from: shifts[i]!.from, to: shifts[i]!.to, userId: x.from, name: names.get(x.from)!.name, reason: x.reason }))
       .filter((x) => x.to >= now) // прошедшее дежурство уже не передать
-      .sort((a, b) => a.from.localeCompare(b.from));
+      .sort((a, b) => a.from.localeCompare(b.from)));
   },
 });
 
@@ -31,14 +32,18 @@ export const ask = mutation({
   callers: { ui: true },
   db: { write: ["swaps"], read: ["shifts"] },
   args: { shift: v.id("shifts"), reason: v.optional(v.string()) },
-  handler: async (ctx, { shift: id, reason }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const shift = await ctx.db.get("shifts", id);
-    if (!shift || shift.userId !== me.id) throw new AppError("Замену просит сам дежурный", { code: "forbidden", status: 403 });
-    if (shift.to < today()) throw new AppError("Дежурство уже прошло", { code: "past", status: 409 });
-    const swaps = await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", id)).take(50);
-    if (swaps.some((x) => x.state === "open")) throw new AppError("Замену уже ищут", { code: "asked", status: 409 });
-    await ctx.db.insert("swaps", { shift: id, team: shift.team, from: me.id, state: "open", ...(reason?.trim() && { reason: reason.trim().slice(0, 300) }) });
+  handler: async (ctx, { shift: id, reason }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const shift = await ctx.db.get("shifts", id).unwrapOr(null);
+    if (!shift || shift.userId !== me.id) return err({ code: "forbidden", status: 403, message: "Замену просит сам дежурный" });
+    if (shift.to < today()) return err({ code: "past", status: 409, message: "Дежурство уже прошло" });
+    const swaps = await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", id)).take(50).unwrapOr([]);
+    if (swaps.some((x) => x.state === "open")) return err({ code: "asked", status: 409, message: "Замену уже ищут" });
+    const insertResult = await ctx.db.insert("swaps", { shift: id, team: shift.team, from: me.id, state: "open", ...(reason?.trim() && { reason: reason.trim().slice(0, 300) }) });
+    if (insertResult.isErr()) return err(insertResult.error);
+    return ok();
   },
 });
 
@@ -47,11 +52,17 @@ export const cancel = mutation({
   callers: { ui: true },
   db: { write: ["swaps"] },
   args: { id: v.id("swaps") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const swap = await ctx.db.get("swaps", id);
-    if (!swap || swap.from !== me.id) throw new AppError("Просьба не найдена", { code: "not_found", status: 404 });
-    if (swap.state === "open") await ctx.db.patch("swaps", id, { state: "canceled", closedAt: Date.now() });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const swap = await ctx.db.get("swaps", id).unwrapOr(null);
+    if (!swap || swap.from !== me.id) return err({ code: "not_found", status: 404, message: "Просьба не найдена" });
+    if (swap.state === "open") {
+      const patchResult = await ctx.db.patch("swaps", id, { state: "canceled", closedAt: Date.now() });
+      if (patchResult.isErr()) return err(patchResult.error);
+    }
+    return ok();
   },
 });
 
@@ -60,25 +71,31 @@ export const take = mutation({
   docs: "Берёт дежурство коллеги, который просит замену, если в эти дни у берущего нет своего дежурства",
   callers: { ui: true },
   db: { write: ["swaps", "shifts"], read: ["members", "teams", "people"] },
-  calls: ["notify.tell"],
+  schedules: { bot: [internal.notify.tell] },
   args: { id: v.id("swaps") },
-  handler: async (ctx, { id }): Promise<void> => {
-    const me = employee(ctx.actor);
-    const swap = await ctx.db.get("swaps", id);
-    if (!swap || swap.state === "canceled") throw new AppError("Просьбу отозвали", { code: "canceled", status: 409 });
-    if (swap.state === "taken") throw new AppError("Дежурство уже взял другой коллега", { code: "taken", status: 409 });
-    if (swap.from === me.id) throw new AppError("Это ваше дежурство", { code: "own", status: 409 });
-    if (!(await isMember(ctx, swap.team, me.id))) throw new AppError("Замену берут коллеги из этой команды", { code: "not_member", status: 403 });
-    const shift = (await ctx.db.get("shifts", swap.shift))!;
-    if (shift.to < today()) throw new AppError("Дежурство уже прошло", { code: "past", status: 409 });
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const meResult = employee(ctx.actor);
+    if (meResult.isErr()) return err(meResult.error);
+    const me = meResult.value;
+    const swap = await ctx.db.get("swaps", id).unwrapOr(null);
+    if (!swap || swap.state === "canceled") return err({ code: "canceled", status: 409, message: "Просьбу отозвали" });
+    if (swap.state === "taken") return err({ code: "taken", status: 409, message: "Дежурство уже взял другой коллега" });
+    if (swap.from === me.id) return err({ code: "own", status: 409, message: "Это ваше дежурство" });
+    if (!(await isMember(ctx, swap.team, me.id))) return err({ code: "not_member", status: 403, message: "Замену берут коллеги из этой команды" });
+    const shift = (await ctx.db.get("shifts", swap.shift).unwrapOr(null))!;
+    if (shift.to < today()) return err({ code: "past", status: 409, message: "Дежурство уже прошло" });
     const mine = await busy(ctx, me.id, shift);
-    if (mine) throw new AppError(`В эти дни у вас своё дежурство: ${periodName(mine.from, mine.to)}`, { code: "busy", status: 409 });
+    if (mine) return err({ code: "busy", status: 409, message: `В эти дни у вас своё дежурство: ${periodName(mine.from, mine.to)}` });
     // Резервный, который берёт дежурство сам, перестаёт быть резервным
-    await ctx.db.patch("shifts", shift._id, { userId: me.id, ...(shift.backup === me.id && { backup: null }) });
-    await ctx.db.patch("swaps", id, { state: "taken", takenBy: me.id, closedAt: Date.now() });
-    const team = await ctx.db.get("teams", swap.team);
+    const patchResult = await ctx.db.patch("shifts", shift._id, { userId: me.id, ...(shift.backup === me.id && { backup: null }) });
+    if (patchResult.isErr()) return err(patchResult.error);
+    const patchResult2 = await ctx.db.patch("swaps", id, { state: "taken", takenBy: me.id, closedAt: Date.now() });
+    if (patchResult2.isErr()) return err(patchResult2.error);
+    const team = await ctx.db.get("teams", swap.team).unwrapOr(null);
     const name = (await membersOf(ctx, [me.id])).get(me.id)!.name;
     const content = `Замена нашлась. ${periodName(shift.from, shift.to)} в команде «${team?.name}» дежурит ${name}.`;
-    await ctx.scheduler.runAfter(0, internal.notify.tell, { userId: swap.from, content });
+    const createResult = await ctx.schedules.create({ name: "Сообщить о замене", as: "bot", handler: internal.notify.tell, args: { userId: swap.from, content }, delay: 0 });
+    if (createResult.isErr()) return err(createResult.error);
+    return ok();
   },
 });

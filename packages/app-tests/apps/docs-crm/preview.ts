@@ -205,6 +205,6 @@ export default definePreview(api, {
     { path: "/deals", name: "loading", data: { deals: { board: pending } } },
     { path: "/deals/3", name: "deal-loading", data: { deals: { get: pending } } },
     { path: "/deals/3", name: "comments-loading", data: { comments: { list: pending } } },
-    { path: "/deals", name: "error", data: { deals: { board: fail("function_error", "Сбой в функции", 500) } } },
+    { path: "/deals", name: "error", data: { deals: { board: fail("platform_function_error", "Сбой в функции", 500) } } },
   ],
 });

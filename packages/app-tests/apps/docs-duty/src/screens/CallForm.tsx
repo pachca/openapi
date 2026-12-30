@@ -15,7 +15,8 @@ export function CallForm({ team, duty, onClose }: Props) {
       title="Позвать дежурного"
       submit="Позвать"
       onSubmit={async () => {
-        await call({ team, reason: form.values.reason });
+        const callResult = await call({ team, reason: form.values.reason });
+        if (callResult.isErr()) return callResult;
         toast(`${duty.name} получит сообщение от бота`, { tone: "success" });
       }}
       onClose={onClose}

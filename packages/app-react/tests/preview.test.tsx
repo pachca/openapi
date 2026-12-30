@@ -33,7 +33,7 @@ const stand = bridge.install(
         list: () => rows,
         get: ({ id }: { id: number }) => rows.find((r) => r._id === id) ?? null,
         slow: pending,
-        limited: fail("rate_limited", "Слишком много запросов", 429),
+        limited: fail("platform_rate_limited", "Слишком много запросов", 429),
         add: ({ text }: { text: string }) => {
           rows.push({ _id: rows.length + 1, text });
           return rows.length;
@@ -84,30 +84,30 @@ class Boundary extends Component<{ children: ReactNode }, { error?: unknown }> {
   }
 }
 
-const texts = (v: Row[] | undefined) => (v === undefined ? "грузится" : v.map((r) => r.text).join(", "));
+const texts = (v: ReturnType<typeof useQuery<typeof list>>) => v?.match((rows) => rows.map((r) => r.text).join(", "), (error) => <ErrorScreen error={error} />) ?? "грузится";
 
 test("useQuery: значение, аргументы, pending остаётся загрузкой", async () => {
   function App() {
     return (
       <>
-        <p>{texts(useQuery(list))}</p>
-        <p>{useQuery(get, { id: 1 })?.text ?? "…"}</p>
-        <p>{texts(useQuery(slow))}</p>
+        <div>{texts(useQuery(list))}</div>
+        <p>{useQuery(get, { id: 1 })?._unsafeUnwrap()?.text ?? "…"}</p>
+        <div>{texts(useQuery(slow))}</div>
       </>
     );
   }
   const r = await render(<App />);
-  expect([...r.el.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["Созвон", "Созвон", "грузится"]);
+  expect([...r.el.querySelectorAll("div, p")].map((p) => p.textContent)).toEqual(["Созвон", "Созвон", "грузится"]);
   await r.unmount();
 });
 
-test("useQuery: fail(rate_limited) даёт текст ErrorScreen, нет примера даёт «Нет примера…»", async () => {
+test("useQuery: fail(platform_rate_limited) даёт текст ErrorScreen, нет примера даёт «Нет примера…»", async () => {
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
   function Limited() {
-    return <p>{texts(useQuery(limited))}</p>;
+    return <div>{texts(useQuery(limited))}</div>;
   }
   function Missing() {
-    return <p>{texts(useQuery(missing, { month: "2026-12" }))}</p>;
+    return <div>{texts(useQuery(missing, { month: "2026-12" }))}</div>;
   }
   const a = await render(<Boundary><Limited /></Boundary>);
   expect(a.el.textContent).toContain("Слишком часто. Повторите через несколько секунд");
@@ -125,12 +125,12 @@ test("useMutation: пример добавляет строку и живой з
   function App() {
     addNote = useMutation(add);
     refuseIt = useMutation(refuse);
-    return <p>{texts(useQuery(list))}</p>;
+    return <div>{texts(useQuery(list))}</div>;
   }
   const r = await render(<App />);
   await act(async () => void (await addNote!({ text: "Вода" })));
   expect(r.el.textContent).toBe("Созвон, Вода");
-  const e = await refuseIt!().catch((x: unknown) => x);
+  const e = (await refuseIt!())._unsafeUnwrapErr();
   expect(isFunctionError(e)).toBe(true);
   expect(e).toMatchObject({ code: "bad_text", status: 400, message: "Напишите текст" });
   await r.unmount();
@@ -141,16 +141,16 @@ test("useMutation: оптимистичное значение видно сра
   const optimistic = (store: OptimisticStore) => store.setQuery(list, {}, [...(store.getQuery(list, {}) ?? []), { _id: -1, text: "Чай" }]);
   function App() {
     run = useMutation(touch).withOptimisticUpdate(optimistic);
-    return <p>{texts(useQuery(list))}</p>;
+    return <div>{texts(useQuery(list))}</div>;
   }
   const r = await render(<App />);
   const before = r.el.textContent;
-  let done: Promise<void> | undefined;
+  let done: ReturnType<ReactMutation<typeof touch>> | undefined;
   act(() => {
     done = run!();
   });
   expect(r.el.textContent).toBe(`${before}, Чай`);
-  await act(async () => done);
+  await act(async () => void (await done));
   expect(r.el.textContent).toBe(before);
   await r.unmount();
 });
@@ -168,12 +168,12 @@ test("useJob: success с результатом, running и отмена", async
   await settle();
   expect(sent).toMatchObject({ state: "success", result: { to: "a@b" }, isRunning: false });
   let id: JobId<null> | undefined;
-  await act(async () => void (id = await waiting!.start()));
+  await act(async () => void (id = (await waiting!.start())._unsafeUnwrap()));
   await settle();
   expect(id).toBeTypeOf("number");
   expect(waiting).toMatchObject({ state: "running", isRunning: true });
   let canceled = false;
-  await act(async () => void (canceled = await waiting!.cancel()));
+  await act(async () => void (canceled = (await waiting!.cancel())._unsafeUnwrap()));
   await settle();
   expect(canceled).toBe(true);
   expect(waiting).toMatchObject({ state: "canceled", isRunning: false });

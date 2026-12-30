@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
-import { Button, Card, Empty, List, ListItem, Page } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Card, Empty, List, ListItem, Page } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { count, duration } from "../../shared/plans";
 import { useOpenForm } from "../forms";
@@ -10,10 +10,14 @@ import { useOpenForm } from "../forms";
  * «Настройки» в шапке, она есть только у HR. Шаблон открывается своим экраном с шагами.
  */
 export function SettingsScreen() {
-  const access = useQuery(api.newcomers.access);
-  const templates = useQuery(api.templates.list, access?.hr ? {} : "skip");
+  const accessResult = useQuery(api.newcomers.access);
+  const access = accessResult?.isOk() ? accessResult.value : undefined;
+  const templatesResult = useQuery(api.templates.list, access?.hr ? {} : "skip");
   const open = useOpenForm();
 
+  if (accessResult && accessResult.isErr()) return <ErrorScreen error={accessResult.error} />;
+  if (templatesResult && templatesResult.isErr()) return <ErrorScreen error={templatesResult.error} />;
+  const templates = templatesResult?.value;
   return (
     <Page width="narrow" title="Настройки" back={<Link to="/plan" />}>
       {access?.hr === false ? (

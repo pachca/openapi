@@ -1,4 +1,4 @@
-import { AppError, v, type Doc, type Id } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v, type Doc, type Id } from "@pachca/app-sdk/server";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { addDays, daysIn, isDate, overlap, shiftMonth, today } from "../shared/dates";
 import { clash, hoursPerDay, isTime, LONGEST, monthsOf, onNow } from "../shared/shifts";
@@ -14,14 +14,14 @@ type When = Period & { start?: string; end?: string };
 
 /** Дежурства команды, которые задевают период. Дежурство лежит в месяце своего первого дня. */
 async function ofTeam(ctx: Read, team: Id<"teams">, period: Period) {
-  const months = await Promise.all(monthsOf(period.from, period.to).map((month) => ctx.db.query("shifts").withIndex("by_team", (q) => q.eq("team", team).eq("month", month)).take(100)));
+  const months = await Promise.all(monthsOf(period.from, period.to).map((month) => ctx.db.query("shifts").withIndex("by_team", (q) => q.eq("team", team).eq("month", month)).take(100).unwrapOr([])));
   return months.flat().filter((x) => overlap(x, period));
 }
 
 /** Своё дежурство сотрудника в эти дни и часы в любой команде: двух сразу у одного человека не бывает. */
 export async function busy(ctx: Read, userId: string, when: When, except?: Id<"shifts">) {
   for (const month of monthsOf(when.from, when.to)) {
-    const rows = await ctx.db.query("shifts").withIndex("by_user", (q) => q.eq("userId", userId).eq("month", month)).take(100);
+    const rows = await ctx.db.query("shifts").withIndex("by_user", (q) => q.eq("userId", userId).eq("month", month)).take(100).unwrapOr([]);
     const found = rows.find((x) => x._id !== except && clash(x, when));
     if (found) return found;
   }
@@ -34,8 +34,8 @@ type Shift = Doc<typeof schema, "shifts">;
 async function shown(ctx: Ctx<{ db: { read: ["swaps", "people", "teams"] } }>, shifts: Shift[]) {
   const names = await membersOf(ctx, shifts.flatMap((x) => [x.userId, ...(x.backup ? [x.backup] : [])]));
   const teams = [...new Set(shifts.map((x) => x.team))];
-  const open = (await Promise.all(teams.map((team) => ctx.db.query("swaps").withIndex("by_team", (q) => q.eq("team", team).eq("state", "open")).take(100)))).flat();
-  const teamNames = new Map(await Promise.all(teams.map(async (team) => [team, (await ctx.db.get("teams", team))?.name ?? "Команда"] as const)));
+  const open = (await Promise.all(teams.map((team) => ctx.db.query("swaps").withIndex("by_team", (q) => q.eq("team", team).eq("state", "open")).take(100).unwrapOr([])))).flat();
+  const teamNames = new Map(await Promise.all(teams.map(async (team) => [team, (await ctx.db.get("teams", team).unwrapOr(null))?.name ?? "Команда"] as const)));
   return shifts.map((x) => {
     const swap = open.find((s) => s.shift === x._id);
     return {
@@ -63,9 +63,10 @@ export const inRange = query({
   db: { read: ["shifts", "swaps", "people", "teams"] },
   args: { team: v.id("teams"), from: v.string(), to: v.string() },
   handler: async (ctx, { team, from, to }) => {
-    employee(ctx.actor);
-    if (!isDate(from) || !isDate(to) || from > to || daysIn(from, to) > 42) throw new AppError("Такого периода нет", { code: "bad_period" });
-    return shown(ctx, await ofTeam(ctx, team, { from, to }));
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!isDate(from) || !isDate(to) || from > to || daysIn(from, to) > 42) return err({ code: "bad_period", message: "Такого периода нет" });
+    return ok(await shown(ctx, await ofTeam(ctx, team, { from, to })));
   },
 });
 
@@ -75,9 +76,10 @@ export const get = query({
   db: { read: ["shifts", "swaps", "people", "teams"] },
   args: { id: v.id("shifts") },
   handler: async (ctx, { id }) => {
-    employee(ctx.actor);
-    const shift = await ctx.db.get("shifts", id);
-    return shift ? (await shown(ctx, [shift]))[0]! : null;
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const shift = await ctx.db.get("shifts", id).unwrapOr(null);
+    return ok(shift ? (await shown(ctx, [shift]))[0]! : null);
   },
 });
 
@@ -87,9 +89,10 @@ export const now = query({
   db: { read: ["shifts", "swaps", "people", "teams"] },
   args: { team: v.id("teams") },
   handler: async (ctx, { team }) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const shift = await current(ctx, team);
-    return shift ? (await shown(ctx, [shift]))[0]! : null;
+    return ok(shift ? (await shown(ctx, [shift]))[0]! : null);
   },
 });
 
@@ -99,28 +102,30 @@ export const history = query({
   db: { read: ["swaps", "people"] },
   args: { shift: v.id("shifts") },
   handler: async (ctx, { shift }) => {
-    employee(ctx.actor);
-    const swaps = (await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", shift)).take(50)).filter((x) => x.state === "taken");
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const swaps = (await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", shift)).take(50).unwrapOr([])).filter((x) => x.state === "taken");
     const names = await membersOf(ctx, swaps.flatMap((x) => [x.from, x.takenBy!]));
-    return swaps
+    return ok(swaps
       .map((x) => ({ _id: x._id, from: names.get(x.from)!.name, fromPhoto: names.get(x.from)!.src, to: names.get(x.takenBy!)!.name, photo: names.get(x.takenBy!)!.src, reason: x.reason, at: x.closedAt! }))
-      .sort((a, b) => b.at - a.at);
+      .sort((a, b) => b.at - a.at));
   },
 });
 
 /** Даты и часы по порядку, дежурный и резервный из команды, это время не занято ни в команде, ни у самого дежурного. */
 async function check(ctx: Ctx<{ db: { read: ["shifts", "members", "teams"] } }>, args: { team: Id<"teams">; userId: string; backup?: string } & When, except?: Id<"shifts">) {
   const { team, userId, backup, from, to, start, end } = args;
-  if (!(await ctx.db.get("teams", team))) throw new AppError("Команда не найдена", { code: "not_found", status: 404 });
-  if (!isDate(from) || !isDate(to) || from > to) throw new AppError("Проверьте даты", { code: "bad_period" });
+  if (!(await ctx.db.get("teams", team).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Команда не найдена" });
+  if (!isDate(from) || !isDate(to) || from > to) return err({ code: "bad_period", message: "Проверьте даты" });
   if (Boolean(start) !== Boolean(end) || (start && (!isTime(start) || !isTime(end!) || hoursPerDay(args)! <= 0))) {
-    throw new AppError("Проверьте часы дежурства: начало раньше конца, «00:00» в конце это полночь", { code: "bad_hours" });
+    return err({ code: "bad_hours", message: "Проверьте часы дежурства: начало раньше конца, «00:00» в конце это полночь" });
   }
-  if (daysIn(from, to) > LONGEST) throw new AppError("Дежурство не длиннее четырёх недель", { code: "long_period" });
-  if (!(await isMember(ctx, team, userId))) throw new AppError("Дежурный не из этой команды", { code: "not_member" });
-  if (backup && (backup === userId || !(await isMember(ctx, team, backup)))) throw new AppError("Резервным назначьте другого человека из команды", { code: "bad_backup" });
-  if ((await ofTeam(ctx, team, args)).some((x) => x._id !== except && clash(x, args))) throw new AppError("В эти дни и часы в команде уже есть дежурный", { code: "overlap", status: 409 });
-  if (await busy(ctx, userId, args, except)) throw new AppError("В эти дни и часы у него уже есть дежурство", { code: "busy", status: 409 });
+  if (daysIn(from, to) > LONGEST) return err({ code: "long_period", message: "Дежурство не длиннее четырёх недель" });
+  if (!(await isMember(ctx, team, userId))) return err({ code: "not_member", message: "Дежурный не из этой команды" });
+  if (backup && (backup === userId || !(await isMember(ctx, team, backup)))) return err({ code: "bad_backup", message: "Резервным назначьте другого человека из команды" });
+  if ((await ofTeam(ctx, team, args)).some((x) => x._id !== except && clash(x, args))) return err({ code: "overlap", status: 409, message: "В эти дни и часы в команде уже есть дежурный" });
+  if (await busy(ctx, userId, args, except)) return err({ code: "busy", status: 409, message: "В эти дни и часы у него уже есть дежурство" });
+  return ok();
 }
 
 const fields = {
@@ -141,10 +146,12 @@ export const add = mutation({
   audiences: [coordinators],
   db: { read: ["members", "teams"], write: ["shifts"] },
   args: { team: v.id("teams"), ...fields },
-  handler: async (ctx, args): Promise<Id<"shifts">> => {
-    employee(ctx.actor);
+  handler: async (ctx, args): Promise<Result<Id<"shifts">, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     const shift = { team: args.team, userId: args.userId, backup: args.backup || undefined, from: args.from, to: args.to, ...hours(args) };
-    await check(ctx, shift);
+    const checkResult = await check(ctx, shift);
+    if (checkResult.isErr()) return err(checkResult.error);
     return ctx.db.insert("shifts", { ...shift, month: args.from.slice(0, 7) });
   },
 });
@@ -155,19 +162,26 @@ export const update = mutation({
   audiences: [coordinators],
   db: { read: ["members", "teams"], write: ["shifts", "swaps"] },
   args: { id: v.id("shifts"), ...fields },
-  handler: async (ctx, { id, ...args }): Promise<void> => {
-    employee(ctx.actor);
-    const shift = await ctx.db.get("shifts", id);
-    if (!shift) throw new AppError("Дежурство не найдено", { code: "not_found", status: 404 });
+  handler: async (ctx, { id, ...args }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const shift = await ctx.db.get("shifts", id).unwrapOr(null);
+    if (!shift) return err({ code: "not_found", status: 404, message: "Дежурство не найдено" });
     const { start, end } = hours(args);
-    await check(ctx, { userId: args.userId, from: args.from, to: args.to, start, end, team: shift.team, backup: args.backup || undefined }, id);
+    const checkResult = await check(ctx, { userId: args.userId, from: args.from, to: args.to, start, end, team: shift.team, backup: args.backup || undefined }, id);
+    if (checkResult.isErr()) return err(checkResult.error);
     if (args.userId !== shift.userId) {
-      for (const swap of await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", id)).take(50)) {
-        if (swap.state === "open") await ctx.db.patch("swaps", swap._id, { state: "canceled", closedAt: Date.now() });
+      for (const swap of await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", id)).take(50).unwrapOr([])) {
+        if (swap.state === "open") {
+          const patchResult = await ctx.db.patch("swaps", swap._id, { state: "canceled", closedAt: Date.now() });
+          if (patchResult.isErr()) return err(patchResult.error);
+        }
       }
     }
     // пустые резервный и часы убирают поле: очищает только null
-    await ctx.db.patch("shifts", id, { userId: args.userId, from: args.from, to: args.to, backup: args.backup || null, start: start ?? null, end: end ?? null, month: args.from.slice(0, 7) });
+    const patchResult2 = await ctx.db.patch("shifts", id, { userId: args.userId, from: args.from, to: args.to, backup: args.backup || null, start: start ?? null, end: end ?? null, month: args.from.slice(0, 7) });
+    if (patchResult2.isErr()) return err(patchResult2.error);
+    return ok();
   },
 });
 
@@ -177,11 +191,19 @@ export const remove = mutation({
   audiences: [coordinators],
   db: { write: ["shifts", "swaps"] },
   args: { id: v.id("shifts") },
-  handler: async (ctx, { id }): Promise<void> => {
-    employee(ctx.actor);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     // Сначала замены: пока они ссылаются на дежурство, удалить его нельзя
-    for (const swap of await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", id)).take(50)) await ctx.db.delete("swaps", swap._id);
-    if (await ctx.db.get("shifts", id)) await ctx.db.delete("shifts", id);
+    for (const swap of await ctx.db.query("swaps").withIndex("by_shift", (q) => q.eq("shift", id)).take(50).unwrapOr([])) {
+      const deleteResult = await ctx.db.delete("swaps", swap._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    if (await ctx.db.get("shifts", id).unwrapOr(null)) {
+      const deleteResult2 = await ctx.db.delete("shifts", id);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
+    }
+    return ok();
   },
 });
 
@@ -198,11 +220,12 @@ export const hoursOfMonth = query({
   db: { read: ["shifts", "members", "people"] },
   args: { team: v.id("teams"), month: v.string() },
   handler: async (ctx, { team, month }) => {
-    employee(ctx.actor);
-    if (!/^\d{4}-\d{2}$/.test(month) || !isDate(`${month}-01`)) throw new AppError("Такого месяца нет", { code: "bad_month" });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!/^\d{4}-\d{2}$/.test(month) || !isDate(`${month}-01`)) return err({ code: "bad_month", message: "Такого месяца нет" });
     const period = { from: `${month}-01`, to: addDays(`${shiftMonth(month, 1)}-01`, -1) };
     const shifts = await ofTeam(ctx, team, period);
-    const members = await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(100);
+    const members = await ctx.db.query("members").withIndex("by_team", (q) => q.eq("team", team)).take(100).unwrapOr([]);
     const ids = [...new Set([...members.map((m) => m.userId), ...shifts.map((x) => x.userId)])];
     const names = await membersOf(ctx, ids);
     // Дни дежурства внутри месяца: дежурство 28 ноября – 4 декабря даёт декабрю четыре дня
@@ -218,6 +241,6 @@ export const hoursOfMonth = query({
         allDay: own.filter((x) => hoursPerDay(x) === null).reduce((sum, x) => sum + days(x), 0),
       };
     });
-    return people.sort((a, b) => b.hours - a.hours || b.allDay - a.allDay || a.name.localeCompare(b.name, "ru"));
+    return ok(people.sort((a, b) => b.hours - a.hours || b.allDay - a.allDay || a.name.localeCompare(b.name, "ru")));
   },
 });

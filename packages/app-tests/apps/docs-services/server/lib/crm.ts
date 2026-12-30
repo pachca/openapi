@@ -1,4 +1,4 @@
-import { AppError, connection } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, connection } from "@pachca/app-sdk/server";
 import type { Ctx } from "../../_generated/server";
 
 /** CRM: ключ CRM_KEY платформа добавит в каждый запрос заголовком `Authorization: Bearer <ключ>`. */
@@ -10,18 +10,20 @@ export async function crm(
   path: `/${string}`,
   body?: unknown,
   headers: Record<string, string> = {},
-): Promise<unknown> {
+): Promise<Result<unknown, AppFailure>> {
   const res = await ctx
     .fetch(`https://crm.example.com${path}`, {
       method: body ? "POST" : "GET",
       headers: { "Content-Type": "application/json", ...headers },
       body: body ? JSON.stringify(body) : undefined,
     })
-    .catch(() => null); // не дошли: причина останется в журнале
-  if (!res) throw new AppError("CRM не отвечает, попробуйте позже", { code: "crm_unavailable" });
-  if (res.status === 404) throw new AppError("В CRM такой записи нет", { code: "not_found", status: 404 });
-  if (!res.ok) throw new AppError(`CRM ответила отказом (${res.status})`, { code: "crm_refused" });
-  return res.json().catch(() => {
-    throw new AppError("CRM прислала непонятный ответ", { code: "crm_bad_reply" });
-  });
+    .unwrapOr(null); // не дошли: причина останется в журнале
+  if (!res) return err({ code: "crm_unavailable", message: "CRM не отвечает, попробуйте позже" });
+  if (res.status === 404) return err({ code: "not_found", status: 404, message: "В CRM такой записи нет" });
+  if (!res.ok) return err({ code: "crm_refused", message: `CRM ответила отказом (${res.status})` });
+  try {
+    return ok(await res.json());
+  } catch {
+    return err({ code: "crm_bad_reply", message: "CRM прислала непонятный ответ" });
+  }
 }

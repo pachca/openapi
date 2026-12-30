@@ -15,3 +15,6 @@ export const MOSCOW = -180;
 export const startOf = (date: string, offset: number): number => Date.parse(`${date}T00:00:00Z`) + offset * 60_000;
 export const endOf = (date: string, offset: number): number => startOf(date, offset) + DAY - 1000;
 
+/** Отпуск уже идёт, а статус в Пачке не стоит: согласовали его после первого дня, когда задание о статусе прошло. */
+export const needsStatus = (x: { from: string; to: string; offset?: number; state?: string; statusSet?: boolean }): boolean =>
+  !x.state && !x.statusSet && startOf(x.from, x.offset ?? MOSCOW) <= Date.now() && Date.now() < endOf(x.to, x.offset ?? MOSCOW);

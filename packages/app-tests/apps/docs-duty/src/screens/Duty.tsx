@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
-import { Button, calendarRange, Calendar, today, Toolbar, type CalendarView } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, calendarRange, Calendar, today, Toolbar, type CalendarView } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { hoursName } from "../../shared/shifts";
 import { useTeam } from "../useTeam";
@@ -16,11 +16,17 @@ export function DutyScreen() {
   const [date, setDate] = useState(today());
   const [view, setView] = useState<CalendarView>("2weeks");
   const range = calendarRange(date, view);
-  const members = useQuery(api.teams.members, { team: team._id });
-  const shifts = useQuery(api.shifts.inRange, { team: team._id, ...range });
-  const duty = useQuery(api.shifts.now, { team: team._id });
+  const membersResult = useQuery(api.teams.members, { team: team._id });
+  const shiftsResult = useQuery(api.shifts.inRange, { team: team._id, ...range });
+  const shifts = shiftsResult?.isOk() ? shiftsResult.value : undefined;
+  const dutyResult = useQuery(api.shifts.now, { team: team._id });
   const [adding, setAdding] = useState<{ from?: string; userId?: string }>();
 
+  if (membersResult && membersResult.isErr()) return <ErrorScreen error={membersResult.error} />;
+  const members = membersResult?.value;
+  if (shiftsResult && shiftsResult.isErr()) return <ErrorScreen error={shiftsResult.error} />;
+  if (dutyResult && dutyResult.isErr()) return <ErrorScreen error={dutyResult.error} />;
+  const duty = dutyResult?.value;
   const pickDay = (from?: string) => {
     setAdding(undefined);
     if (from) setDate(from);

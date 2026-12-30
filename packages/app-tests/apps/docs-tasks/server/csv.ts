@@ -1,4 +1,4 @@
-import { v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { action, query } from "../_generated/server";
 import { dayOf } from "../shared/dates";
 import { MAX_EXPORT } from "../shared/csv";
@@ -13,10 +13,11 @@ export const rows = query({
   db: { read: ["tasks", "people"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
-    const tasks = await ctx.db.query("tasks").order("desc").take(MAX_EXPORT);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const tasks = await ctx.db.query("tasks").order("desc").take(MAX_EXPORT).unwrapOr([]);
     const members = await membersOf(ctx, tasks.flatMap((t) => (t.assignee ? [t.assignee] : [])));
-    return tasks.map((t) => ({
+    return ok(tasks.map((t) => ({
       number: t.number,
       title: t.title,
       project: PROJECTS[t.project]?.name ?? t.project,
@@ -27,7 +28,7 @@ export const rows = query({
       assigneeId: t.assignee ?? "",
       createdOn: dayOf(t._creationTime),
       doneOn: t.doneOn ?? "",
-    }));
+    })));
   },
 });
 
@@ -38,7 +39,8 @@ export const createFile = action({
   files: "write",
   args: { filename: v.string(), size: v.number(), contentType: v.string() },
   handler: async (ctx, file) => {
-    employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
     return ctx.files.generateUploadUrl({ ...file, temporary: true });
   },
 });

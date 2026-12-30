@@ -1,4 +1,4 @@
-import { v } from "@pachca/app-sdk/server";
+import { err, ok, type Result, type AppFailure, v } from "@pachca/app-sdk/server";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { employee } from "./lib/access";
 
@@ -6,7 +6,7 @@ const mine = (ctx: Ctx<{ db: { read: ["settings"] } }>, owner: string) =>
   ctx.db
     .query("settings")
     .withIndex("by_owner", (q) => q.eq("owner", owner))
-    .first();
+    .first().unwrapOr(null);
 
 export const get = query({
   docs: "Личные настройки сотрудника: присылать ли сводку",
@@ -14,9 +14,11 @@ export const get = query({
   db: { read: ["settings"] },
   args: {},
   handler: async (ctx) => {
-    const { id } = employee(ctx.actor);
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id } = employeeResult.value;
     const settings = await mine(ctx, id);
-    return { digest: settings?.digest ?? true };
+    return ok({ digest: settings?.digest ?? true });
   },
 });
 
@@ -25,10 +27,18 @@ export const setDigest = mutation({
   callers: { ui: true },
   db: { write: ["settings"] },
   args: { on: v.boolean() },
-  handler: async (ctx, { on }): Promise<void> => {
-    const { id } = employee(ctx.actor);
+  handler: async (ctx, { on }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const { id } = employeeResult.value;
     const settings = await mine(ctx, id);
-    if (settings) await ctx.db.patch("settings", settings._id, { digest: on });
-    else await ctx.db.insert("settings", { owner: id, digest: on });
+    if (settings) {
+      const patchResult = await ctx.db.patch("settings", settings._id, { digest: on });
+      if (patchResult.isErr()) return err(patchResult.error);
+    } else {
+      const insertResult = await ctx.db.insert("settings", { owner: id, digest: on });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });

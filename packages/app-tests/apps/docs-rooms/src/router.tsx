@@ -21,13 +21,14 @@ function Layout() {
 
 /** Шапка: разделы, «Найти свободную» и главная «Забронировать» для обоих разделов, у администраторов офиса «Настройки». */
 function Shell() {
-  useMe();
+  const meResult = useMe();
   const { places, office, book, find } = useBooking();
   const ready = Boolean(office?.rooms.length);
   const refresh = useMutation(api.team.refresh);
   useEffect(() => {
-    refresh({}).catch(() => {}); // список участников останется прежним
+    void refresh({}).unwrapOr(null); // список участников останется прежним
   }, [refresh]);
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
 
   return (
     <Page

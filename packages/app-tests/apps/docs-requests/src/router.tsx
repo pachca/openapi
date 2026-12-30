@@ -12,13 +12,15 @@ import { TypeSettingsScreen } from "./screens/TypeSettings";
 
 /** Шапка без вкладок: поиск экрана, «Настройки» у аудитории «Ведут заявки» и главная кнопка. Отбор заявок в строке фильтров. */
 function Layout() {
-  const me = useQuery(api.people.me);
+  const meResult = useQuery(api.people.me);
   const refresh = useMutation(api.people.refresh);
   const [draft, setDraft] = useState<Draft>();
   useEffect(() => {
-    refresh({}).catch(() => {}); // список сотрудников останется прежним
+    void refresh({}).unwrapOr(null); // список сотрудников останется прежним
   }, [refresh]);
 
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  const me = meResult?.value;
   return (
     <NewRequestContext value={(next = {}) => setDraft(next)}>
       <Page

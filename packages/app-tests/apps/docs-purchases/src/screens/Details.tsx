@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Divider, Dot, Facts, Form, Menu, Person, Select, Sheet, Tabs, confirm } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Divider, Dot, Facts, Form, Menu, Person, Select, Sheet, Tabs, confirm } from "@pachca/app-react/ui";
 import type { FileId, Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { CATEGORIES, LIMITS, type Stage } from "../../shared/board";
@@ -21,16 +21,18 @@ type Props = {
 export function Details({ request, me, stages, onAuthor, onClose }: Props) {
   const remove = useMutation(api.requests.remove);
   const move = useMutation(api.requests.move);
-  const comments = useQuery(api.comments.list, { request: request._id });
+  const commentsResult = useQuery(api.comments.list, { request: request._id });
+  const comments = commentsResult?.isOk() ? commentsResult.value : undefined;
   const comment = useMutation(api.comments.add);
   const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState("about");
   const { form, save, restart } = useRequestForm(request);
+  if (commentsResult && commentsResult.isErr()) return <ErrorScreen error={commentsResult.error} />;
   const category = CATEGORIES[request.category];
 
   const ask = async () => {
     const yes = await confirm({ title: "Удаление заявки", text: `Заявка «${request.title}» пропадёт у всех. Действие нельзя отменить.`, confirm: "Удалить", danger: true });
-    if (yes) await remove({ id: request._id });
+    if (yes) return remove({ id: request._id });
   };
   const edit = () => {
     restart();

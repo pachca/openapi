@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@pachca/app-react";
-import { AvatarGroup, Badge, Button, Card, Empty, Grid, Loading, Page, Row, Tabs, Text, WhiteboardPreview, type WhiteboardItem } from "@pachca/app-react/ui";
+import { ErrorScreen, AvatarGroup, Badge, Button, Card, Empty, Grid, Loading, Page, Row, Tabs, Text, WhiteboardPreview, type WhiteboardItem } from "@pachca/app-react/ui";
 import { Link } from "@tanstack/react-router";
 import { api } from "../../_generated/api";
 import { count } from "../../shared/words";
@@ -8,7 +8,7 @@ import { ago, useNow } from "../time";
 import { BoardForm } from "./BoardForm";
 
 type Tab = "all" | "mine";
-type Item = NonNullable<ReturnType<typeof useQuery<typeof api.boards.list>>>[number];
+type Item = NonNullable<(typeof api.boards.list)["_return"]>[number];
 
 /** Доска на карточке: название, кто и когда её менял, миниатюра и участники. */
 function BoardCard({ board, now }: { board: Item; now: number }) {
@@ -41,10 +41,12 @@ function BoardCard({ board, now }: { board: Item; now: number }) {
 }
 
 export function BoardsScreen() {
-  const boards = useQuery(api.boards.list);
+  const boardsResult = useQuery(api.boards.list);
   const [tab, setTab] = useState<Tab>("all");
   const [creating, setCreating] = useState(false);
   const now = useNow();
+  if (boardsResult && boardsResult.isErr()) return <ErrorScreen error={boardsResult.error} />;
+  const boards = boardsResult?.value;
   const shown = tab === "all" ? (boards ?? []) : (boards?.filter((board) => board.mine) ?? []);
 
   const create = (

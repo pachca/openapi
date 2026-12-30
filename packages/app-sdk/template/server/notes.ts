@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { err, ok, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import schema from "../schema";
 
@@ -9,7 +9,7 @@ export const list = query({
   db: { read: ["notes"] },
   returns: v.array(doc(schema, "notes")),
   handler: async (ctx) => {
-    if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Нужен сотрудник: откройте приложение в Пачке" });
     const owner = ctx.actor.id;
     return ctx.db
       .query("notes")
@@ -26,9 +26,9 @@ export const add = mutation({
   db: { write: ["notes"] },
   returns: v.id("notes"),
   handler: async (ctx, args) => {
-    if (!ctx.actor) throw new AppError("Нужен сотрудник: откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Нужен сотрудник: откройте приложение в Пачке" });
     const text = args.text.trim();
-    if (text.length < 1 || text.length > 200) throw new AppError("Напишите от 1 до 200 символов", { code: "bad_text" });
+    if (text.length < 1 || text.length > 200) return err({ code: "bad_text", message: "Напишите от 1 до 200 символов" });
     return ctx.db.insert("notes", { text, owner: ctx.actor.id });
   },
 });
@@ -39,11 +39,13 @@ export const update = mutation({
   callers: { ui: true },
   db: { write: ["notes"] },
   handler: async (ctx, args) => {
-    const note = await ctx.db.get("notes", args.id);
-    if (!note || note.owner !== ctx.actor?.id) throw new AppError("Этой заметки уже нет", { code: "not_found", status: 404 });
+    const note = await ctx.db.get("notes", args.id).unwrapOr(null);
+    if (!note || note.owner !== ctx.actor?.id) return err({ code: "not_found", status: 404, message: "Этой заметки уже нет" });
     const text = args.text.trim();
-    if (text.length < 1 || text.length > 200) throw new AppError("Напишите от 1 до 200 символов", { code: "bad_text" });
-    await ctx.db.patch("notes", args.id, { text, editedAt: Date.now() });
+    if (text.length < 1 || text.length > 200) return err({ code: "bad_text", message: "Напишите от 1 до 200 символов" });
+    const patchResult = await ctx.db.patch("notes", args.id, { text, editedAt: Date.now() });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -53,8 +55,10 @@ export const remove = mutation({
   callers: { ui: true },
   db: { write: ["notes"] },
   handler: async (ctx, args) => {
-    const note = await ctx.db.get("notes", args.id);
-    if (!note || note.owner !== ctx.actor?.id) throw new AppError("Этой заметки уже нет", { code: "not_found", status: 404 });
-    await ctx.db.delete("notes", args.id);
+    const note = await ctx.db.get("notes", args.id).unwrapOr(null);
+    if (!note || note.owner !== ctx.actor?.id) return err({ code: "not_found", status: 404, message: "Этой заметки уже нет" });
+    const deleteResult = await ctx.db.delete("notes", args.id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+    return ok();
   },
 });

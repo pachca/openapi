@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { err } from "@pachca/app-sdk";
 import { Banner } from "../src/ui/Banner.tsx";
 import { Button } from "../src/ui/Button.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
@@ -2030,7 +2031,7 @@ test("Tabs с поиском и фильтром внутри: в панели �
 
 test("List onReorder: ручка у каждой строки, стрелки переставляют сразу и зовут onReorder, отказ возвращает порядок", async () => {
   const gate = deferred();
-  const onReorder = vi.fn(() => gate.promise);
+  const onReorder = vi.fn<() => PromiseLike<unknown>>(() => gate.promise);
   const names = ["Новые", "На согласовании", "Оплачено"];
   await show(
     <List ariaLabel="Этапы" onReorder={onReorder}>
@@ -2051,6 +2052,10 @@ test("List onReorder: ручка у каждой строки, стрелки п
   await act(async () => {});
   expect(titles()).toEqual(names);
   expect(toasts()).toContain("Не получилось");
+  onReorder.mockResolvedValueOnce(err({ code: "changed", message: "Этапы уже поменяли" }));
+  await act(async () => void grips()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+  expect(titles()).toEqual(names);
+  expect(toasts()).toContain("Этапы уже поменяли");
 });
 
 test("List onReorder: тянут указателем, строка едет за ним, отпускание где угодно зовёт onReorder", async () => {

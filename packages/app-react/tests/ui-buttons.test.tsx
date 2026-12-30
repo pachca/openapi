@@ -1,3 +1,4 @@
+import { ResultAsync } from "@pachca/app-sdk";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -28,7 +29,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   expect(errors.mock.calls.filter(([first]) => typeof first === "string")).toEqual([]);
   el.remove();
-  for (const left of document.querySelectorAll(".pui-toast, .pui-host, .pui-tip")) left.remove();
+  for (const left of document.querySelectorAll(".pui-tip")) left.remove();
   vi.restoreAllMocks();
 });
 
@@ -141,6 +142,16 @@ test("CSS: включённый Switch значком тёмный и без п�
   // Два значка в узкой шапке стоят в ряд: сжимаются вкладки, а не кнопки
   const row = rulesOf("20-layout.css").filter((one) => one.around.includes("@container pui (max-width: 700px)") && one.selector.endsWith(" > .pui-page-actions") && one.selector.includes("pui-button-compact"));
   expect(row.map((one) => one.body)).toContain("flex: none; flex-wrap: nowrap;");
+});
+
+test.each([
+  ["ResultAsync", "Запись занята", (refused: ResultAsync<unknown, unknown>) => refused],
+  ["Promise.all из них", "Место занято", (refused: ResultAsync<unknown, unknown>) => Promise.all([ResultAsync.fromSafePromise(Promise.resolve(1)), refused])],
+])("Button: %s разблокирует кнопку и показывает отказ приложения", async (_, message, save) => {
+  await show(<Button onClick={() => save(ResultAsync.fromPromise(Promise.reject(new Error()), () => ({ code: "busy", message })))}>Записаться</Button>);
+  await click($("button"));
+  expect($<HTMLButtonElement>("button").disabled).toBe(false);
+  expect([...document.querySelectorAll(".pui-toast:not([data-leaving]) p")].map((p) => p.textContent)).toContain(message);
 });
 
 test("Switch со значком: кнопка без подписи, aria-pressed, нажатие отдаёт противоположное", async () => {

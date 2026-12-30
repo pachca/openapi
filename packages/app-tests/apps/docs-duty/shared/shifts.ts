@@ -23,12 +23,6 @@ export function periodName(from: string, to: string): string {
 /** Час, когда бот напоминает дежурному о завтрашнем дне. */
 export const REMIND_HOUR = 10;
 
-/** Ближайшие 10 утра, которые ещё не наступили. */
-export function nextMorning(): number {
-  const day = today();
-  return at(day, REMIND_HOUR) > Date.now() ? at(day, REMIND_HOUR) : at(addDays(day, 1), REMIND_HOUR);
-}
-
 /** Время ЧЧ:ММ, которое бывает на часах: 08:00, 23:59. */
 export const isTime = (time: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
 

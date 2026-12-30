@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contractTypes, type Contracts } from '../src/build/apps.ts';
 import { tscBin } from '../src/build/files.ts';
 
 export interface Typed {
@@ -39,4 +40,13 @@ export function typecheck(name: string, header: string[], cases: string[][]): Ty
     firstLine: (i) => inRange(i).filter((e) => e.line === ranges[i]![0]).map((e) => e.text),
     output,
   };
+}
+
+/** Привязки `apps.ts` и контракты приложений в одном файле, как их даёт сборка. */
+export function appTypes(contracts: Contracts): string[] {
+  return [
+    ...contractTypes(contracts).replace('@pachca/app-sdk/runtime', '../../src/client.ts').replaceAll('@pachca/app-sdk/server', '../../src/server.ts').trimEnd().split('\n'),
+    'import { app } from "../../src/server.ts";',
+    ...Object.entries(contracts).map(([name, { id }]) => `export const ${name}App = app({ id: ${JSON.stringify(id)} });`),
+  ];
 }

@@ -15,7 +15,7 @@ describe('apps/tasks', () => {
   test('app.json, functions: виды функций', () => {
     const fns = json(dir, 'app.json').functions;
     expect([...new Set(Object.values<{ kind: string }>(fns).map((f) => f.kind))].sort()).toEqual([
-      'action', 'internalAction', 'internalMutation', 'job', 'mutation', 'pachcaEvent', 'query', 'webhook',
+      'action', 'job', 'mutation', 'pachcaEvent', 'query', 'webhook',
     ]);
   });
 
@@ -36,7 +36,7 @@ describe('apps/tasks', () => {
   });
 
   test('app.json, functions: событие Пачки', () => {
-    expect(json(dir, 'app.json').functions['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', docs: 'Задача из сообщения в чате', calls: ['tasks.addFromHook'], event: 'message.new' });
+    expect(json(dir, 'app.json').functions['tasks.onMessage']).toEqual({ kind: 'pachcaEvent', docs: 'Задача из сообщения в чате', calls: ['tasks.addFromHook'], match: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] } });
   });
 
   test('schema.json: поля, обязательные поля и индекс', () => {
@@ -77,10 +77,10 @@ describe('apps/tasks', () => {
 describe('функции по экспортам модулей', () => {
   test('псевдоним, реэкспорт и общий код в подпапке; обычные экспорты не функции', async () => {
     const dir = copy('tasks', 'build-exports');
-    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nexport const hidden = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => 1 });\n');
+    writeFileSync(join(dir, 'server/lib.ts'), 'import { query } from "../_generated/server";\nimport { ok } from "@pachca/app-sdk/server";\nexport const hidden = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => ok(1) });\n');
     writeFileSync(
       join(dir, 'server/extra.ts'),
-      'import { query } from "../_generated/server";\nconst pingImpl = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => "pong" });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
+      'import { query } from "../_generated/server";\nimport { ok } from "@pachca/app-sdk/server";\nconst pingImpl = query({ docs: "x", callers: { ui: true }, args: {}, handler: () => ok("pong") });\nexport { pingImpl as ping };\nexport { hidden as fromLib } from "./lib";\nexport const plain = 42;\nexport function helper() { return 1; }\n'
     );
     await build(dir, { log: () => {} });
     const fns = json(dir, 'app.json').functions;
@@ -112,7 +112,7 @@ test('режим сборки берёт переменные VITE_ из .env.<�
   const dir = copy('tasks', 'build-env-mode');
   writeFileSync(join(dir, '.env.staging'), 'VITE_STAND=stand-staging\n');
   writeFileSync(join(dir, '.env.production'), 'VITE_STAND=stand-production\n');
-  patch(dir, 'server/tasks.ts', 'return { total: tasks.length,', 'return { stand: import.meta.env.VITE_STAND, total: tasks.length,');
+  patch(dir, 'server/tasks.ts', 'return ok({ total: tasks.length,', 'return ok({ stand: import.meta.env.VITE_STAND, total: tasks.length,');
   patch(dir, 'src/main.tsx', 'import "./styles.css";', 'import "./styles.css";\ndocument.title = import.meta.env.VITE_STAND;');
   expect(await build(dir, { mode: 'staging', log: () => {} })).toMatchObject({ mode: 'staging' });
   const front = readdirSync(join(dir, 'dist/static/assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(dir, 'dist/static/assets', f), 'utf8')).join('');

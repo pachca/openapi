@@ -1894,6 +1894,58 @@ actions:
   - target: $.components.schemas.AuditDetailsLoginGrantDenied.properties.reason
     update:
       description: "Rejection reason"
+  - target: $.components.schemas.AuditDetailsAppDevices
+    update:
+      description: "For: embedded_app_devices_granted, embedded_app_device_disabled"
+  - target: $.components.schemas.AuditDetailsAppDevices.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AuditDetailsAppDevices.properties.devices
+    update:
+      description: "Allowed devices: `camera`, `microphone`, `geolocation`. Present for embedded_app_devices_granted."
+  - target: $.components.schemas.AuditDetailsAppDevices.properties.device
+    update:
+      description: "Turned off device: `camera`, `microphone` or `geolocation`. Present for embedded_app_device_disabled."
+  - target: $.components.schemas.AuditDetailsAppCall
+    update:
+      description: "For: embedded_app_call. The arguments, the response and tokens are not included in the event."
+  - target: $.components.schemas.AuditDetailsAppCall.properties.actor_id
+    update:
+      description: "ID of the employee or bot on whose behalf the call is made"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.initiator_id
+    update:
+      description: "ID of the employee whose action started the chain of calls. An empty string if there is none."
+  - target: $.components.schemas.AuditDetailsAppCall.properties.via
+    update:
+      description: "ID of the calling app"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.function
+    update:
+      description: "Function of this app that makes the call"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.method
+    update:
+      description: "Function of the other app, or for a connected bot the API method: HTTP method and path"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.target
+    update:
+      description: "ID of the called app, or for a connected bot the connection name"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.allowed
+    update:
+      description: "Whether the call is allowed"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.outcome
+    update:
+      description: "How the call ended"
+  - target: $.components.schemas.AuditDetailsAppCall.properties.error_code
+    update:
+      description: "Refusal or error code. Present if the call did not succeed."
+  - target: $.components.schemas.AuditAppCallOutcome
+    update:
+      description: "How the call ended"
+  - target: $.components.schemas.AuditAppCallOutcome
+    update:
+      x-enum-descriptions:
+        ok: The function or method completed
+        refused: The call is not allowed, the function did not start
+        failed: The response is an error
+        unknown: There is no response, the action may have completed
   - target: $.components.schemas.AuditDetailsRoleChanged
     update:
       description: 'For: user_role_changed'
@@ -2253,6 +2305,9 @@ actions:
         video_call_finished: Video call finished
         video_call_recording_ready: Video call recording ready
         exchange_disabled: Exchange integration disabled
+        embedded_app_devices_granted: An employee allowed an app to use the camera, microphone or location and remembered the choice
+        embedded_app_device_disabled: An employee turned off the remembered access of an app to a device
+        embedded_app_call: An app called a function of another app or an API method on behalf of a connected bot
   - target: $.components.schemas.AuditDetailsUserLoginQr
     update:
       description: 'For: user_login with a QR code sign-in'
@@ -4893,22 +4948,39 @@ actions:
         manifest_invalid: "Function declarations, connections, connectors, `browser.ts` or `device.ts` do not fit: one problem per line in `payload.problems`"
         artifact_invalid: "The app build does not fit (functions, schema, static files, sources): one problem per line in `payload.problems`"
         migration_blocked: "The app data does not fit the schema of the new version: one problem per line in `payload.problems`"
-        release_failed: "The apps platform failed while uploading the version: repeating the same upload usually does not help"
+        release_failed: "The apps platform failed while uploading the version: repeat the upload after `503`, after `500` a repeat usually does not help"
         quota_exceeded: "The workspace quota for apps is exceeded: the problem comes in `payload.problems`, the quota, limit and usage in `payload.quota`, `payload.limit`, `payload.used`"
-        invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
-        invalid_result: "The app function returned a result that does not fit its schema or is larger than 1 MB"
-        unknown_function: "The app has no such function, or it has no uploaded version"
-        caller_forbidden: "The app function is not open to the external API (`callers`)"
-        not_in_audience: "The caller cannot see the app or is in none of the function audiences"
-        method_not_allowed: "A function that changes data (mutation, action or job) was called with the read method"
-        read_only: "A read function tried to change the app data"
-        function_error: "The app function failed: details are in the app log"
-        app_error: "The app function refused by itself: its message is in `message`"
-        scope_required: "The token lacks the scope to call the function or the Pachca scopes its call chain needs"
-        rate_limited: "Too many app function calls: repeat after `Retry-After` seconds"
-        app_unavailable: "The app cannot run the function right now: repeat later, after a `502` check the result first"
-        idempotency_in_progress: "A function call with this repeat key is still running"
-        idempotency_conflict: "The repeat key was already used with other function arguments"
+        platform_invalid_args: "The app function arguments do not fit its schema or are not a JSON object"
+        platform_invalid_result: "The app function returned a result that does not fit its schema or is larger than 2 MiB"
+        platform_unknown_function: "The app has no such function, or it has no uploaded version"
+        platform_caller_forbidden: "The app function is not open to the external API (`callers`)"
+        platform_not_in_audience: "The caller cannot see the app or is in none of the function audiences"
+        platform_method_not_allowed: "A function that changes data (mutation, action or job) was called with the read method"
+        platform_read_only: "A read function tried to change the app data"
+        platform_function_error: "The app function failed: details are in the app log"
+        platform_app_error: "The app function refused by itself: its message is in `message`"
+        platform_scope_required: "The token lacks the scope to call the function or the Pachca scopes its call chain needs"
+        platform_rate_limited: "Too many app function calls: repeat after `Retry-After` seconds"
+        platform_app_unavailable: "The app cannot run the function right now: repeat later, after a `502` check the result first"
+        platform_idempotency_in_progress: "A function call with this repeat key is still running"
+        platform_idempotency_conflict: "The repeat key was already used with other function arguments"
+        platform_consent_required: "The employee must open the app and grant consent"
+        platform_unauthorized: "App invocation token could not be verified"
+        platform_access_denied: "The caller no longer has access to the app"
+        platform_bot_not_connected: "A required bot is not connected"
+        platform_bot_scope_missing: "A connected bot lacks a required scope"
+        platform_connector_consent_required: "The employee must connect the external service"
+        platform_connector_user_required: "A personal connector requires an employee"
+        platform_timeout: "The call timed out. Check its outcome before retrying"
+        platform_unavailable: "The platform could not start the function"
+        platform_transaction_rolled_back: "A failed write or scheduling operation rolled back the transaction"
+        platform_contract_changed: "The function contract changed. Refresh the types and rebuild"
+        platform_conflict: "Other changes got in the way of the function and its changes were rolled back: repeat the call"
+        platform_quota_exceeded: "An app operation exceeded the workspace quota"
+        platform_ref_missing: "Referenced document was not found"
+        platform_ref_in_use: "The document is still referenced"
+        platform_file_too_large: "File size exceeds the limit"
+        platform_response_too_large: "Response size exceeds the limit"
   - target: $.components.schemas.ViewBlock
     update:
       description: View block for forms (base model, use specific block types)
@@ -6185,7 +6257,7 @@ actions:
       description: |-
         List apps
 
-        Apps visible to the caller, in the order they were created, in one list without pagination. An employee gets the apps with `listed: true` whose default audience they are in. An app with `listed: false` opens for its default audience by link but is not in the list. The workspace owner and administrators get every app of the workspace regardless of `listed` and the default audience. A guest gets `403`. The management fields (`bot_id`, `listed`, `version`, `hash` and others) come only for apps the caller can change.
+        Apps visible to the caller, in the order they were created, in one list without pagination. An employee gets the apps with `listed: true` whose default audience they are in. An app with `listed: false` opens for its default audience by link but is not in the list. The apps the caller manages come regardless of `listed` and the default audience: the owner and administrators get every app of the workspace. A guest gets `403`. The management fields (`bot_id`, `listed`, `version`, `hash` and others) come only for apps the caller can change.
 
         App functions: [List app functions](GET /app_functions/{app_id}).
 
@@ -6233,9 +6305,11 @@ actions:
       description: |-
         Call a read function
 
-        Calls an app function of the `query` kind on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). This method does not call a function that changes data: it responds `405` with the `method_not_allowed` code, such a function is called with [Call a function](POST /app_functions/{app_id}/{fn}).
+        Calls an app function of the `query` kind on behalf of the caller and returns its result in `data`. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). This method does not call a function that changes data: it responds `405` with the `platform_method_not_allowed` code, such a function is called with [Call a function](POST /app_functions/{app_id}/{fn}).
 
-        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+
+        A `504` with the `platform_timeout` code: the function did not finish in time. A `502`: the platform or the app did not respond. Reading can be repeated.
 
         The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/app_functions/{app_id}/{fn}'].get.parameters[?(@.name=='app_id')]
@@ -6254,11 +6328,11 @@ actions:
 
         Calls an app function of the `mutation`, `action` or `job` kind (or `query`) on behalf of the caller and returns its result in `data`. For a `job`, `data` holds the job number rather than the result, because the job runs after the response. The arguments are a JSON object in `args`, following the `args` schema from the [List app functions](GET /app_functions/{app_id}). The function may change the app data, write to Pachca as the app bot and reach the hosts from the `fetch` of its declaration.
 
-        With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `idempotency_conflict` code, and while the first call is running, `409` with the `idempotency_in_progress` code.
+        With `idempotency_key`, a repeat with the same key and the same arguments within 10 minutes does not run the function again but returns the earlier response. The same key with other arguments responds `422` with the `platform_idempotency_conflict` code, and while the first call is running, `409` with the `platform_idempotency_in_progress` code.
 
-        After a `502` the function may have run: it did not finish in time, or its response did not arrive. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: if the function did not finish in time, it responds `502` again, and after a `502` with the `app_unavailable` code it runs the function again.
+        A `504` with the `platform_timeout` code: the function did not finish in time. A `502`: the platform or the app did not respond. After either of them the function may have run. First check the result, for example with a read function, and repeat the call only if the result is not there. A repeat with the same `idempotency_key` does not replace the check: for 10 minutes it returns the same refusal and does not run the function. If the result is not there, call the function with a new key.
 
-        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`unknown_function`, `caller_forbidden`, `not_in_audience`, `consent_required`, `scope_required`, `invalid_args`, `rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
+        What the caller may do is decided by the apps platform the same way as for the external API at the app address: a refusal comes with its own code (`platform_unknown_function`, `platform_caller_forbidden`, `platform_not_in_audience`, `platform_consent_required`, `platform_scope_required`, `platform_invalid_args`, `platform_rate_limited` and others). The function sees that it was called through this token: an agent, the CLI or an integration.
 
         The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/app_functions/{app_id}/{fn}'].post.parameters[?(@.name=='app_id')]
@@ -6300,12 +6374,73 @@ actions:
   - target: $.components.schemas.AppFunction.properties.args
     update:
       description: "JSON Schema of the function arguments"
+  - target: $.components.schemas.AppFunction.properties.errors
+    update:
+      description: "Known error codes inferred from the handler return type. Other codes are possible."
   - target: $.components.schemas.AppFunction.properties.returns
     update:
       description: "JSON Schema of the function result"
   - target: $.components.schemas.AppFunction.properties.consent_required
     update:
-      description: "The app uses the caller's scopes, and the caller has not approved them yet: a call responds `403` with the `consent_required` code until the caller opens the app in Pachca and agrees. Without the field no consent is needed."
+      description: "The app uses the caller's scopes, and the caller has not approved them yet: a call responds `403` with the `platform_consent_required` code until the caller opens the app in Pachca and agrees. Without the field no consent is needed."
+  - target: $.components.schemas.AppFunctionCallers
+    update:
+      description: "Who calls the function"
+  - target: $.components.schemas.AppFunctionCallers.properties.ui
+    update:
+      description: "The app screen"
+  - target: $.components.schemas.AppFunctionCallers.properties.api
+    update:
+      description: "External API: programs, agents and other apps of the workspace"
+  - target: $.components.schemas.AppFunctionContract
+    update:
+      description: "Contract of a function of the current version: what it accepts, what it returns and who it is open to"
+  - target: $.components.schemas.AppFunctionContract.properties.fn
+    update:
+      description: "Function name"
+  - target: $.components.schemas.AppFunctionContract.properties.kind
+    update:
+      description: "Function kind"
+  - target: $.components.schemas.AppFunctionContract.properties.docs
+    update:
+      description: "Function description by the app author"
+      example: "Runs a question against the data"
+  - target: $.components.schemas.AppFunctionContract.properties.args
+    update:
+      description: "JSON Schema of the arguments"
+  - target: $.components.schemas.AppFunctionContract.properties.errors
+    update:
+      description: "Known error codes inferred from the handler return type. Other codes are possible."
+  - target: $.components.schemas.AppFunctionContract.properties.returns
+    update:
+      description: "JSON Schema of the result. For a job it is the outcome of the run, and the call returns the job number."
+  - target: $.components.schemas.AppFunctionContract.properties.callers
+    update:
+      description: "Who calls the function"
+  - target: $.components.schemas.AppFunctionContract.properties.audiences
+    update:
+      description: "Audiences the function is open to. Empty: everyone who can open the app."
+  - target: $.components.schemas.AppFunctionContract.properties.scopes
+    update:
+      description: "Scopes of the employee the function needs, along with everything it calls on their behalf. No field: the function needs none."
+  - target: $.components.schemas.AppFunctionContract.properties.connectors
+    update:
+      description: "Connectors the employee has to sign in to before calling the function. No field: no sign-in is needed."
+  - target: $.components.schemas.AppFunctionContract.properties.requires_user
+    update:
+      description: "The function works on behalf of an employee: a bot cannot call it"
+  - target: $.components.schemas.AppContractConnector
+    update:
+      description: "Connector the function needs a sign-in to"
+  - target: $.components.schemas.AppContractConnector.properties.app_id
+    update:
+      description: "ID of the app the connector belongs to"
+  - target: $.components.schemas.AppContractConnector.properties.name
+    update:
+      description: "Connector name"
+  - target: $.components.schemas.AppContractConnector.properties.scopes
+    update:
+      description: "Scopes the connector requests from the service"
   - target: $.paths['/apps'].post
     update:
       description: |-
@@ -6315,7 +6450,7 @@ actions:
 
         A custom `id` that is not 12 characters `[0-9a-z]` responds `400` with the `invalid` code, one already taken responds `400` with the `taken` code, a name longer than 255 characters responds `400` with the `too_long` code, no name responds `422` with the `blank` code, and nothing is created. If the apps platform did not respond, the method responds `502`, and neither the bot nor the app remains.
 
-        Available to the workspace owner and administrators. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        Available to the workspace owner, administrators and employees given the right to create apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].get
     update:
       description: |-
@@ -6323,7 +6458,7 @@ actions:
 
         An app of the workspace by its ID. An app of another workspace responds `404`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].put
     update:
       description: |-
@@ -6333,7 +6468,7 @@ actions:
 
         `listed` only shows the app in the list and search of its default audience or removes it from there. It does not change who can open the app and does not reset employees' access. Only the default audience opens the app, it is changed with [Change default audience](PUT /apps/{id}/access).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}'].delete
     update:
       description: |-
@@ -6343,7 +6478,7 @@ actions:
 
         If the apps platform did not respond, the method responds `502` and the app stays, while its data on the platform may already be deleted: repeat the request, repeating is safe. A `404` to the repeated request means the app is already deleted.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/versions'].post
     update:
       description: |-
@@ -6353,15 +6488,17 @@ actions:
 
         The apps platform checks the build, the SDK version, changes of scopes and the database schema against the existing data. The app's bot gets the scopes and the event subscription from the function declarations of the version.
 
-        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
+        With `preview: true` the method makes the same checks and uploads nothing. The response has `preview: true`, the scopes marked with what changed in `items`, the entry points in `entries`, their changes since the current version in `diff`, the database changes the version will make in `migrations`, the job runs it does not fit in `queue` and the functions of other apps it will affect in `affected`. The fingerprint of the build scopes is in `hash`, and if they need consent, in `approve` too. A preview is refused for the same reasons except `consent_required`. The runs in `queue` do not block the upload: they end with the `platform_incompatible` code if the previous functions and arguments are not back before they start.
+
+        A `409` response uploads nothing. The `version_conflict` code: the current version is not `base_version`, the app was uploaded from another folder, the number of the current version is in `payload.version`. The `consent_required` code: it is the first version or the scopes, hosts or events changed (protocol and SDK versions do not count) and `approve` is not the scopes fingerprint of this build, the details are in `payload` (`AppConsentRequired`): the hash in `hash`, the scopes, hosts and events marked with what changed in `items`, the entry points with their scopes along the whole call chain in `entries`, their changes since the current version in `diff`, the database changes in `migrations`, the runs the version does not fit in `queue`, the affected apps in `affected`. The `sdk_outdated` code: the build has no SDK version or is built with a version below the minimum the platform accepts, the reason and the update command are in `message`. The `protocol_unsupported` code: the platform does not run the protocol version of the build, the accepted versions are in `payload.accepted`.
 
         A `422` response uploads nothing either, the problems are in `payload.problems`, one per line. The `manifest_invalid` code: declarations of functions, external service keys and connectors, `browser.ts` or `device.ts`. The `artifact_invalid` code: the build (functions, schema, static files, sources). The `migration_blocked` code: the app data does not fit the schema of the new version, a mutation has to bring the data in line first. The `quota_exceeded` code: the workspace quota for apps or webhooks, the quota, limit and usage are in `payload.quota`, `payload.limit`, `payload.used`. An error in the request itself is a `422` too: no `code` with the `blank` code, `base_version` that is not an integer from 0 or scopes that are not granted to apps with the `invalid` code. A body larger than 32 MB responds `413` with the `too_long` code.
 
         If no response arrived (timeout, dropped connection) or `502` came, repeat the same upload: the same build from the same `base_version` responds with the already uploaded version, not `version_conflict`. With `force` a repeat makes one more version.
 
-        A `500` response with the `release_failed` code: the apps platform failed during the upload. Repeating the same upload usually does not help, contact support.
+        The `release_failed` code: the apps platform failed during the upload. With a `503` response the current version stays as it was, repeat the same upload. With a `500` response a repeat usually does not help, contact support.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/source'].get
     update:
       description: |-
@@ -6369,7 +6506,17 @@ actions:
 
         The source of the current version, uploaded with it. The `npx pachca-app pull` command restores the app folder from it. An app with no versions responds `404`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/contract'].get
+    update:
+      description: |-
+        App function contracts
+
+        Functions of the current version exposed through the external API: arguments, result, audiences and the scopes and connector sign-ins needed from the employee. The SDK retrieves the contract for apps declared in `apps.ts` to type-check calls. An app with no versions responds `404`.
+
+        The answer does not depend on what the token owner can call. The functions the owner can call are returned by [List app functions](GET /app_functions/{app_id}).
+
+        Available to the workspace owner, administrators and employees given the right to create or manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). They do not have to manage this app. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get
     update:
       description: |-
@@ -6379,7 +6526,7 @@ actions:
 
         The log holds the last 200 records, after the platform restarts it is empty. Errors of functions called from the screen do not get into it.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets'].get
     update:
       description: |-
@@ -6387,7 +6534,7 @@ actions:
 
         Returns the app's keys of external services, the proxy address and webhook signature secrets. The list holds those named in the connections and webhooks of the current version and those already set. Values are not returned.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].put
     update:
       description: |-
@@ -6397,7 +6544,7 @@ actions:
 
         A name not of `[A-Z][A-Z0-9_]*`, a name longer than 64 characters, a value larger than 4 KB and a new secret over the limit of the app respond `422` with the `invalid` code, no value responds `422` with the `blank` code.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/secrets/{name}'].delete
     update:
       description: |-
@@ -6405,7 +6552,7 @@ actions:
 
         Deletes a secret. Deleting a secret that does not exist is not an error. A name not of `[A-Z][A-Z0-9_]*` or longer than 64 characters responds `422` with the `invalid` code.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='n')]
     update:
       description: "Number of records to return. An integer outside the allowed range is replaced with the nearest bound."
@@ -6430,6 +6577,9 @@ actions:
   - target: $.paths['/apps/{id}/source'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
+  - target: $.paths['/apps/{id}/contract'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
   - target: $.paths['/apps/{id}/logs'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -6444,7 +6594,7 @@ actions:
       description: "App ID"
   - target: $.components.schemas.PachcaApp
     update:
-      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it: the workspace owner and administrators."
+      description: "App. `id`, `name`, `icon` and `avatar_url` come to everyone who can see the app, the other fields only to those who can change it."
   - target: $.components.schemas.PachcaApp.properties.id
     update:
       description: "App ID: 12 characters `[0-9a-z]`"
@@ -6465,7 +6615,7 @@ actions:
       description: "Whether the app is in the app list and search for those in its default audience. `false`: the app opens for them by link but is not in the list or search. Only the default audience can open the app, `listed` does not change that."
   - target: $.components.schemas.PachcaApp.properties.created_by_id
     update:
-      description: "ID of the employee who created the app. The author is for information: they have no special rights."
+      description: ID of the employee who created the app. The author manages the app only while they have the right to create apps.
   - target: $.components.schemas.PachcaApp.properties.version
     update:
       description: "Number of the current version. The apps platform assigns it on every upload, `0` while there are no versions."
@@ -6523,6 +6673,9 @@ actions:
   - target: $.components.schemas.AppVersionRequest.properties.force
     update:
       description: "Upload even if the current version is not `base_version`. Changes made from another folder are lost, and repeating such an upload makes one more version."
+  - target: $.components.schemas.AppVersionRequest.properties.preview
+    update:
+      description: "Preview: the same checks, but the version is not uploaded. The response has `preview: true`, the scopes marked with what changed, the entry points, the database changes, the runs the version does not fit and the apps it affects."
   - target: $.components.schemas.AppPermissionItem
     update:
       description: "A scope, host or event of the app shown to a person, marked relative to the previous version"
@@ -6541,24 +6694,93 @@ actions:
   - target: $.components.schemas.AppPermissionItem.properties.removed
     update:
       description: "Was in the previous version, not in this one"
+  - target: $.components.schemas.AppCallSide
+    update:
+      description: "On whose behalf an app calls a function"
+      x-enum-descriptions:
+        user: "On behalf of the employee"
+        bot: "As the app's bot"
+  - target: $.components.schemas.AppQueueImpact
+    update:
+      description: "Job runs the new version does not fit. They do not block the upload: the platform checks a run before it starts and before every step. If the previous functions and arguments are not back by then, the run ends with the `platform_incompatible` code and its schedule is canceled."
+  - target: $.components.schemas.AppQueueImpact.properties.entry_fn
+    update:
+      description: "The function that scheduled the job. `null` for a schedule from the code."
+  - target: $.components.schemas.AppQueueImpact.properties.fn
+    update:
+      description: "Job"
+  - target: $.components.schemas.AppQueueImpact.properties.step
+    update:
+      description: "The step the runs wait for. `null` for runs that have not started yet."
+  - target: $.components.schemas.AppQueueImpact.properties.count
+    update:
+      description: "How many runs this affects. A schedule that waits for its next time counts as one run."
+  - target: $.components.schemas.AppQueueImpact.properties.reason
+    update:
+      description: "Why the new version does not fit them"
+  - target: $.components.schemas.AppConsumerImpact
+    update:
+      description: "A function of another app the new version affects. It does not block the upload."
+  - target: $.components.schemas.AppConsumerImpact.properties.app_id
+    update:
+      description: "ID of the app that calls this one"
+  - target: $.components.schemas.AppConsumerImpact.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AppConsumerImpact.properties.fn
+    update:
+      description: "Function of that app the call comes from"
+  - target: $.components.schemas.AppConsumerImpact.properties.target_fn
+    update:
+      description: "Function of this app it calls"
+  - target: $.components.schemas.AppConsumerImpact.properties.as
+    update:
+      description: "On whose behalf the call goes"
+  - target: $.components.schemas.AppConsumerImpact.properties.reason
+    update:
+      description: "What changes for that app"
+  - target: $.components.schemas.AppConsumerImpact.properties.new_scopes
+    update:
+      description: "Employee scopes the function did not ask for before"
+  - target: $.components.schemas.AppConsumerImpact.properties.new_connectors
+    update:
+      description: "Personal connections to services the function did not ask for before"
   - target: $.components.schemas.AppRelease
     update:
-      description: "Uploaded version: it is already current"
+      description: "The uploaded version, it is already current. With `preview` in the request it is a preview: nothing is uploaded."
+  - target: $.components.schemas.AppRelease.properties.preview
+    update:
+      description: "`true` for a preview: the version is checked but not uploaded. An uploaded version has no such field."
   - target: $.components.schemas.AppRelease.properties.version
     update:
-      description: "Number of the new current version"
+      description: "Number of the new current version. For a preview, the number it will get."
   - target: $.components.schemas.AppRelease.properties.hash
     update:
-      description: "Scopes fingerprint of the version"
+      description: "Scopes fingerprint of the uploaded version. For a preview, the scopes fingerprint of this build."
+  - target: $.components.schemas.AppRelease.properties.approve
+    update:
+      description: "Preview only: the scopes fingerprint to pass in `approve` when a person has confirmed the changes. No field: no consent is needed."
   - target: $.components.schemas.AppRelease.properties.items
     update:
-      description: "Scopes, hosts and events of the version marked relative to the previous one"
+      description: "Scopes, hosts and events of the version, marked with what changed since the previous one"
+  - target: $.components.schemas.AppRelease.properties.entries
+    update:
+      description: "Preview only: entry points of the build with scopes along the whole call chain. Internal functions are not listed, their scopes are in the chains of their callers."
+  - target: $.components.schemas.AppRelease.properties.diff
+    update:
+      description: "Preview only: changes of entry points since the current version. In the first version every entry point is `added`."
   - target: $.components.schemas.AppRelease.properties.migrations
     update:
-      description: "What changed in the app database, lines to show a person. Empty if the schema did not change."
+      description: "What changed in the app database, lines to show to a person. For a preview, what will change after the upload. Empty if the schema does not change."
   - target: $.components.schemas.AppRelease.properties.warnings
     update:
-      description: "Warnings to the author, for example about a build on a protocol version that is going out of date"
+      description: "Warnings for the author, for example about a build on a protocol version that is going out of date"
+  - target: $.components.schemas.AppRelease.properties.queue
+    update:
+      description: "Job runs the version does not fit. Empty if there are none."
+  - target: $.components.schemas.AppRelease.properties.affected
+    update:
+      description: "Functions of other apps the version affects. Empty if there are none."
   - target: $.components.schemas.AppEntryKind
     update:
       description: "Kind of an app entry point"
@@ -6575,7 +6797,7 @@ actions:
       description: "Who runs the entry point and what it reaches along the whole call chain. An empty field is omitted."
   - target: $.components.schemas.AppEntryRights.properties.callers
     update:
-      description: "Who runs it: `ui` (the app screen), `api` (external API), `webhook` (webhook) or `event:` with the name of a Pachca event"
+      description: "Who runs it: `ui` (the app screen), `api` (external API), `webhook` (webhook), `cron` (a schedule from the code) or `event:` with the name of a Pachca event"
   - target: $.components.schemas.AppEntryRights.properties.audiences
     update:
       description: "Audiences the entry point is open to. No field: everyone who can open the app."
@@ -6597,9 +6819,33 @@ actions:
   - target: $.components.schemas.AppEntryRights.properties.fetch
     update:
       description: "External network hosts"
+  - target: $.components.schemas.AppEntryRights.properties.apps
+    update:
+      description: "Functions of other apps: the binding name, the side (`user` on behalf of the employee, `bot` from the bot) and the function, separated by colons"
+  - target: $.components.schemas.AppEntryRights.properties.bots
+    update:
+      description: "Connected bot permissions in the form `name:scope`"
+  - target: $.components.schemas.AppEntryRights.properties.schedules
+    update:
+      description: "Schedules: `list` reads the list of them, `user:` and `bot:` with a job name run it by time on behalf of the employee or from the bot"
   - target: $.components.schemas.AppEntryRights.properties.reaches
     update:
       description: "App functions the call chain reaches"
+  - target: $.components.schemas.AppEntryMatch
+    update:
+      description: "Which Pachca events the handler gets. Without `data` it gets every button click, without `callback_id` every form."
+  - target: $.components.schemas.AppEntryMatch.properties.event
+    update:
+      description: "Event: `message.new` (a new message), `button.click` (a button click) or `view.submit` (a form submission)"
+  - target: $.components.schemas.AppEntryMatch.properties.data
+    update:
+      description: "The `data` value of the clicked button"
+  - target: $.components.schemas.AppEntryMatch.properties.callback_id
+    update:
+      description: "The `callback_id` of the submitted form"
+  - target: $.components.schemas.AppEntryMatch.properties.addressing
+    update:
+      description: "Who the message is addressed to: `direct` (a direct chat with the bot), `mention` (a mention of the bot), `reply` (a reply to its message) or `none` (other messages in the chat). Versions on earlier protocols have no such field, their handler gets every message."
   - target: $.components.schemas.AppEntry
     update:
       description: "An app entry point: an open function, a job, a webhook or an event handler, with scopes along the whole call chain"
@@ -6609,6 +6855,9 @@ actions:
   - target: $.components.schemas.AppEntry.properties.kind
     update:
       description: "Kind of the entry point"
+  - target: $.components.schemas.AppEntry.properties.match
+    update:
+      description: "Condition of a Pachca event handler. Present only for the `pachcaEvent` kind."
   - target: $.components.schemas.AppEntry.properties.rights
     update:
       description: "Scopes of the entry point"
@@ -6628,6 +6877,9 @@ actions:
   - target: $.components.schemas.AppEntryDiff.properties.status
     update:
       description: "What changed"
+  - target: $.components.schemas.AppEntryDiff.properties.match
+    update:
+      description: "Condition of a Pachca event handler if the handler is new or its condition changed"
   - target: $.components.schemas.AppEntryDiff.properties.added
     update:
       description: "Scopes it did not have. A new entry point has all of its scopes here."
@@ -6652,6 +6904,15 @@ actions:
   - target: $.components.schemas.AppConsentRequired.properties.migrations
     update:
       description: "What changes in the app database after approval, lines to show a person. Empty if the schema does not change."
+  - target: $.components.schemas.AppConsentRequired.properties.queue
+    update:
+      description: "Job runs the version will not fit. Empty if there are none."
+  - target: $.components.schemas.AppConsentRequired.properties.affected
+    update:
+      description: "Functions of other apps the version will affect. Empty if there are none."
+  - target: $.components.schemas.AppConsentRequired.properties.warnings
+    update:
+      description: "Warnings for the author, for example about a build on a protocol version that is going out of date"
   - target: $.components.schemas.AppSource
     update:
       description: "Source of the current version"
@@ -6679,6 +6940,24 @@ actions:
   - target: $.components.schemas.AppLogEntry.properties.reason
     update:
       description: "Reason of the refusal, response code, file size in bytes or the beginning of an error response"
+  - target: $.components.schemas.AppLogEntry.properties.actor
+    update:
+      description: "Identifier of who performed the action: the user or the bot whose rights the platform checked. Absent if there was nobody or the record was made before the platform started to write it down."
+  - target: $.components.schemas.AppLogEntry.properties.actor_name
+    update:
+      description: "Name of who performed the action, if it is a user of the workspace"
+  - target: $.components.schemas.AppLogEntry.properties.via
+    update:
+      description: "Identifier of the app the call came through. Absent for a direct call."
+  - target: $.components.schemas.AppLogEntry.properties.via_name
+    update:
+      description: "Title of the app the call came through"
+  - target: $.components.schemas.AppLogEntry.properties.initiator
+    update:
+      description: "Identifier of the user whose action started it all. Rights are still checked for the one who performs the action. Absent if it was not started by a user."
+  - target: $.components.schemas.AppLogEntry.properties.initiator_name
+    update:
+      description: "Name of the user whose action started it all"
   - target: $.components.schemas.AppSecret
     update:
       description: "App secret without its value"
@@ -6719,16 +6998,18 @@ actions:
         platform: "A version upload or its refusal (the refusal code is in `reason`), a platform warning about the version"
         api: "A call of a function through the external API"
         access: "Access reset after an audience or role change: the number of employees and closed connections"
+        widget: "A widget was not built or its button got a refusal, the reason is in `reason`"
+        schedule: "A schedule was stopped, resumed or canceled in the app settings or through the API"
   - target: $.paths['/apps/{id}/access'].get
     update:
       description: |-
         Default audience
 
-        Who opens the app. Only those in the default audience open it: the author, the owner and administrators who are not in it do not open the app, but manage it. `rules: null` means «all employees»: the roles `owner`, `admin` and `user`, without guests, multi-guests and bots. An empty list means nobody can open the app. A new app has only its author there.
+        Who opens the app. Only those in the default audience open it: the owner and administrators who are not in it do not open the app, but manage it. `rules: null` means «all employees»: the roles `owner`, `admin` and `user`, without guests, multi-guests and bots. An empty list means nobody can open the app. A new app has only its author there.
 
         The audience is changed with [Change default audience](PUT /apps/{id}/access). Whether the app is shown to it in the list and search of apps is decided by `listed` in [Edit app](PUT /apps/{id}).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/access'].put
     update:
       description: |-
@@ -6740,7 +7021,7 @@ actions:
 
         A request without `rules` responds `422` with the `blank` code, it does not open the app to everyone. `rules` that is not a list, more than 100 rules, a rule not of one field, an empty list of values or more than 500, an unknown role, a user, tag or chat not of the workspace respond `422` with the `invalid` code, nothing changes.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/audiences'].get
     update:
       description: |-
@@ -6750,7 +7031,7 @@ actions:
 
         The members are changed with [Change audience members](PUT /apps/{id}/audiences/{name}).
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/audiences/{name}'].put
     update:
       description: |-
@@ -6762,7 +7043,7 @@ actions:
 
         No `rules`, `rules` that is not a list, more than 100 rules, a rule not of one field, an empty list of values or more than 500, an unknown role, a user, tag or chat not of the workspace respond `422` with the `invalid` code. An audience that the current version does not have responds `404` with the `not_found` code. In both cases nothing changes.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/connectors'].get
     update:
       description: |-
@@ -6772,7 +7053,7 @@ actions:
 
         The method does not return the client id and the client secret. An empty list if there are no connectors or no versions. If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/connectors/{name}'].put
     update:
       description: |-
@@ -6782,7 +7063,7 @@ actions:
 
         A name not of `[a-z][a-z0-9-]*` or longer than 32 characters and a connector the current version does not have respond `422` with the `invalid` code. A field with no value, empty or not a string responds `422` with the `blank` code. `authorize_url` or `token_url` longer than 2048 bytes, `client_id` or `client_secret` longer than 4096 bytes respond `422` with the `invalid` code, as does a refusal of the platform, for example an address that is not `https`: then the reason is in the error text. If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The client is shared by the workspace, so the method is available to the owner, administrators and employees given the right to manage all apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/connectors/{name}'].delete
     update:
       description: |-
@@ -6792,7 +7073,7 @@ actions:
 
         A name not of `[a-z][a-z0-9-]*` or longer than 32 characters responds `422` with the `invalid` code. A connector that this app does not have but another app of the workspace has responds `422` with the `invalid` code too: its client cannot be erased with this method. If the apps platform did not respond, the method responds `502`.
 
-        The app is managed by the workspace owner and administrators, the author has no special rights. The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+        The client is shared by the workspace, so the method is available to the owner, administrators and employees given the right to manage all apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
   - target: $.paths['/apps/{id}/access'].get.parameters[?(@.name=='id')]
     update:
       description: "App ID"
@@ -6873,7 +7154,7 @@ actions:
       description: "Rules of the default audience, up to 100. `null` opens the app to all employees (the roles `owner`, `admin` and `user`), an empty list leaves nobody. The field is required: a request without it does not open the app to everyone."
   - target: $.components.schemas.AppAudience
     update:
-      description: "App audience: the code declares it, the owner and administrators set its members"
+      description: "App audience: the code declares it, whoever manages the app sets its members"
   - target: $.components.schemas.AppAudience.properties.key
     update:
       description: "Audience name in the code: the name of the `audience()` export. Functions name it in `audiences`."
@@ -6928,3 +7209,549 @@ actions:
   - target: $.components.schemas.AppConnectorRequest.properties.client_secret
     update:
       description: "Client secret in the service, up to 4096 bytes. The apps platform keeps it, it is never returned."
+  - target: $.components.schemas.AppFunctionContract.properties.requires_direct_user
+    update:
+      description: "Requires a direct request from the employee. Other apps cannot call this function."
+  - target: $.components.schemas.AppBotAction
+    update:
+      description: "What happened to the bot connection"
+      x-enum-descriptions:
+        connected: "The bot was connected or the scopes of the connection were replaced"
+        revoked: "The connection was revoked"
+  - target: $.components.schemas.AppBotEvent
+    update:
+      description: "A bot was connected or revoked"
+  - target: $.components.schemas.AppBotEvent.properties.action
+    update:
+      description: "What happened"
+  - target: $.components.schemas.AppBotEvent.properties.at
+    update:
+      description: "When, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppBotEvent.properties.scopes
+    update:
+      description: "Scopes granted by this connection. No field for a revocation or if the scopes were not kept."
+  - target: $.components.schemas.AppBotEvent.properties.actor_id
+    update:
+      description: "ID of the employee who did it. `null` if unknown."
+  - target: $.components.schemas.AppBotEvent.properties.actor_name
+    update:
+      description: "Name of the employee who did it"
+  - target: $.components.schemas.AppFunctionRef
+    update:
+      description: "App function"
+  - target: $.components.schemas.AppFunctionRef.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AppFunctionRef.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AppFunctionRef.properties.fn
+    update:
+      description: "Function name"
+  - target: $.components.schemas.AppBotConnection
+    update:
+      description: "Bot connection to an app. A name the code declares and no bot is connected to is a row of the list too: its `bot_id` is `null`, `active` is `false`."
+  - target: $.components.schemas.AppBotConnection.properties.name
+    update:
+      description: "Connection name the code uses to reach the bot (`ctx.pachca.as`)"
+  - target: $.components.schemas.AppBotConnection.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AppBotConnection.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AppBotConnection.properties.bot_id
+    update:
+      description: "Bot ID. `null` until a bot is connected."
+  - target: $.components.schemas.AppBotConnection.properties.bot_name
+    update:
+      description: "Bot name"
+  - target: $.components.schemas.AppBotConnection.properties.scopes
+    update:
+      description: "Scopes granted to the connection"
+  - target: $.components.schemas.AppBotConnection.properties.declared_scopes
+    update:
+      description: "Scopes the current app version asks for. If there are more of them than in `scopes`, the bot has to be connected again."
+  - target: $.components.schemas.AppBotConnection.properties.active
+    update:
+      description: "The connection works"
+  - target: $.components.schemas.AppBotConnection.properties.created_at
+    update:
+      description: "When the bot was last connected"
+  - target: $.components.schemas.AppBotConnection.properties.revoked_at
+    update:
+      description: "When the connection was revoked. `null` while it works."
+  - target: $.components.schemas.AppBotConnection.properties.last_used_at
+    update:
+      description: "When the app last called the Pachca API on behalf of the bot. `null` if there were no calls."
+  - target: $.components.schemas.AppBotConnection.properties.functions
+    update:
+      description: "App functions that call the Pachca API on behalf of the bot"
+  - target: $.components.schemas.AppBotConnection.properties.affected
+    update:
+      description: "Functions of this and other apps that reach the bot through calls: a revocation affects them"
+  - target: $.components.schemas.AppBotConnection.properties.history
+    update:
+      description: "Connections and revocations, the oldest first"
+  - target: $.components.schemas.AppBotRequest
+    update:
+      description: "Grant bot access"
+  - target: $.components.schemas.AppBotRequest.properties.bot_id
+    update:
+      description: "Bot ID"
+  - target: $.components.schemas.AppBotRequest.properties.scopes
+    update:
+      description: "Scopes of the connection, at least one"
+  - target: $.components.schemas.AppScheduleState
+    update:
+      description: "Schedule state"
+      x-enum-descriptions:
+        active: "Works: waits for the next time or its run is in progress"
+        paused: "Paused by a person or because the version no longer has the job"
+        consent_required: "Waits for the employee's consent to the scopes of the job and goes on by itself after it"
+        done: "A one-time schedule has finished, or its time passed during a pause"
+        canceled: "Canceled, cannot be resumed"
+  - target: $.components.schemas.AppScheduleRunState
+    update:
+      description: "Run state"
+      x-enum-descriptions:
+        pending: "Has not started yet"
+        running: "Started and not finished, also while it waits for a delayed step or another job"
+        success: "Finished"
+        failed: "Finished with an error"
+        canceled: "Canceled"
+        skipped: "Did not happen: the reason is in `error`"
+  - target: $.components.schemas.AppScheduleRunPhase
+    update:
+      description: "What an unfinished run is doing"
+      x-enum-descriptions:
+        running: "The handler is running"
+        ready: "Waits for a free place in the job queue"
+        waiting: "Waits for its time, the time of a delayed step or the result of a called job"
+  - target: $.components.schemas.AppScheduleStepType
+    update:
+      description: "Job step kind"
+      x-enum-descriptions:
+        action: "Calls the network, Pachca and other functions"
+        mutation: "Changes the database in one transaction"
+  - target: $.components.schemas.AppScheduleStepState
+    update:
+      description: "Step state"
+      x-enum-descriptions:
+        ready: "Waits for a place in the queue"
+        waiting: "Waits for its time or the result of a called job"
+        running: "In progress"
+        success: "Done"
+        failed: "Finished with an error"
+        canceled: "Canceled"
+  - target: $.components.schemas.AppScheduleCallState
+    update:
+      description: "State of a call to another job"
+      x-enum-descriptions:
+        pending: "Not handed over yet"
+        delivered: "Accepted, the job is running"
+        returned: "The job has finished, the result is received"
+        canceled: "Canceled"
+  - target: $.components.schemas.AppScheduleStep
+    update:
+      description: "Run step"
+  - target: $.components.schemas.AppScheduleStep.properties.id
+    update:
+      description: "Step ID"
+  - target: $.components.schemas.AppScheduleStep.properties.step
+    update:
+      description: "Step name. `null` for the first handler of the job."
+  - target: $.components.schemas.AppScheduleStep.properties.fn
+    update:
+      description: "Job"
+  - target: $.components.schemas.AppScheduleStep.properties.type
+    update:
+      description: "Step kind"
+  - target: $.components.schemas.AppScheduleStep.properties.state
+    update:
+      description: "Step state"
+  - target: $.components.schemas.AppScheduleStep.properties.attempt
+    update:
+      description: "Attempt number, from 1"
+  - target: $.components.schemas.AppScheduleStep.properties.scheduled_at
+    update:
+      description: "Planned start, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppScheduleStep.properties.started_at
+    update:
+      description: "Actual start, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppScheduleStep.properties.finished_at
+    update:
+      description: "End, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppScheduleStep.properties.error
+    update:
+      description: "Step error. Always `null` for another employee's personal schedule."
+  - target: $.components.schemas.AppScheduleCall
+    update:
+      description: "Call to another job during a run"
+  - target: $.components.schemas.AppScheduleCall.properties.app_id
+    update:
+      description: "ID of the app whose job was called. `null` if it is a job of the same app."
+  - target: $.components.schemas.AppScheduleCall.properties.app_name
+    update:
+      description: "Name of the app whose job was called"
+  - target: $.components.schemas.AppScheduleCall.properties.fn
+    update:
+      description: "Called job"
+  - target: $.components.schemas.AppScheduleCall.properties.state
+    update:
+      description: "Call state"
+  - target: $.components.schemas.AppScheduleCurrentRun
+    update:
+      description: "Current run of a schedule: waits to start or is in progress"
+  - target: $.components.schemas.AppScheduleCurrentRun.properties.id
+    update:
+      description: "Run ID"
+  - target: $.components.schemas.AppScheduleCurrentRun.properties.state
+    update:
+      description: "Run state, `pending` or `running`"
+  - target: $.components.schemas.AppScheduleCurrentRun.properties.phase
+    update:
+      description: "What the run is doing until it finishes"
+  - target: $.components.schemas.AppScheduleCurrentRun.properties.step
+    update:
+      description: "Current step. `null` for the first handler of the job."
+  - target: $.components.schemas.AppScheduleCurrentRun.properties.scheduled_at
+    update:
+      description: "Planned start, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppScheduleCurrentRun.properties.started_at
+    update:
+      description: "Actual start, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppScheduleRun
+    update:
+      description: "A run or a skip from the schedule history"
+  - target: $.components.schemas.AppScheduleRun.properties.id
+    update:
+      description: "Run ID"
+  - target: $.components.schemas.AppScheduleRun.properties.state
+    update:
+      description: "Run state"
+  - target: $.components.schemas.AppScheduleRun.properties.scheduled_at
+    update:
+      description: "Planned start, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppScheduleRun.properties.started_at
+    update:
+      description: "Actual start, in milliseconds since the start of 1970, UTC. `null` if the run did not start."
+  - target: $.components.schemas.AppScheduleRun.properties.error
+    update:
+      description: "Run error, or the reason of a skip. For another employee's personal schedule only the reason of a skip is visible."
+  - target: $.components.schemas.AppScheduleRun.properties.result
+    update:
+      description: "Job result. No field if there is no result or the schedule is another employee's personal one."
+  - target: $.components.schemas.AppScheduleRun.properties.steps
+    update:
+      description: "Steps of the run in order. Empty for a skip and for a run that did not start."
+  - target: $.components.schemas.AppScheduleRun.properties.calls
+    update:
+      description: "Jobs the run called"
+  - target: $.components.schemas.AppSchedule
+    update:
+      description: "App schedule. The state of the rule, the current run and the history are independent: a paused schedule may have a run that started earlier."
+  - target: $.components.schemas.AppSchedule.properties.id
+    update:
+      description: "Schedule ID"
+  - target: $.components.schemas.AppSchedule.properties.app_id
+    update:
+      description: "App ID"
+  - target: $.components.schemas.AppSchedule.properties.app_name
+    update:
+      description: "App name"
+  - target: $.components.schemas.AppSchedule.properties.name
+    update:
+      description: "Schedule name that people see"
+  - target: $.components.schemas.AppSchedule.properties.description
+    update:
+      description: "Job description"
+  - target: $.components.schemas.AppSchedule.properties.fn
+    update:
+      description: "Job the schedule starts"
+  - target: $.components.schemas.AppSchedule.properties.as
+    update:
+      description: "On whose behalf the runs go"
+  - target: $.components.schemas.AppSchedule.properties.user_id
+    update:
+      description: "ID of the employee who owns the personal schedule. `null` for schedules of the app's bot."
+  - target: $.components.schemas.AppSchedule.properties.state
+    update:
+      description: "Schedule state"
+  - target: $.components.schemas.AppSchedule.properties.at
+    update:
+      description: "Time of a one-time run, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppSchedule.properties.delay
+    update:
+      description: "Delay of a one-time run in milliseconds"
+  - target: $.components.schemas.AppSchedule.properties.interval
+    update:
+      description: "Repeat period in milliseconds"
+  - target: $.components.schemas.AppSchedule.properties.cron
+    update:
+      description: "Cron rule of five fields, UTC time"
+  - target: $.components.schemas.AppSchedule.properties.expires_at
+    update:
+      description: "A one-time run that has not started by this time will not start. In milliseconds since the start of 1970, UTC."
+  - target: $.components.schemas.AppSchedule.properties.next_at
+    update:
+      description: "Next time, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppSchedule.properties.scheduled_at
+    update:
+      description: "Planned start of the last run, or of the next one until there are runs. In milliseconds since the start of 1970, UTC."
+  - target: $.components.schemas.AppSchedule.properties.started_at
+    update:
+      description: "Actual start of the last run, in milliseconds since the start of 1970, UTC"
+  - target: $.components.schemas.AppSchedule.properties.error
+    update:
+      description: "Error of the last run. Always `null` for another employee's personal schedule."
+  - target: $.components.schemas.AppSchedule.properties.scopes
+    update:
+      description: "Scopes the runs go with"
+  - target: $.components.schemas.AppSchedule.properties.run
+    update:
+      description: "The run that waits to start or is in progress. `null` if there is none."
+  - target: $.components.schemas.AppSchedule.properties.history
+    update:
+      description: "Up to 100 last runs and skips, the newest first"
+  - target: $.components.schemas.AppDependencyDirection
+    update:
+      description: "Direction of a call between apps"
+      x-enum-descriptions:
+        incoming: "Another app calls this one"
+        outgoing: "This app calls another one"
+  - target: $.components.schemas.AppDependency
+    update:
+      description: "Cross-app call"
+  - target: $.components.schemas.AppDependency.properties.app_id
+    update:
+      description: "ID of the app at the other end of the call"
+  - target: $.components.schemas.AppDependency.properties.app_name
+    update:
+      description: "Name of the app at the other end of the call"
+  - target: $.components.schemas.AppDependency.properties.direction
+    update:
+      description: "Call direction"
+  - target: $.components.schemas.AppDependency.properties.fn
+    update:
+      description: "Calling function"
+  - target: $.components.schemas.AppDependency.properties.step
+    update:
+      description: "Job step the call comes from. `null` if the function itself calls."
+  - target: $.components.schemas.AppDependency.properties.target_fn
+    update:
+      description: "Called function"
+  - target: $.components.schemas.AppDependency.properties.via
+    update:
+      description: "On whose behalf the call goes"
+  - target: $.components.schemas.AppDependency.properties.compatible
+    update:
+      description: "The called function fits the contract the calling app was built with"
+  - target: $.components.schemas.AppLimitSource
+    update:
+      description: "Where a limit value comes from"
+      x-enum-descriptions:
+        default: "The common value of the apps platform"
+        company: "Set for this workspace"
+  - target: $.components.schemas.AppLimits
+    update:
+      description: "Limits that apply to the app. Sizes in bytes, time in milliseconds."
+  - target: $.components.schemas.AppLimits.properties.args_bytes
+    update:
+      description: "Arguments of a job and of a call from another app, JSON in UTF-8. From the screen and through the external API, arguments are up to 256 KB."
+  - target: $.components.schemas.AppLimits.properties.result_bytes
+    update:
+      description: "Function result, JSON in UTF-8"
+  - target: $.components.schemas.AppLimits.properties.fetch_request_bytes
+    update:
+      description: "`ctx.fetch` request body"
+  - target: $.components.schemas.AppLimits.properties.fetch_response_bytes
+    update:
+      description: "`ctx.fetch` response body"
+  - target: $.components.schemas.AppLimits.properties.call_timeout_ms
+    update:
+      description: "How long a function call may take"
+  - target: $.components.schemas.AppLimits.properties.job_timeout_ms
+    update:
+      description: "How long a job run may take with all its steps, pauses and called jobs"
+  - target: $.components.schemas.AppLimits.properties.jobs_per_app
+    update:
+      description: "How many jobs of the app run at the same time"
+  - target: $.components.schemas.AppLimits.properties.job_calls
+    update:
+      description: "How many other jobs one run may call"
+  - target: $.components.schemas.AppLimits.properties.job_depth
+    update:
+      description: "How many jobs may call each other in a chain"
+  - target: $.components.schemas.AppLimits.properties.source
+    update:
+      description: "Where each value comes from: the limit name and its source"
+  - target: $.components.schemas.AppVersionActivity
+    update:
+      description: "App version activity"
+  - target: $.components.schemas.AppVersionActivity.properties.version
+    update:
+      description: "Version"
+  - target: $.components.schemas.AppVersionActivity.properties.active
+    update:
+      description: "Active operations"
+  - target: $.components.schemas.AppVersionActivity.properties.current
+    update:
+      description: "Current version"
+  - target: $.components.schemas.AppDependencies
+    update:
+      description: "App dependencies and active versions"
+  - target: $.components.schemas.AppDependencies.properties.data
+    update:
+      description: "App dependencies"
+  - target: $.components.schemas.AppDependencies.properties.versions
+    update:
+      description: "Versions"
+  - target: $.paths['/apps/{id}/bots'].get
+    update:
+      description: |-
+        Connected app bots
+
+        Workspace bots on whose behalf the app calls the Pachca API, other than its own one. The code of the current version declares the connection name (`bot()`), and the bot and the scopes are chosen with [Connect a bot to the app](PUT /apps/{id}/bots/{name}) by someone who manages both the app and the bot's tokens.
+
+        A name the code declares and no bot is connected to is in the list too: its `bot_id` is `null`, `active` is `false`. The scopes the version lacks are seen by comparing `declared_scopes` and `scopes`: a new version is not uploaded until they are granted.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/bots/{name}'].put
+    update:
+      description: |-
+        Connect a bot to the app
+
+        Lets the app call the Pachca API on behalf of the bot with the listed scopes. A repeated call with the same name replaces the bot and the scopes. A separate bot token is issued for the connection, the app does not see it, the bot's other tokens keep working.
+
+        The token needs both scopes, `apps:write` and `bots:write`, and the employee needs the rights to manage the app and to issue tokens of this bot. Without any of them the method responds `403`. A `404` response: the workspace has no such app or bot. A `422` response with the `invalid` code: an empty list of scopes or a scope the bot cannot have.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/bots/{name}'].put.parameters[?(@.name=='name')]
+    update:
+      description: "Connection name"
+  - target: $.paths['/apps/{id}/bots/{name}'].delete
+    update:
+      description: |-
+        Revoke a bot connection
+
+        The app loses access to the bot at once: the token of the connection is revoked, calls on its behalf are refused with the `platform_bot_not_connected` code. The bot's other tokens and its chats do not change, the revocation stays in `history`.
+
+        Both someone who manages the app and someone who issues the bot's tokens can revoke it. A `404` response: there is no such app or connection.
+
+        The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/bots/{name}'].delete.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/bots/{name}'].delete.parameters[?(@.name=='name')]
+    update:
+      description: "Connection name"
+  - target: $.paths['/apps/{id}/schedules'].get
+    update:
+      description: |-
+        App schedules
+
+        Rules by which the app starts jobs: from the code of the current version and created while it works, personal ones of employees and of the app's bot. A rule has its own state in `state`, the current run is separate in `run`: a paused rule may have a run that started earlier. `history` holds up to 100 last runs and skips, the newest first, a run shows its steps and the jobs it called. A late start is seen from the difference between `started_at` and `scheduled_at`, the reason of a skip is in `error`.
+
+        For another employee's personal rule the name, times and states are visible, errors and results are not: they may contain the employee's data. The method returns run arguments to nobody. If there are no schedules, the list is empty.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/schedules'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/pause'].post
+    update:
+      description: |-
+        Pause an app schedule
+
+        There are no new runs until the schedule is resumed. A run that has not started is canceled, and a started one works to the end. To interrupt it too, call [Stop an app run](POST /apps/{id}/schedules/{schedule_id}/stop).
+
+        Another employee's personal schedule can be managed too. A `404` response: there is no schedule with this ID or nothing is left to change in it. A `422` response with the `invalid` code: the ID has a wrong form.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/pause'].post.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/pause'].post.parameters[?(@.name=='schedule_id')]
+    update:
+      description: "Schedule ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/resume'].post
+    update:
+      description: |-
+        Resume an app schedule
+
+        A paused schedule starts jobs again from the next time on. The times missed during the pause are not caught up. A one-time schedule whose time passed during the pause ends without a run.
+
+        Only its owner resumes a personal schedule, in the app itself, for another employee's one the method responds `403`. A schedule that waits for an employee's consent to scopes goes on after the consent, this method does not resume it. A `404` response: there is no schedule with this ID or it is not paused. A `422` response with the `invalid` code: the ID has a wrong form.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/resume'].post.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/resume'].post.parameters[?(@.name=='schedule_id')]
+    update:
+      description: "Schedule ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/cancel'].post
+    update:
+      description: |-
+        Cancel an app schedule
+
+        Ends the schedule for good, it cannot be resumed. Its current run is canceled together with the jobs it called. A request to an external service that has already been sent is not taken back. To interrupt only the current run, call [Stop an app run](POST /apps/{id}/schedules/{schedule_id}/stop).
+
+        Another employee's personal schedule can be managed too. A `404` response: there is no schedule with this ID or nothing is left to change in it. A `422` response with the `invalid` code: the ID has a wrong form.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/cancel'].post.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/cancel'].post.parameters[?(@.name=='schedule_id')]
+    update:
+      description: "Schedule ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/stop'].post
+    update:
+      description: |-
+        Stop an app run
+
+        Cancels the current run together with the jobs it called. A repeating schedule goes on from the next time, a one-time one ends. A request to an external service that has already been sent is not taken back.
+
+        Another employee's personal schedule can be managed too. A `404` response: there is no schedule with this ID or nothing is left to change in it. A `422` response with the `invalid` code: the ID has a wrong form.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/stop'].post.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/schedules/{schedule_id}/stop'].post.parameters[?(@.name=='schedule_id')]
+    update:
+      description: "Schedule ID"
+  - target: $.paths['/apps/{id}/dependencies'].get
+    update:
+      description: |-
+        App dependencies and active versions
+
+        Calls between this app and other apps of the workspace: `outgoing` go from it, `incoming` go to it. `compatible: false` means the called function has changed and the call is refused with the `contract_changed` code until the calling app is uploaded again.
+
+        `versions` holds the versions on which something is still running: a started handler works to the end on its own version.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/dependencies'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"
+  - target: $.paths['/apps/{id}/limits'].get
+    update:
+      description: |-
+        App limits
+
+        Limits of calls, jobs and requests to the external network that apply to the apps of the workspace, and where each value comes from. The apps platform enforces them. The `npx pachca-app check` command shows them in type hints.
+
+        If the apps platform did not respond, the method responds `502`.
+
+        The app is managed by the workspace owner and administrators, and also by its author and other employees given the right to manage apps, see [Who manages an app](/guides/apps/access#kto-upravlyaet). The Apps section is enabled for a workspace on request at https://pachca.com/custom-apps.
+  - target: $.paths['/apps/{id}/limits'].get.parameters[?(@.name=='id')]
+    update:
+      description: "App ID"

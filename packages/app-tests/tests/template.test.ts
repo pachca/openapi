@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, expect, test } from 'vitest';
 import { json, tmp } from './apps.js';
+import { reportsContract } from './reports.js';
 
 const dir = tmp('template');
 const name = 'Заметки "<команды>"';
@@ -79,6 +80,42 @@ test('AGENTS.md называет все компоненты, а в скобка
   }
 });
 
+// Агент копирует код из AGENTS.md. Первая строка блока называет файл, блок без неё это тело обработчика.
+test('AGENTS.md: код из блоков проходит check', async () => {
+  const code = tmp('agents-code');
+  rmSync(code, { recursive: true, force: true });
+  scaffold(code, { name: 'Код' });
+  const names = (text: string, from: string[]) => from.filter((name) => new RegExp(`\\b${name}\\b`).test(text)).join(', ');
+  const server = (text: string) =>
+    `import { ${names(text, ['err', 'http', 'ok', 'v'])} } from "@pachca/app-sdk/server";\nimport { ${names(text, ['action', 'job', 'mutation', 'query', 'widget'])} } from "../_generated/server";\n${/\bapi\./.test(text) ? 'import { api } from "../_generated/api";\n' : ''}${text}`;
+  const files: string[] = [];
+  for (const [, indent, body] of sdkText().matchAll(/^( *)```tsx?\n([\s\S]*?)^ *```$/gm)) {
+    const text = body!.replaceAll(new RegExp(`^${indent}`, 'gm'), '');
+    const file = /^\/\/ (\S+\.tsx?)\n/.exec(text)?.[1] ?? 'server/message.ts';
+    files.push(file);
+    const full = file !== 'server/message.ts' ? text : `export const send = action({ docs: "Пишет в чат", callers: { ui: true }, pachca: { bot: ["messages:create"], user: ["chats:read"] }, args: { chatId: v.number() }, handler: async (ctx, { chatId }) => {\n${text}return ok({ message, data });\n} });\n`;
+    writeFileSync(join(code, file), file.startsWith('server/') ? server(full) : full);
+  }
+  expect(files.sort()).toEqual(['apps.ts', 'server/card.ts', 'server/mail.ts', 'server/message.ts', 'server/sales.ts', 'src/screens/Tasks.tsx']);
+  // То, на что блоки ссылаются: таблицы и функции задач и опросов
+  writeFileSync(join(code, 'schema.ts'), readFileSync(join(code, 'schema.ts'), 'utf8').replace('defineSchema({', `defineSchema({
+  letters: defineTable({ text: v.string(), mail: v.string() }),
+  tasks: defineTable({ text: v.string(), owner: v.string() }),
+  polls: defineTable({ title: v.string() }),`));
+  writeFileSync(join(code, 'server/polls.ts'), server(`export const get = query({ docs: "Опрос", callers: { ui: true }, db: { read: ["polls"] }, args: { id: v.id("polls") }, handler: async (ctx, { id }) => {
+  const poll = await ctx.db.get("polls", id).unwrapOr(null);
+  return poll ? ok(poll) : err({ code: "not_found", status: 404, message: "Опроса нет" });
+} });
+export const vote = mutation({ docs: "Голос", callers: { ui: true }, args: { id: v.id("polls") }, handler: async () => ok() });
+`));
+  writeFileSync(join(code, 'server/tasks.ts'), server(`export const list = query({ docs: "Задачи", callers: { ui: true }, db: { read: ["tasks"] }, args: {}, handler: (ctx) => ctx.db.query("tasks").take(100) });
+export const get = query({ docs: "Задача", callers: { ui: true }, db: { read: ["tasks"] }, args: { id: v.id("tasks") }, handler: (ctx, { id }) => ctx.db.get("tasks", id) });
+export const add = mutation({ docs: "Новая задача", callers: { ui: true }, db: { write: ["tasks"] }, args: { text: v.string() }, handler: (ctx, { text }) => ctx.db.insert("tasks", { text, owner: ctx.actor?.id ?? "" }) });
+export const search = action({ docs: "Поиск", callers: { ui: true }, args: { text: v.string() }, handler: async (_ctx, { text }) => ok(text) });
+`));
+  expect(await check(code, { loadContract: async () => reportsContract('agents-reports') })).toEqual({ ok: true, problems: [] });
+});
+
 test('AGENTS.md: адрес вебхука как на странице о вебхуках', () => {
   const page = readFileSync(fileURLToPath(new URL('../../../apps/docs/content/guides/apps/webhooks.mdx', import.meta.url)), 'utf8');
   const address = /https:\/\/pachca-app-<id>\.[a-z.-]+\/_hooks\/<имя>/;
@@ -94,6 +131,6 @@ test('собирается: заметки, вебхук и событие Па�
   expect(fns['notes.update'].kind).toBe('mutation');
   expect(fns['hooks.incoming']).toMatchObject({ kind: 'webhook', webhook: { body: { required: ['owner', 'text'] } } });
   expect(fns['hooks.incoming'].webhook).toMatchObject({ signature: { header: 'X-Signature', secret: 'INCOMING_SECRET', value: '{hex}' } });
-  expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', event: 'message.new', pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
+  expect(fns['bot.onMessage']).toMatchObject({ kind: 'pachcaEvent', match: { event: 'message.new', addressing: ['direct', 'mention', 'reply'] }, pachca: { bot: ['messages:create'] }, calls: ['hooks.addFromHook'] });
   expect(app).toMatchObject({ db: true });
 });

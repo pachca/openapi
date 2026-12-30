@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, v } from "@pachca/app-sdk/server";
 import { LIMITS } from "../../shared/limits";
 
 /**
@@ -65,77 +65,101 @@ const FILE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Доска без краёв, но не бесконечная: дальше миллиона пикселей от начала элемент не уедет. */
 const SPAN = 1_000_000;
 
-const bad = (what: string) => new AppError(`Доска не приняла изменение: ${what}`, { code: "bad_item" });
+const bad = (what: string) => err({ code: "bad_item", message: `Доска не приняла изменение: ${what}` });
 
-function number(value: number, min: number, max: number, what: string): number {
-  if (!Number.isFinite(value) || value < min || value > max) throw bad(what);
-  return Math.round(value * 10) / 10;
+function number(value: number, min: number, max: number, what: string) {
+  if (!Number.isFinite(value) || value < min || value > max) return bad(what);
+  return ok(Math.round(value * 10) / 10);
 }
 
 /** Точка доски: комментарий ставят в тех же пределах, что и элементы. */
-export const pointOf = (x: number | undefined, y: number | undefined): { x: number; y: number } => ({ x: number(x ?? NaN, -SPAN, SPAN, "место комментария"), y: number(y ?? NaN, -SPAN, SPAN, "место комментария") });
-
-/** Ключ элемента придумывает экран: короткая строка из букв и цифр. */
-export function keyOf(key: string | undefined): string {
-  if (!key || !KEY.test(key)) throw bad("ключ элемента");
-  return key;
+export function pointOf(x: number | undefined, y: number | undefined) {
+  const left = number(x ?? NaN, -SPAN, SPAN, "место комментария");
+  if (left.isErr()) return err(left.error);
+  const top = number(y ?? NaN, -SPAN, SPAN, "место комментария");
+  if (top.isErr()) return err(top.error);
+  return ok({ x: left.value, y: top.value });
 }
 
-export function typeOf(type: string): string {
-  if (!TYPES.includes(type)) throw bad("вид элемента");
-  return type;
+/** Ключ элемента придумывает экран: короткая строка из букв и цифр. */
+export function keyOf(key: string | undefined) {
+  if (!key || !KEY.test(key)) return bad("ключ элемента");
+  return ok(key);
+}
+
+export function typeOf(type: string) {
+  if (!TYPES.includes(type)) return bad("вид элемента");
+  return ok(type);
 }
 
 /**
  * Поля из вызова, проверенные по одному. Экрану сервер не верит: числа в пределах, строки из списков, текст не длиннее предела.
  * У таблицы в тексте лежат все её ячейки, поэтому предел текста у неё свой. Ключ файла картинки правкой не меняется.
  */
-export function clean(input: Patch, type?: string): Patch {
+export function clean(input: Patch, type?: string): Result<Patch, AppFailure> {
   const out: Patch = {};
   for (const name of ["x", "y", "x2", "y2", "z"] as const) {
     const value = input[name];
-    if (value !== undefined) out[name] = number(value, -SPAN, SPAN, "место");
+    if (value !== undefined) {
+      const result = number(value, -SPAN, SPAN, "место");
+      if (result.isErr()) return err(result.error);
+      out[name] = result.value;
+    }
   }
   for (const name of ["w", "h"] as const) {
     const value = input[name];
-    if (value !== undefined) out[name] = number(value, 0, 20_000, "размер");
+    if (value !== undefined) {
+      const result = number(value, 0, 20_000, "размер");
+      if (result.isErr()) return err(result.error);
+      out[name] = result.value;
+    }
   }
-  if (input.width !== undefined) out.width = number(input.width, 1, 40, "толщина линии");
+  if (input.width !== undefined) {
+      const result = number(input.width, 1, 40, "толщина линии");
+      if (result.isErr()) return err(result.error);
+      out.width = result.value;
+    }
   for (const name of ["tone", "shape", "size", "arrow", "route"] as const) {
     const value = input[name];
     if (value === undefined) continue;
-    if (!CHOICES[name].includes(value)) throw bad("цвет или вид");
+    if (!CHOICES[name].includes(value)) return bad("цвет или вид");
     out[name] = value;
   }
   if (input.text !== undefined) {
     const limit = type === "table" ? LIMITS.table : LIMITS.text;
-    if (input.text.length > limit) throw new AppError(type === "table" ? "В таблице слишком много текста: разделите её на две" : `Текст до ${limit} символов`, { code: "bad_text" });
+    if (input.text.length > limit) return err({ code: "bad_text", message: type === "table" ? "В таблице слишком много текста: разделите её на две" : `Текст до ${limit} символов` });
     out.text = input.text;
   }
   for (const name of ["from", "to"] as const) {
     const value = input[name];
-    if (value !== undefined) out[name] = value === "" ? "" : keyOf(value);
+    if (value === undefined) continue;
+    if (value !== "" && !KEY.test(value)) return bad("ключ элемента");
+    out[name] = value;
   }
   if (input.points !== undefined) {
-    if (input.points.length > LIMITS.points || !/^[\d., -]*$/.test(input.points)) throw bad("рисунок");
+    if (input.points.length > LIMITS.points || !/^[\d., -]*$/.test(input.points)) return bad("рисунок");
     out.points = input.points;
   }
   if (input.emoji !== undefined) {
-    if (!input.emoji || input.emoji.length > 16) throw bad("штамп");
+    if (!input.emoji || input.emoji.length > 16) return bad("штамп");
     out.emoji = input.emoji;
   }
-  return out;
+  return ok(out);
 }
 
 export type Fields = Patch & { type: string; x: number; y: number };
 
 /** Новый элемент для записи в таблицу: вид из списка, поля проверены. */
-export function rowOf(item: Fields): Fields {
-  const type = typeOf(item.type);
-  const { x, y, ...rest } = clean(item, type);
-  if (type !== "image") return { ...rest, type, x: x ?? 0, y: y ?? 0 };
-  if (!item.image || !FILE.test(item.image)) throw bad("картинка");
-  return { ...rest, type, x: x ?? 0, y: y ?? 0, image: item.image };
+export function rowOf(item: Fields): Result<Fields, AppFailure> {
+  const kind = typeOf(item.type);
+  if (kind.isErr()) return err(kind.error);
+  const type = kind.value;
+  const cleanResult = clean(item, type);
+  if (cleanResult.isErr()) return err(cleanResult.error);
+  const { x, y, ...rest } = cleanResult.value;
+  if (type !== "image") return ok({ ...rest, type, x: x ?? 0, y: y ?? 0 });
+  if (!item.image || !FILE.test(item.image)) return bad("картинка");
+  return ok({ ...rest, type, x: x ?? 0, y: y ?? 0, image: item.image });
 }
 const NAMES = Object.keys(itemFields) as (keyof typeof itemFields)[];
 

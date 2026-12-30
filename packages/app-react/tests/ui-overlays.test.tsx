@@ -4,6 +4,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 import { StrictMode, act, useState, type ComponentProps, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createPortal } from "react-dom";
+import { err } from "@pachca/app-sdk";
 import { Button } from "../src/ui/Button.tsx";
 import { Dialog } from "../src/ui/Dialog.tsx";
 import { IconButton } from "../src/ui/IconButton.tsx";
@@ -1071,7 +1072,7 @@ test("IconButton danger: красный значок при любом tone", as
 
 test("MessageInput: пока промис не завершился, кнопка крутится и второй раз не отправить; отказ оставляет текст и показывает уведомление", async () => {
   let finish: (error?: Error) => void = () => {};
-  const onSend = vi.fn(() => new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve()))));
+  const onSend = vi.fn<() => Promise<unknown>>(() => new Promise<void>((resolve, reject) => (finish = (error) => (error ? reject(error) : resolve()))));
   await render(<MessageInput onSend={onSend} />);
   const area = $("textarea") as HTMLTextAreaElement;
   assert.equal(area.getAttribute("aria-label"), "Сообщение");
@@ -1099,8 +1100,14 @@ test("MessageInput: пока промис не завершился, кнопк�
   assert.equal(area.value, "Счёт оплачен");
   assert.equal(button.getAttribute("aria-busy"), null);
   assert.deepEqual(toasts(), ["Не получилось. Повторите"]);
+  const closed = { code: "closed", message: "Обсуждение закрыто" };
+  onSend.mockResolvedValueOnce(err(closed));
+  await enter();
+  assert.equal(area.value, "Счёт оплачен");
+  assert.ok(toasts().includes(closed.message));
+  assert.equal(errors.pop(), closed);
   await enter();
   await act(async () => finish());
-  assert.equal(onSend.mock.calls.length, 2);
+  assert.equal(onSend.mock.calls.length, 3);
   assert.equal(area.value, "");
 });

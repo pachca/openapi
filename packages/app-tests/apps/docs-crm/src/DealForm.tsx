@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@pachca/app-react";
-import { DateInput, FormDialog, Input, NumberInput, PeopleSelect, Textarea, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, DateInput, FormDialog, Input, NumberInput, PeopleSelect, Textarea, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { LIMITS } from "../shared/deals";
@@ -25,8 +25,8 @@ export function useDealForm(deal?: Deal, me?: string) {
   const form = useForm(valuesOf(deal, me));
   const save = async () => {
     const { owner, ...values } = { ...form.values, sum: form.values.sum ?? 0 };
-    if (deal) await update({ id: deal._id, ...values, owner: owner || deal.owner });
-    else await create({ ...values, owner: owner || undefined });
+    if (deal) return update({ id: deal._id, ...values, owner: owner || deal.owner });
+    return create({ ...values, owner: owner || undefined });
   };
   // Начать правку с того, что в сделке сейчас
   const restart = () => form.reset(valuesOf(deal));
@@ -35,7 +35,9 @@ export function useDealForm(deal?: Deal, me?: string) {
 
 /** Ответственного выбирает только руководитель продаж: остальным список не нужен, сервер всё равно проверит. */
 export function DealFields({ form, lead }: { form: ReturnType<typeof useDealForm>["form"]; lead: boolean }) {
-  const team = useQuery(api.deals.team, lead ? {} : "skip");
+  const teamResult = useQuery(api.deals.team, lead ? {} : "skip");
+  if (teamResult && teamResult.isErr()) return <ErrorScreen error={teamResult.error} />;
+  const team = teamResult?.value;
   return (
     <>
       {/* Название бывает длинным: поле растёт с текстом. Переносы строк в нём не нужны */}

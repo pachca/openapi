@@ -1,4 +1,4 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import { requireEmployee, requireManager, roleOf } from "./lib/access";
 
@@ -8,8 +8,12 @@ export const me = query({
   db: { read: ["members"] },
   args: {},
   handler: async (ctx) => {
-    const actor = requireEmployee(ctx);
-    return { id: actor.id, role: await roleOf(ctx) };
+    const actorResult = requireEmployee(ctx);
+    if (actorResult.isErr()) return err(actorResult.error);
+    const actor = actorResult.value;
+    const roleOfResult = await roleOf(ctx);
+    if (roleOfResult.isErr()) return err(roleOfResult.error);
+    return ok({ id: actor.id, role: roleOfResult.value });
   },
 });
 
@@ -19,7 +23,8 @@ export const list = query({
   db: { read: ["members"] },
   args: {},
   handler: async (ctx) => {
-    await requireManager(ctx);
+    const requireManagerResult = await requireManager(ctx);
+    if (requireManagerResult.isErr()) return err(requireManagerResult.error);
     return ctx.db.query("members").take(500);
   },
 });
@@ -30,10 +35,15 @@ export const grant = mutation({
   db: { write: ["members"] },
   args: { user: v.string() },
   handler: async (ctx, args) => {
-    await requireManager(ctx);
-    if (!/^[1-9]\d*$/.test(args.user)) throw new AppError("Это не id сотрудника", { code: "bad_user", status: 422 });
-    const member = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("user", args.user)).first();
-    if (!member) await ctx.db.insert("members", { user: args.user, role: "manager" });
+    const requireManagerResult = await requireManager(ctx);
+    if (requireManagerResult.isErr()) return err(requireManagerResult.error);
+    if (!/^[1-9]\d*$/.test(args.user)) return err({ code: "bad_user", status: 422, message: "Это не id сотрудника" });
+    const member = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("user", args.user)).first().unwrapOr(null);
+    if (!member) {
+      const insertResult = await ctx.db.insert("members", { user: args.user, role: "manager" });
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });
 
@@ -43,8 +53,13 @@ export const revoke = mutation({
   db: { write: ["members"] },
   args: { user: v.string() },
   handler: async (ctx, args) => {
-    await requireManager(ctx);
-    const member = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("user", args.user)).first();
-    if (member) await ctx.db.delete("members", member._id);
+    const requireManagerResult = await requireManager(ctx);
+    if (requireManagerResult.isErr()) return err(requireManagerResult.error);
+    const member = await ctx.db.query("members").withIndex("by_user", (q) => q.eq("user", args.user)).first().unwrapOr(null);
+    if (member) {
+      const deleteResult = await ctx.db.delete("members", member._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    return ok();
   },
 });

@@ -1,34 +1,41 @@
+import type { AppFailure } from "@pachca/app-sdk";
 import { isFunctionError } from "../index.js";
 
-// Отказы платформы: их текст написан для автора, сотруднику нужен другой
 const TEXTS: Record<string, string> = {
-  invalid_args: "Проверьте, что заполнено верно",
-  rate_limited: "Слишком часто. Повторите через несколько секунд",
-  conflict: "Данные сейчас меняет кто-то ещё. Повторите",
-  connection_lost: "Связь оборвалась. Проверьте, выполнилось ли действие",
-  version_changed: "Вышла новая версия. Перезагрузите приложение",
-  access_changed: "Доступ к приложению изменился. Перезапустите его",
-  caller_forbidden: "Это действие здесь недоступно",
-  not_in_audience: "У вас нет доступа к этому действию",
+  platform_invalid_args: "Проверьте, что заполнено верно",
+  platform_rate_limited: "Слишком часто. Повторите через несколько секунд",
+  platform_conflict: "Данные сейчас меняет кто-то ещё. Повторите",
+  platform_connection_lost: "Связь оборвалась. Проверьте, выполнилось ли действие",
+  platform_version_changed: "Вышла новая версия. Перезагрузите приложение",
+  platform_access_changed: "Доступ к приложению изменился. Перезапустите его",
+  platform_caller_forbidden: "Это действие здесь недоступно",
+  platform_not_in_audience: "У вас нет доступа к этому действию",
+  platform_quota_exceeded: "Приложение исчерпало доступную квоту",
+  platform_file_too_large: "Файл слишком большой",
+  platform_timeout: "Время ожидания истекло. Повторите позже",
 };
 
-// После этих отказов повтор может пройти: частота, чужая правка, обрыв связи
-const PASSING = new Set(["rate_limited", "conflict", "connection_lost"]);
+const PASSING = new Set(["platform_rate_limited", "platform_conflict", "platform_connection_lost", "platform_timeout"]);
 
-/** Что показать сотруднику вместо ошибки: текст отказа платформы, текст `AppError` вашей функции или общую фразу. */
+function isFailure(error: unknown): error is AppFailure {
+  return isFunctionError(error) || (typeof error === "object" && error !== null && !(error instanceof Error) &&
+    "code" in error && typeof error.code === "string" && "message" in error && typeof error.message === "string");
+}
+
+/** Текст ожидаемого отказа или общая фраза при сбое. */
 export function errorText(error: unknown): string {
-  return ownText(error) ?? (isFunctionError(error) ? "Не получилось. Повторите позже" : "Не получилось. Повторите");
+  return ownText(error) ?? (isFailure(error) ? "Не получилось. Повторите позже" : "Не получилось. Повторите");
 }
 
-/** Свой текст отказа: платформы или `AppError` со статусом 4xx. У сбоя своего текста нет. @internal */
+/** Текст, безопасный для показа сотруднику. @internal */
 export function ownText(error: unknown): string | undefined {
-  if (!isFunctionError(error)) return undefined;
-  const expected = error.status >= 400 && error.status < 500;
-  return TEXTS[error.code] ?? (expected ? error.message : undefined);
+  if (!isFailure(error)) return undefined;
+  if (error.code.startsWith("platform_")) return TEXTS[error.code];
+  return error.status === undefined || (error.status >= 400 && error.status < 500) ? error.message : undefined;
 }
 
-/** Поможет ли повтор. Отказ по правилу приложения (`AppError` 4xx) повтор не изменит, сбой и обрыв связи могут пройти. @internal */
+/** При отказе по правилу приложения повтор не изменит ответ. @internal */
 export function retryHelps(error: unknown): boolean {
-  if (!isFunctionError(error) || PASSING.has(error.code)) return true;
-  return !(error.status >= 400 && error.status < 500);
+  if (!isFailure(error) || PASSING.has(error.code)) return true;
+  return error.status !== undefined && (error.status < 400 || error.status >= 500);
 }

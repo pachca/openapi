@@ -395,6 +395,12 @@ main[tabindex='-1']:focus,
   @apply max-sm:whitespace-normal max-sm:wrap-anywhere max-sm:box-decoration-clone;
 }
 
+/* В таблице перенос где угодно сжимает столбец с кодом до пары букв. Слово
+   остаётся целым, а таблица шире экрана прокручивается вбок сама. */
+.prose table code:not(pre code) {
+  @apply max-sm:wrap-break-word;
+}
+
 .prose table {
   @apply w-full text-left border-collapse mb-8;
 }
@@ -713,6 +719,8 @@ html.dark .code-block-container .shiki span {
 .step-item code:not(pre code) {
   overflow-wrap: anywhere;
   white-space: normal;
+  /* Рамка целая у каждой строки, если код перенёсся */
+  @apply box-decoration-clone;
 }
 
 html {

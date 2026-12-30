@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { checkResult } from "./result.js";
 import { reportError } from "./toasts.js";
 
 export const isPromise = (value: unknown): value is PromiseLike<unknown> =>
@@ -23,10 +24,13 @@ export function useBusy(onError: (error: unknown) => void = reportError): [boole
     if (running.current) return false;
     try {
       const result = handler();
-      if (!isPromise(result)) return true;
+      if (!isPromise(result)) {
+        checkResult(result);
+        return true;
+      }
       running.current = true;
       setBusy(true);
-      await result;
+      checkResult(await result);
       return true;
     } catch (error) {
       onError(error);
@@ -43,7 +47,8 @@ export function useBusy(onError: (error: unknown) => void = reportError): [boole
 export function runReported(handler: () => unknown): void {
   try {
     const result = handler();
-    if (isPromise(result)) Promise.resolve(result).catch(reportError);
+    if (isPromise(result)) void Promise.resolve(result).then(checkResult).catch(reportError);
+    else checkResult(result);
   } catch (error) {
     reportError(error);
   }

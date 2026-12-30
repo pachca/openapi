@@ -5,9 +5,9 @@ import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
 export interface ErrorScreenProps extends Base<HTMLDivElement> {
-  /** Ошибка, как её отдал роутер или Error Boundary */
+  /** Отказ из `result.error` или ошибка рендера из Error Boundary */
   error: unknown;
-  /** Что сделает кнопка «Попробовать снова»: у роутера это `reset`. Без него кнопки нет. При отказе `AppError` со статусом 4xx кнопки тоже нет: повтор даст тот же ответ */
+  /** Что сделает кнопка «Попробовать снова»: у роутера это `reset`. Без него кнопки нет. При отказе приложения кнопки тоже нет: повтор даст тот же ответ */
   onRetry?: () => unknown;
 }
 

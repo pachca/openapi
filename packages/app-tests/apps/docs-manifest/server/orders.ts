@@ -1,5 +1,5 @@
-import { AppError, audience, connection, connector, doc, v } from "@pachca/app-sdk/server";
-import { action, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { err, ok, audience, connection, connector, doc, v } from "@pachca/app-sdk/server";
+import { action, mutation, query } from "../_generated/server";
 import schema from "../schema";
 
 // Ключ DELIVERY_KEY платформа добавит в заголовок Authorization
@@ -26,7 +26,7 @@ export const list = query({
   args: {},
   returns: v.array(doc(schema, "orders")),
   handler: async (ctx) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     return ctx.db.query("orders").order("desc").take(100);
   },
 });
@@ -38,11 +38,13 @@ export const remove = mutation({
   db: { write: ["orders"] },
   args: { id: v.id("orders") },
   handler: async (ctx, args) => {
-    await ctx.db.delete("orders", args.id);
+    const deleteResult = await ctx.db.delete("orders", args.id);
+    if (deleteResult.isErr()) return err(deleteResult.error);
+    return ok();
   },
 });
 
-export const byNumber = internalQuery({
+export const byNumber = query({
   docs: "Заказ по номеру",
   db: { read: ["orders"] },
   args: { number: v.string() },
@@ -53,7 +55,7 @@ export const byNumber = internalQuery({
       .first(),
 });
 
-export const setStatus = internalMutation({
+export const setStatus = mutation({
   docs: "Меняет статус заказа или заводит новый",
   db: { write: ["orders"] },
   args: { number: v.string(), status: v.string() },
@@ -61,9 +63,15 @@ export const setStatus = internalMutation({
     const order = await ctx.db
       .query("orders")
       .withIndex("by_number", (q) => q.eq("number", args.number))
-      .first();
-    if (order) await ctx.db.patch("orders", order._id, { status: args.status });
-    else await ctx.db.insert("orders", args);
+      .first().unwrapOr(null);
+    if (order) {
+      const patchResult = await ctx.db.patch("orders", order._id, { status: args.status });
+      if (patchResult.isErr()) return err(patchResult.error);
+    } else {
+      const insertResult = await ctx.db.insert("orders", args);
+      if (insertResult.isErr()) return err(insertResult.error);
+    }
+    return ok();
   },
 });
 
@@ -74,13 +82,15 @@ export const track = action({
   args: { number: v.string() },
   returns: v.object({ status: v.string() }),
   handler: async (ctx, args) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     // Номер встаёт в путь: «..» увёл бы запрос на другой адрес сервиса
-    if (!/^[\w-]+$/.test(args.number)) throw new AppError("Такого заказа нет", { code: "bad_number", status: 422 });
-    const res = await ctx.fetch(`https://api.example.com/orders/${args.number}`);
-    if (!res.ok) throw new AppError("Служба доставки не ответила", { code: "delivery_failed" });
+    if (!/^[\w-]+$/.test(args.number)) return err({ code: "bad_number", status: 422, message: "Такого заказа нет" });
+    const resResult = await ctx.fetch(`https://api.example.com/orders/${args.number}`);
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "delivery_failed", message: "Служба доставки не ответила" });
     const order = (await res.json()) as { status: string };
-    return { status: order.status };
+    return ok({ status: order.status });
   },
 });
 
@@ -91,11 +101,13 @@ export const locate = action({
   args: { address: v.string() },
   returns: v.object({ lat: v.number(), lon: v.number() }),
   handler: async (ctx, args) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    const res = await ctx.fetch(`https://geo.example.com:8443/search?text=${encodeURIComponent(args.address)}`);
-    if (!res.ok) throw new AppError("Адрес не нашёлся", { code: "address_not_found", status: 404 });
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    const resResult = await ctx.fetch(`https://geo.example.com:8443/search?text=${encodeURIComponent(args.address)}`);
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "address_not_found", status: 404, message: "Адрес не нашёлся" });
     const point = (await res.json()) as { lat: number; lon: number };
-    return { lat: point.lat, lon: point.lon };
+    return ok({ lat: point.lat, lon: point.lon });
   },
 });
 
@@ -107,11 +119,13 @@ export const tickets = action({
   args: { number: v.string() },
   returns: v.array(v.object({ id: v.string(), title: v.string() })),
   handler: async (ctx, args) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    if (!/^[\w-]+$/.test(args.number)) throw new AppError("Такого заказа нет", { code: "bad_number", status: 422 });
-    const res = await ctx.fetch(`https://api.tracker.example.com/issues?order=${args.number}`);
-    if (!res.ok) throw new AppError("Трекер не ответил", { code: "tracker_failed" });
-    return (await res.json()) as { id: string; title: string }[];
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    if (!/^[\w-]+$/.test(args.number)) return err({ code: "bad_number", status: 422, message: "Такого заказа нет" });
+    const resResult = await ctx.fetch(`https://api.tracker.example.com/issues?order=${args.number}`);
+    if (resResult.isErr()) return err(resResult.error);
+    const res = resResult.value;
+    if (!res.ok) return err({ code: "tracker_failed", message: "Трекер не ответил" });
+    return ok((await res.json()) as { id: string; title: string }[]);
   },
 });
 
@@ -122,8 +136,10 @@ export const couriers = action({
   args: {},
   returns: v.array(v.object({ id: v.number(), name: v.string() })),
   handler: async (ctx) => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    const { data } = await ctx.pachca.user.users.listUsers({ query: { limit: 50 } });
-    return data.map((user) => ({ id: user.id, name: `${user.firstName} ${user.lastName}` }));
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    const listUsersResult = await ctx.pachca.user.users.listUsers({ query: { limit: 50 } });
+    if (listUsersResult.isErr()) return err(listUsersResult.error);
+    const { data } = listUsersResult.value;
+    return ok(data.map((user) => ({ id: user.id, name: `${user.firstName} ${user.lastName}` })));
   },
 });

@@ -7,6 +7,6 @@ export default defineSchema({
     author: v.string(),
     status: v.string(),
     messageId: v.optional(v.number()), // сообщение бота с кнопкой «Поддержать»
-  }),
+  }).index("by_message", ["messageId"]),
   votes: defineTable({ idea: v.ref("ideas"), userId: v.string() }).index("by_idea", ["idea", "userId"]),
 });

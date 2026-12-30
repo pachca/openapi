@@ -1,6 +1,5 @@
-import { AppError, v, type Id } from "@pachca/app-sdk/server";
-import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, mutation, query } from "../_generated/server";
+import { ok, err, v } from "@pachca/app-sdk/server";
+import { job, query } from "../_generated/server";
 import { exampleApi } from "./lib/api";
 
 export const list = query({
@@ -9,62 +8,59 @@ export const list = query({
   db: { read: ["invoices"] },
   args: {},
   handler: async (ctx) => {
-    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return [];
+    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") return ok([]);
     return ctx.db.query("invoices").order("desc").take(100);
   },
 });
 
-export const pay = mutation({
-  docs: "Ставит оплату счёта в очередь и возвращает номер задания. Оплачивает администратор",
+export const pay = job({
+  docs: "Оплачивает счёт в платёжном сервисе ровно один раз и отмечает его оплаченным. Оплачивает администратор",
+  type: "mutation",
   callers: { ui: true },
   db: { read: ["invoices"] },
-  calls: ["invoices.charge"],
   args: { invoice: v.id("invoices") },
-  handler: async (ctx, args): Promise<Id<"_scheduled">> => {
-    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
-      throw new AppError("Оплачивать счета может администратор", { code: "forbidden", status: 403 });
-    }
-    const invoice = await ctx.db.get("invoices", args.invoice);
-    if (!invoice) throw new AppError("Счёта нет", { code: "not_found", status: 404 });
-    if (invoice.paid) throw new AppError("Счёт уже оплачен", { code: "paid", status: 409 });
-    return ctx.scheduler.runAfter(0, internal.invoices.charge, { invoice: args.invoice });
-  },
-});
-
-export const charge = internalAction({
-  docs: "Оплачивает счёт в платёжном сервисе ровно один раз и отмечает его оплаченным",
-  fetch: [exampleApi],
-  calls: ["invoices.find", "invoices.markPaid"],
-  args: { invoice: v.id("invoices") },
-  handler: async (ctx, args): Promise<void> => {
-    const invoice = await ctx.runQuery(internal.invoices.find, { id: args.invoice });
-    if (!invoice || invoice.paid) return;
-    const res = await ctx.fetch("https://api.example.com/payments", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        // по этому ключу сервис узнаёт повтор и не платит дважды
-        "Idempotency-Key": `${ctx.app.id}-invoice-${invoice._id}`,
-      },
-      body: JSON.stringify({ sum: invoice.sum }),
-    });
-    if (!res.ok) throw new AppError("Платёж не прошёл", { code: "payment_rejected" });
-    await ctx.runMutation(internal.invoices.markPaid, { id: args.invoice });
-  },
-});
-
-export const find = internalQuery({
-  docs: "Счёт по номеру",
-  db: { read: ["invoices"] },
-  args: { id: v.id("invoices") },
-  handler: (ctx, args) => ctx.db.get("invoices", args.id),
-});
-
-export const markPaid = internalMutation({
-  docs: "Отмечает счёт оплаченным",
-  db: { write: ["invoices"] },
-  args: { id: v.id("invoices") },
+  returns: v.null(),
   handler: async (ctx, args) => {
-    await ctx.db.patch("invoices", args.id, { paid: true });
+    if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
+      return err({ code: "forbidden", status: 403, message: "Оплачивать счета может администратор" });
+    }
+    const invoice = await ctx.db.get("invoices", args.invoice).unwrapOr(null);
+    if (!invoice) return err({ code: "not_found", status: 404, message: "Счёта нет" });
+    if (invoice.paid) return err({ code: "paid", status: 409, message: "Счёт уже оплачен" });
+    return ctx.job.next("charge", { invoice: args.invoice, sum: invoice.sum });
+  },
+  steps: {
+    charge: {
+      docs: "Отправляет платёж в сервис",
+      type: "action",
+      fetch: [exampleApi],
+      args: { invoice: v.id("invoices"), sum: v.number() },
+      handler: async (ctx, args) => {
+        const resResult = await ctx.fetch("https://api.example.com/payments", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            // по этому ключу сервис узнаёт повтор и не платит дважды
+            "Idempotency-Key": `${ctx.app.id}-invoice-${args.invoice}`,
+          },
+          body: JSON.stringify({ sum: args.sum }),
+        });
+        if (resResult.isErr()) return err(resResult.error);
+        const res = resResult.value;
+        if (!res.ok) return err({ code: "payment_rejected", message: "Платёж не прошёл" });
+        return ctx.job.next("save", { invoice: args.invoice });
+      },
+    },
+    save: {
+      docs: "Отмечает счёт оплаченным",
+      type: "mutation",
+      db: { write: ["invoices"] },
+      args: { invoice: v.id("invoices") },
+      handler: async (ctx, args) => {
+        const patchResult = await ctx.db.patch("invoices", args.invoice, { paid: true });
+        if (patchResult.isErr()) return err(patchResult.error);
+        return ok(null);
+      },
+    },
   },
 });

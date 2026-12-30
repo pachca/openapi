@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Avatar, Button, confirm, DateInput, Empty, Facts, Form, Loading, Menu, PeopleSelect, Person, Sheet, Tabs, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Avatar, Button, confirm, DateInput, Empty, Facts, Form, Loading, Menu, PeopleSelect, Person, Sheet, Tabs, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { dayName, STAGES } from "../../shared/plans";
@@ -10,16 +10,22 @@ import { StepBody, StepButton, StepList } from "../steps";
 /** План новичка поверх списка новичков. По ссылке из сообщения бота открывается так же. */
 export function NewcomerSheet() {
   const { id } = useParams({ strict: false });
-  const plan = useQuery(api.newcomers.get, { id: Number(id) as Id<"newcomers"> });
-  const access = useQuery(api.newcomers.access);
+  const planResult = useQuery(api.newcomers.get, { id: Number(id) as Id<"newcomers"> });
+  const accessResult = useQuery(api.newcomers.access);
   const remove = useMutation(api.newcomers.remove);
   const navigate = useNavigate();
   const [stage, setStage] = useState<string>("info"); // первая вкладка «Инфо», дальше этапы плана
   const [opened, setOpened] = useState<Id<"tasks">>();
   const [editing, setEditing] = useState(false);
   const update = useMutation(api.newcomers.update);
-  const team = useQuery(api.team.list, editing ? {} : "skip");
+  const teamResult = useQuery(api.team.list, editing ? {} : "skip");
   const form = useForm({ startsOn: "", mentor: "" });
+  if (planResult && planResult.isErr()) return <ErrorScreen error={planResult.error} />;
+  const plan = planResult?.value;
+  if (accessResult && accessResult.isErr()) return <ErrorScreen error={accessResult.error} />;
+  const access = accessResult?.value;
+  if (teamResult && teamResult.isErr()) return <ErrorScreen error={teamResult.error} />;
+  const team = teamResult?.value;
   const close = () => navigate({ to: "/newcomers" });
 
   if (!plan) {
@@ -42,7 +48,8 @@ export function NewcomerSheet() {
   const ask = async () => {
     const yes = await confirm({ title: "Убрать новичка", text: `План ${plan.newcomer.name} пропадёт вместе с отметками. Действие нельзя отменить.`, confirm: "Убрать", danger: true });
     if (!yes) return;
-    await remove({ id: plan.id });
+    const removeResult = await remove({ id: plan.id });
+    if (removeResult.isErr()) return removeResult;
     await close();
   };
 

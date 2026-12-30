@@ -51,14 +51,17 @@ export function DialogExample() {
 }
 
 export function ConfirmExample() {
-  const request = useQuery(api.requests.last);
+  const requestResult = useQuery(api.requests.last);
   const remove = useMutation(api.requests.remove);
+  if (requestResult && requestResult.isErr()) return <ErrorScreen error={requestResult.error} />;
+  const request = requestResult?.value;
   if (!request) return <Text tone="muted">Заявок пока нет</Text>;
 
   const drop = async () => {
     const text = `Заявка «${request.title}» пропадёт у всех. Действие нельзя отменить.`;
     if (!(await confirm({ title: "Удаление заявки", text, confirm: "Удалить", danger: true }))) return;
-    await remove({ id: request._id });
+    const removeResult = await remove({ id: request._id });
+    if (removeResult.isErr()) return removeResult;
     toast("Заявка удалена", { tone: "success" });
   };
   return (
@@ -122,7 +125,9 @@ export function EmptyExample() {
 }
 
 export function LoadingExample() {
-  const page = useQuery(api.requests.page, { limit: 200 });
+  const pageResult = useQuery(api.requests.page, { limit: 200 });
+  if (pageResult && pageResult.isErr()) return <ErrorScreen error={pageResult.error} />;
+  const page = pageResult?.value;
   if (page === undefined) return <Loading>Собираем отчёт</Loading>;
   return <Stat label="Заявки" value={page.requests.length} />;
 }
@@ -157,7 +162,8 @@ export function ErrorTextExample() {
   const load = async () => {
     const problems: string[] = [];
     for (const [i, title] of ["Монитор", " ", "Гарнитура"].entries()) {
-      await add({ title }).catch((error) => problems.push(`Строка ${i + 1}: ${errorText(error)}`));
+      const response = await add({ title });
+      if (response.isErr()) problems.push(`Строка ${i + 1}: ${errorText(response.error)}`);
     }
     setFailed(problems);
   };

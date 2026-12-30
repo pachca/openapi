@@ -23,7 +23,7 @@ export function Tracker() {
         )
       ) : (
         <>
-          <Button onClick={async () => setFound(await issues({}))}>Мои задачи</Button>
+          <Button onClick={() => issues({}).map(setFound)}>Мои задачи</Button>
           <Button onClick={tracker.disconnect}>Выйти из трекера</Button>
         </>
       )}

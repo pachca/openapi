@@ -1,4 +1,4 @@
-import { AppError } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok } from "@pachca/app-sdk/server";
 import { action } from "../_generated/server";
 
 export const hello = action({
@@ -6,12 +6,16 @@ export const hello = action({
   callers: { ui: true },
   pachca: { bot: ["users:read", "messages:create"] },
   args: {},
-  handler: async (ctx): Promise<{ messageId: number }> => {
-    if (!ctx.actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
-    const { data: user } = await ctx.pachca.bot.users.getUser({ path: { id: Number(ctx.actor.id) } });
-    const { data: message } = await ctx.pachca.bot.messages.createMessage({
+  handler: async (ctx): Promise<Result<{ messageId: number }, AppFailure>> => {
+    if (!ctx.actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
+    const getUserResult = await ctx.pachca.bot.users.getUser({ path: { id: Number(ctx.actor.id) } });
+    if (getUserResult.isErr()) return err(getUserResult.error);
+    const { data: user } = getUserResult.value;
+    const createMessageResult = await ctx.pachca.bot.messages.createMessage({
       body: { message: { entityType: "user", entityId: user.id, content: `Здравствуйте, ${user.firstName ?? user.nickname}!` } },
     });
-    return { messageId: message.id };
+    if (createMessageResult.isErr()) return err(createMessageResult.error);
+    const { data: message } = createMessageResult.value;
+    return ok({ messageId: message.id });
   },
 });

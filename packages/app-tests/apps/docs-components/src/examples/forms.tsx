@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
@@ -68,7 +69,8 @@ export function FormExample() {
   const form = useForm({ title: "", reason: "" });
 
   const submit = async () => {
-    await add({ title: form.values.title, reason: form.values.reason });
+    const addResult = await add({ title: form.values.title, reason: form.values.reason });
+    if (addResult.isErr()) return addResult;
     form.reset();
     toast("Заявка отправлена", { tone: "success" });
   };
@@ -317,8 +319,10 @@ export function CheckboxExample() {
 }
 
 export function SwitchExample() {
-  const settings = useQuery(api.settings.get);
+  const settingsResult = useQuery(api.settings.get);
+  const settings = settingsResult?.isOk() ? settingsResult.value : undefined;
   const setDigest = useMutation(api.settings.setDigest);
+  if (settingsResult && settingsResult.isErr()) return <ErrorScreen error={settingsResult.error} />;
   if (settings === undefined) return <Loading />;
   return (
     <Switch
@@ -372,8 +376,14 @@ export function FileInputExample() {
 
   // Файлы загружаются до мутации, в базу она пишет их идентификаторы
   const submit = async () => {
-    const files = await Promise.all(form.values.files.map((file) => pachca.files.upload(api.requests.upload, file)));
-    await add({ title: form.values.title, files });
+    const files = [];
+    for (const file of form.values.files) {
+      const uploaded = await pachca.files.upload(api.requests.upload, file);
+      if (uploaded.isErr()) return uploaded;
+      files.push(uploaded.value);
+    }
+    const addResult = await add({ title: form.values.title, files });
+    if (addResult.isErr()) return addResult;
     form.reset();
   };
   return (

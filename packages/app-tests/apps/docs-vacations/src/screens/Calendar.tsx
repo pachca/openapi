@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMatch, useNavigate } from "@tanstack/react-router";
 import { useAction, useQuery } from "@pachca/app-react";
-import { addDays, Button, calendarRange, Calendar, Loading, MultiSelect, Page, SearchInput, Switch, today, Toolbar, type CalendarView } from "@pachca/app-react/ui";
+import { ErrorScreen, addDays, Button, calendarRange, Calendar, Loading, MultiSelect, Page, SearchInput, Switch, today, Toolbar, type CalendarView } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { overlap } from "../../shared/dates";
@@ -31,7 +31,7 @@ function clashes(entries: { owner: string; from: string; to: string }[], range: 
 }
 
 export function CalendarScreen() {
-  const me = useMe();
+  const meResult = useMe();
   const navigate = useNavigate();
   const [date, setDate] = useState(today());
   const [view, setView] = useState<CalendarView>("2weeks");
@@ -40,26 +40,38 @@ export function CalendarScreen() {
   const [kinds, setKinds] = useState<Kind[]>([]);
   const [tags, setTags] = useState<string[]>([]);
   const [pendingOnly, setPendingOnly] = useState(false);
-  const allTags = useQuery(api.tags.list);
-  const settings = useQuery(api.settings.get);
+  const allTagsResult = useQuery(api.tags.list);
+  const settingsResult = useQuery(api.settings.get);
   const syncTags = useAction(api.tags.sync);
   useEffect(() => {
-    syncTags({}).catch(() => {}); // теги останутся прежними, шкала работает и без них
+    void syncTags({}).unwrapOr(null); // теги останутся прежними, шкала работает и без них
   }, [syncTags]);
   const range = calendarRange(date, view);
-  const vacations = useQuery(api.vacations.inRange, range);
+  const vacationsResult = useQuery(api.vacations.inRange, range);
+  const vacations = vacationsResult?.isOk() ? vacationsResult.value : undefined;
   const [adding, setAdding] = useState(false);
   const [rules, setRules] = useState(false);
   const [person, setPerson] = useState<{ id: string; name: string; src?: string; tags: string[] }>();
-  const entries = useQuery(api.vacations.ofPerson, person ? { owner: person.id } : "skip");
+  const entriesResult = useQuery(api.vacations.ofPerson, person ? { owner: person.id } : "skip");
   // Запись открыта по адресу: из календаря, из карточки сотрудника или по кнопке в сообщении бота
   const openId = useMatch({ from: "/vacations/$id", shouldThrow: false })?.params.id;
-  const open = useQuery(api.vacations.get, openId ? { id: Number(openId) as Id<"vacations"> } : "skip");
+  const openResult = useQuery(api.vacations.get, openId ? { id: Number(openId) as Id<"vacations"> } : "skip");
+  const open = openResult?.isOk() ? openResult.value : undefined;
   // Запись вне видимых дней: календарь идёт к ней, и после переноса дат тоже
   useEffect(() => {
     if (open && !overlap(open, range)) setDate(open.from);
   }, [open?._id, open?.from]);
 
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  const me = meResult?.value;
+  if (allTagsResult && allTagsResult.isErr()) return <ErrorScreen error={allTagsResult.error} />;
+  const allTags = allTagsResult?.value;
+  if (settingsResult && settingsResult.isErr()) return <ErrorScreen error={settingsResult.error} />;
+  const settings = settingsResult?.value;
+  if (vacationsResult && vacationsResult.isErr()) return <ErrorScreen error={vacationsResult.error} />;
+  if (entriesResult && entriesResult.isErr()) return <ErrorScreen error={entriesResult.error} />;
+  const entries = entriesResult?.value;
+  if (openResult && openResult.isErr()) return <ErrorScreen error={openResult.error} />;
   if (me === undefined) return <Loading />;
 
   const sorted = [...(vacations ?? [])].sort((a, b) => a.from.localeCompare(b.from) || a.ownerName.localeCompare(b.ownerName));

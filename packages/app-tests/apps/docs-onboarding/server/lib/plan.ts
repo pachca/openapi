@@ -9,7 +9,7 @@ type Db = Ctx<{ db: { read: ["tasks", "people"] } }>;
 
 /** Шаги плана по порядку. */
 export const tasksOf = (ctx: Ctx<{ db: { read: ["tasks"] } }>, newcomer: Newcomer) =>
-  ctx.db.query("tasks").withIndex("by_newcomer", (q) => q.eq("newcomer", newcomer._id)).take(LIMITS.steps);
+  ctx.db.query("tasks").withIndex("by_newcomer", (q) => q.eq("newcomer", newcomer._id)).take(LIMITS.steps).unwrapOr([]);
 
 /** Отмечать шаги может сам новичок и его наставник. */
 export const canCheck = (actor: Actor, newcomer: Newcomer): boolean => actor.id === newcomer.userId || actor.id === newcomer.mentor;

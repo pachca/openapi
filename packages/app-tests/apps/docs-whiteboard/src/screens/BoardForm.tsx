@@ -31,13 +31,16 @@ export function BoardForm({ board, onClose }: Props) {
       onSubmit={async () => {
         const { title } = form.values;
         if (board) {
-          await update({ id: board.id, title });
+          const updateResult = await update({ id: board.id, title });
+          if (updateResult.isErr()) return updateResult;
           toast("Название сохранено", { tone: "success" });
           return;
         }
         // Копии с новыми ключами: у каждой доски свои элементы, даже из одного шаблона
         const items = TEMPLATES.find((entry) => entry.name === template)?.items;
-        const id = await create({ title, ...(items ? { items: copyWhiteboardItems(items) } : {}) });
+        const idResult = await create({ title, ...(items ? { items: copyWhiteboardItems(items) } : {}) });
+        if (idResult.isErr()) return idResult;
+        const id = idResult.value;
         await navigate({ to: "/boards/$id", params: { id: String(id) } });
       }}
     >

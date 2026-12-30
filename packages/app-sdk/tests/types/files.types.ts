@@ -1,3 +1,4 @@
+import { ok as success } from "../../src/server.ts";
 // Загрузка и временный файл с экрана идут только через функцию загрузки приложения: она принимает описание файла
 // (`UploadRequest`) и возвращает сессию `generateUploadUrl`. Встроенной нет. Проверяет tsc --noEmit.
 import type { PachcaApi } from "../../src/generated/pachca.ts";
@@ -24,8 +25,8 @@ const withExtra = action({
   docs: "Требует лишнее поле", callers: { ui: true }, files: "write", args: { ...file, claimId: v.number() },
   handler: async (ctx, f) => ctx.files.generateUploadUrl(f),
 });
-const notSession = action({ docs: "Не сессия", callers: { ui: true }, args: file, handler: async () => "x" });
-const list = query({ docs: "Список", callers: { ui: true }, args: file, handler: async () => null });
+const notSession = action({ docs: "Не сессия", callers: { ui: true }, args: file, handler: async () => success("x") });
+const list = query({ docs: "Список", callers: { ui: true }, args: file, handler: async () => success(null) });
 
 type Api = ApiFromModules<{ files: { upload: typeof upload; uploadInTx: typeof uploadInTx; temporary: typeof temporary; withExtra: typeof withExtra; notSession: typeof notSession; list: typeof list } }>;
 declare const api: Api;

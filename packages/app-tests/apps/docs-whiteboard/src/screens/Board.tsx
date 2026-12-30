@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Menu, Page, Whiteboard, applyWhiteboardChanges, confirm, toast, type WhiteboardChange, type WhiteboardCommentChange, type WhiteboardItem } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Menu, Page, Whiteboard, applyWhiteboardChanges, confirm, toast, type WhiteboardChange, type WhiteboardCommentChange, type WhiteboardItem } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk/server";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { api } from "../../_generated/api";
@@ -12,9 +12,11 @@ import { Share } from "./Share";
 
 export function BoardScreen() {
   const id = Number(useParams({ from: "/boards/$id" }).id) as Id<"boards">;
-  const board = useQuery(api.boards.get, { id });
+  const boardResult = useQuery(api.boards.get, { id });
+  const board = boardResult?.isOk() ? boardResult.value : undefined;
   // Запрос живой: стикер коллеги появляется сам, как только он его отпустил
-  const items = useQuery(api.items.list, { board: id });
+  const itemsResult = useQuery(api.items.list, { board: id });
+  const items = itemsResult?.isOk() ? itemsResult.value : undefined;
   const update = useMutation(api.boards.update);
   const remove = useMutation(api.boards.remove);
   // Своё действие видно сразу, сервер подтвердит его настоящим списком
@@ -23,7 +25,8 @@ export function BoardScreen() {
     if (all) store.setQuery(api.items.list, { board: id }, applyWhiteboardChanges(all as WhiteboardItem[], args.changes as WhiteboardChange[]) as typeof all);
   });
   // Комментарии: ветки с метками на доске. Их пишут и на доске, закрытой для правок
-  const comments = useQuery(api.comments.list, { board: id });
+  const commentsResult = useQuery(api.comments.list, { board: id });
+  const comments = commentsResult?.isOk() ? commentsResult.value : undefined;
   const comment = useMutation(api.comments.change);
   const navigate = useNavigate();
   const [sharing, setSharing] = useState(false);
@@ -34,18 +37,25 @@ export function BoardScreen() {
   const people = useMemo(() => [...new Map((items ?? []).map((item) => [item.author.name, item.author])).values()], [items]);
 
   // Большое действие, шаблон или перенос половины доски, уходит порциями по сотне изменений: столько мутация успевает применить
+  if (boardResult && boardResult.isErr()) return <ErrorScreen error={boardResult.error} />;
+  if (itemsResult && itemsResult.isErr()) return <ErrorScreen error={itemsResult.error} />;
+  if (commentsResult && commentsResult.isErr()) return <ErrorScreen error={commentsResult.error} />;
   const change = async (changes: WhiteboardChange[]) => {
-    for (let at = 0; at < changes.length; at += LIMITS.batch) await apply({ board: id, changes: changes.slice(at, at + LIMITS.batch) });
+    for (let at = 0; at < changes.length; at += LIMITS.batch) {
+      const result = await apply({ board: id, changes: changes.slice(at, at + LIMITS.batch) });
+      if (result.isErr()) return result;
+    }
   };
 
   const lock = async (locked: boolean) => {
-    await update({ id, locked });
+    const updateResult = await update({ id, locked });
+    if (updateResult.isErr()) return updateResult;
     toast(locked ? "Доска закрыта для правок" : "Доску снова можно менять", { tone: "success" });
   };
   const erase = async () => {
     if (!(await confirm({ title: "Удалить доску?", text: "Стикеры, рисунки и голоса пропадут у всех без возможности вернуть.", confirm: "Удалить", danger: true }))) return;
     await navigate({ to: "/" });
-    await remove({ id });
+    return remove({ id });
   };
 
   return (

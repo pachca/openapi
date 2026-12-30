@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { isFunctionError } from "../index.js";
+import { checkResult, isResult } from "./internal/result.js";
 import { Button } from "./Button.js";
 import { Icon } from "./Icon.js";
 import { Spinner } from "./Spinner.js";
-import { errorText } from "./errorText.js";
+import { ownText } from "./errorText.js";
 import type { Base } from "./internal/base.js";
 import { isPromise, runReported } from "./internal/busy.js";
 import { cx } from "./internal/cx.js";
@@ -145,10 +145,10 @@ export function FileInput({
       result = Promise.reject(error);
     }
     // Без промиса загрузку не видно: файл остаётся в списке, как выбранный
-    if (!isPromise(result)) return;
+    if (!isPromise(result) && !isResult(result)) return;
     live.current.add(controller);
     setUploads((prev) => new Map(prev).set(file, { controller }));
-    Promise.resolve(result).then(
+    Promise.resolve(result).then(checkResult).then(
       () => {
         live.current.delete(controller);
         if (signal.aborted) return;
@@ -159,7 +159,7 @@ export function FileInput({
         live.current.delete(controller);
         if (signal.aborted) return; // отменили крестиком: это не отказ
         console.error(error);
-        const text = isFunctionError(error) ? errorText(error) : "Не загрузился";
+        const text = ownText(error) ?? "Не загрузился";
         change(file, (upload) => ({ controller: upload.controller, error: text }), controller);
       }
     );

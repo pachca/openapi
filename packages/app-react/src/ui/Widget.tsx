@@ -27,7 +27,7 @@ import { Stat } from "./Stat.js";
 import { Steps } from "./Steps.js";
 import { Tag } from "./Tag.js";
 import { Text } from "./Text.js";
-import { toast } from "./toast.js";
+import { err } from "@pachca/app-sdk";
 import type { Base } from "./internal/base.js";
 import { cx } from "./internal/cx.js";
 
@@ -53,7 +53,7 @@ export interface WidgetProps<A> extends Base<HTMLDivElement> {
 interface Env {
   busy: boolean;
   person: (id: WidgetUserId) => WidgetPerson;
-  press: (action: WidgetAction, picked?: { value: unknown }, errorText?: string) => Promise<void>;
+  press: (action: WidgetAction, picked?: { value: unknown }, errorText?: string) => Promise<unknown>;
   open: (path: string) => unknown;
 }
 
@@ -152,8 +152,8 @@ function Block({ block, env }: { block: WidgetBlock; env: Env }) {
       const { type: _, text, action, path, confirm: question, error, disabled, ...rest } = block;
       const press = async () => {
         if (question !== undefined && !(await confirm({ title: text, text: question, confirm: text, ...(rest.danger ? { danger: true } : {}) }))) return;
-        if (action) await env.press(action, undefined, error);
-        else if (path !== undefined) await env.open(path);
+        if (action) return env.press(action, undefined, error);
+        if (path !== undefined) return env.open(path);
       };
       const { href, ...look } = rest;
       return href === undefined ? (
@@ -184,9 +184,11 @@ export function Widget<A>({ fn, args, person, onOpen, className, style, ...rest 
     press: async (action, picked, failed) => {
       setBusy(true);
       try {
-        await press(action, picked);
+        const response = await press(action, picked);
+        return response.isErr() && failed ? err({ code: "widget_action", message: failed }) : response;
       } catch (e) {
-        toast(failed ?? errorText(e), { tone: "error" });
+        if (failed) return err({ code: "widget_action", message: failed });
+        throw e;
       } finally {
         setBusy(false);
       }

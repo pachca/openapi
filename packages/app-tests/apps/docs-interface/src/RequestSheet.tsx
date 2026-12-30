@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { useQuery } from "@pachca/app-react";
 import type { Id } from "@pachca/app-sdk";
-import { Badge, Empty, Facts, Loading, Sheet } from "@pachca/app-react/ui";
+import { ErrorScreen, Badge, Empty, Facts, Loading, Sheet } from "@pachca/app-react/ui";
 import { api } from "../_generated/api";
 import { OrderStatus } from "./OrderStatus";
 
@@ -11,7 +11,9 @@ export function RequestSheet() {
   const navigate = useNavigate();
   const id = Number(params.id) as Id<"requests">;
   const valid = Number.isInteger(id); // в ссылке может быть что угодно
-  const request = useQuery(api.requests.get, valid ? { id } : "skip");
+  const requestResult = useQuery(api.requests.get, valid ? { id } : "skip");
+  if (requestResult && requestResult.isErr()) return <ErrorScreen error={requestResult.error} />;
+  const request = requestResult?.value;
   const loading = valid && request === undefined;
 
   return (

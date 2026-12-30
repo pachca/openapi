@@ -19,14 +19,17 @@ const ADD: Record<string, { form: FormName; label: string }> = {
 };
 
 function Layout() {
-  useMe(); // при открытии сервер обновляет имя сотрудника
-  const access = useQuery(api.newcomers.access);
+  const meResult = useMe(); // при открытии сервер обновляет имя сотрудника
+  const accessResult = useQuery(api.newcomers.access);
+  const access = accessResult?.isOk() ? accessResult.value : undefined;
   const refresh = useMutation(api.team.refresh);
   const section = useLocation({ select: (l) => "/" + (l.pathname.split("/")[1] ?? "") });
   const [form, setForm] = useState<FormName>();
   useEffect(() => {
-    if (access?.hr) refresh({}).catch(() => {}); // список сотрудников для выбора останется прежним
+    if (access?.hr) void refresh({}).unwrapOr(null); // список сотрудников для выбора останется прежним
   }, [access?.hr, refresh]);
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  if (accessResult && accessResult.isErr()) return <ErrorScreen error={accessResult.error} />;
   const add = access?.hr ? ADD[section] : undefined;
 
   return (

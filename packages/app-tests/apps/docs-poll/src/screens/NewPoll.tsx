@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useEffect, useState } from "react";
 import { useAction, useMutation, useQuery } from "@pachca/app-react";
 import {
@@ -30,7 +31,7 @@ import {
   Select,
 } from "@pachca/app-react/ui";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import type { Id } from "@pachca/app-sdk/server";
+import type { Id, FileId } from "@pachca/app-sdk/server";
 import { api } from "../../_generated/api";
 import { count } from "../../shared/words";
 import { LIMITS } from "../../shared/limits";
@@ -73,8 +74,10 @@ function useLocalImages() {
 export function NewPollScreen() {
   const navigate = useNavigate();
   const create = useMutation(api.manage.create);
-  const team = useQuery(api.team.list);
-  const me = useQuery(api.people.me);
+  const teamResult = useQuery(api.team.list);
+  const team = teamResult?.isOk() ? teamResult.value : undefined;
+  const meResult = useQuery(api.people.me);
+  const me = meResult?.isOk() ? meResult.value : undefined;
   // Автор участвует всегда, в списке приглашённых его нет
   const others = team?.filter((person) => person.id !== me?.id);
   const form = useForm({
@@ -96,13 +99,14 @@ export function NewPollScreen() {
     ...termValues(),
   });
   // Картинки грузятся по одной при отправке, повтор после отказа не грузит их заново
-  const [uploaded] = useState(() => new Map<File, Awaited<ReturnType<typeof upload>>>());
+  const [uploaded] = useState(() => new Map<File, FileId>());
   const [picked, setPicked] = useState<string[]>([]);
   const local = useLocalImages();
   const v = form.values;
   // «Создать такой же»: вопрос, варианты и настройки прежнего опроса встают в форму один раз, срок автор назначает заново
   const { from } = useSearch({ from: "/new" });
-  const source = useQuery(api.manage.template, from ? { id: from as Id<"polls"> } : "skip");
+  const sourceResult = useQuery(api.manage.template, from ? { id: from as Id<"polls"> } : "skip");
+  const source = sourceResult?.isOk() ? sourceResult.value : undefined;
   const [taken, setTaken] = useState<number>();
   if (from && source && taken !== from) {
     setTaken(from);
@@ -132,7 +136,7 @@ export function NewPollScreen() {
     if (!chatId) return;
     let stale = false;
     setRoster({ chat: chatId });
-    readMembers({ chatId }).then(
+    readMembers({ chatId }).match(
       (ids) => !stale && setRoster({ chat: chatId, ids }),
       (error: unknown) => !stale && setRoster({ chat: chatId, failed: errorText(error) }),
     );
@@ -140,6 +144,9 @@ export function NewPollScreen() {
       stale = true;
     };
   }, [chatId, readMembers]);
+  if (teamResult && teamResult.isErr()) return <ErrorScreen error={teamResult.error} />;
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  if (sourceResult && sourceResult.isErr()) return <ErrorScreen error={sourceResult.error} />;
   const members = roster?.chat === chatId ? roster : undefined;
   const chatName = chats.options?.find((chat) => chat.value === v.chat)?.label ?? "Чат";
 
@@ -153,20 +160,34 @@ export function NewPollScreen() {
     for (const option of filled) {
       let image;
       if (option.image instanceof File) {
-        image = uploaded.get(option.image) ?? (await upload(option.image));
-        uploaded.set(option.image, image);
+        image = uploaded.get(option.image);
+        if (!image) {
+          const result = await upload(option.image);
+          if (result.isErr()) return result;
+          image = result.value;
+          uploaded.set(option.image, image);
+        }
       }
       options.push({ label: option.label.trim(), image, correct: v.quiz ? !!option.correct : undefined });
     }
     const byChat = v.audience === "chat";
-    const id = await create({
+    let invited = v.audience === "team" ? [] : v.invited;
+    if (byChat) {
+      if (members?.ids) invited = members.ids;
+      else {
+        const response = await readMembers({ chatId: v.chat });
+        if (response.isErr()) return response;
+        invited = response.value;
+      }
+    }
+    const idResult = await create({
       question: v.question,
       description: v.description || undefined,
       explanation: v.quiz ? v.explanation || undefined : undefined,
       options,
       everyone: v.audience === "team",
       // Состав чата мог не дочитаться или не прочитаться: тогда читаем здесь, и отказ покажет форма
-      invited: v.audience === "team" ? [] : byChat ? (members?.ids ?? (await readMembers({ chatId: v.chat }))) : v.invited,
+      invited,
       chat: byChat ? { id: v.chat, name: chatName } : undefined,
       multiple: v.multiple,
       anonymous: v.anonymous,
@@ -178,6 +199,8 @@ export function NewPollScreen() {
       autoRemind: v.autoRemind && remindsAtOf(closesAt) !== null,
       closesAt,
     });
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
     // Экран опроса сразу предложит отправить его в чат
     await navigate({ to: "/polls/$id", params: { id: String(id) }, search: { created: true } });
   };

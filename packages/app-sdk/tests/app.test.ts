@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import fixture from '../contract/declarations.json' with { type: 'json' };
-import { artifactProblems, builtDb, type BuiltApp, type BuiltFunction } from '../src/app.ts';
-import { typecheck } from './tsc.ts';
+import { artifactProblems, builtDb, openRuns, type BuiltApp, type BuiltFunction } from '../src/app.ts';
+import { problemText } from '../src/problems.ts';
+import type { AppContract } from '../src/build/apps.ts';
+import { declarationCode } from './code.ts';
+import { appTypes, typecheck } from './tsc.ts';
 
 /** Случай это `app.json` сборки с именем. */
 type Case = BuiltApp & { name: string };
@@ -33,7 +36,7 @@ function changed(b: Bad, c: Case): [string, BuiltFunction] {
   return [name, c.functions[name]!];
 }
 
-const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables);
+const problemsOf = ({ name: _, ...app }: Case) => artifactProblems(app, fixture.tables).map((p) => problemText(p));
 
 describe('declarations.json: загрузка версии принимает', () => {
   test.each(ok.map((c) => [c.name, c] as const))('%s', (_, c) => {
@@ -54,7 +57,7 @@ describe('declarations.json: загрузка версии отклоняет', 
       const kinds = new Set(fns.map(([, v]) => (v === null ? 'removed' : 'set')));
       expect(fns.length === 0 || parts.length === 0, b.name).toBe(true);
       expect(parts.length <= 1, b.name).toBe(true);
-      for (const p of parts) expect(['db', 'audiences', 'connections', 'connectors', 'browser'], b.name).toContain(p);
+      for (const p of parts) expect(['db', 'audiences', 'connections', 'connectors', 'apps', 'browser', 'crons'], b.name).toContain(p);
       if (fns.length > 1) expect(kinds.has('removed') || new Set(fns.map(([, v]) => JSON.stringify(v))).size === 1, b.name).toBe(true);
     }
   });
@@ -68,28 +71,23 @@ describe('declarations.json: typed: false не компилируется', () =
   const names = [...new Set(all.flatMap((c) => Object.keys(c.functions)))];
   const audiences = [...new Set(all.flatMap((c) => [...Object.keys(c.audiences ?? {}), ...Object.values(c.functions).flatMap((f) => f.audiences ?? [])]))]
     .filter((a) => /^[A-Za-z_]\w*$/.test(a));
+  // Функции других приложений всех ok-случаев: одно имя привязки в них одно и то же приложение
+  const contracts: Record<string, AppContract> = {};
+  for (const [name, a] of ok.flatMap((c) => Object.entries(c.apps ?? {}))) {
+    contracts[name] = { id: a.id, functions: { ...contracts[name]?.functions, ...(a.functions as AppContract['functions']) } };
+  }
   const header = [
-    'import { audience, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
+    'import { ok, audience, createFunctions, defineSchema, defineTable, v } from "../../src/server.ts";',
     'import type { PachcaApi } from "../../src/generated/pachca.ts";',
     `const schema = defineSchema({ ${fixture.tables.filter((t) => !t.startsWith('_')).map((t) => `${t}: defineTable({ text: v.string() })`).join(', ')} });`,
     `const fns = createFunctions<typeof schema, PachcaApi, ${names.map((n) => JSON.stringify(n)).join(' | ')}>();`,
+    ...appTypes(contracts),
     ...audiences.map((a) => `const ${a} = audience({ name: ${JSON.stringify(a)}, docs: ${JSON.stringify(a)} });`),
     `void [${audiences.join(', ')}];`,
   ];
-  /** Объявление, как его пишет автор: настройки вебхука прямо в объявлении, тип события первым аргументом pachcaEvent, аудитории по имени, returns значением v. */
   const code = ([, f]: [string, BuiltFunction], i: number) => {
-    const { kind, webhook, event, audiences: aud, returns, ...decl } = f;
-    const signature = webhook?.signature && { from: 'custom', ...webhook.signature };
-    // Поля явно, как их пишет автор: spread линтер запрещает, а проверку лишних полей TypeScript делает только у литерала
-    const fields = [
-      ...Object.entries({ ...decl, ...webhook, ...(signature ? { signature } : {}), ...(kind === 'pachcaEvent' ? {} : event === undefined ? {} : { event }) }).map(([k, v]) => `${k}: ${JSON.stringify(v)}`),
-      ...(aud ? [`audiences: [${aud.join(', ')}]`] : []),
-      ...(returns ? ['returns: v.number()'] : []),
-    ].join(', ');
-    const result = kind === 'widget' ? '({ blocks: [] })' : returns ? '1' : '{}';
-    const tail = kind === 'webhook' || kind === 'pachcaEvent' ? `handler: async () => ${result}` : `args: {}, handler: async () => ${result}`;
-    const call = kind === 'pachcaEvent' ? `fns.pachcaEvent(${JSON.stringify(event)}, ` : `fns.${kind}(`;
-    return [`export const case${i} = ${call}{ ${fields ? `${fields}, ` : ''}${tail} });`];
+    const result = f.kind === 'widget' ? 'ok({ blocks: [] })' : f.returns ? 'ok(1)' : 'ok()';
+    return [`export const case${i} = fns.${declarationCode(f, `async () => ${result}`, result)};`];
   };
   const t = typecheck('declarations', header, [...typed.map(({ b, c }) => changed(b, c)), ...single.map((c) => Object.entries(c.functions)[0]!)].map(code));
   test('заголовок компилируется', () => expect(t.outside, t.output).toEqual([]));
@@ -101,27 +99,42 @@ describe('declarations.json: typed: false не компилируется', () =
   });
   test('то же объявление без нарушения компилируется', () => {
     const fine = typecheck('declarations-ok', header, [
-      ['export const a = fns.query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => {} });'],
-      ['export const b = fns.action({ docs: "x", callers: { api: true }, audiences: [planners], returns: v.number(), pachca: { user: ["chats:read"], bot: ["messages:create"] }, fetch: ["api.example.com"], calls: ["a.get"], args: {}, handler: async () => 1 });'],
-      ['export const c = fns.internalMutation({ docs: "x", db: { write: ["notes"] }, files: "write", calls: ["notes.send"], args: {}, handler: async () => {} });'],
-      ['export const d = fns.pachcaEvent("button.click", { docs: "x", audiences: [planners, admins], calls: ["t.save"], handler: async () => {} });'],
+      ['export const a = fns.query({ docs: "x", callers: { ui: true }, db: { read: ["notes"] }, files: "read", args: {}, handler: async () => ok() });'],
+      ['export const b = fns.action({ docs: "x", callers: { api: true }, audiences: [planners], returns: v.number(), pachca: { user: ["chats:read"], bot: ["messages:create"] }, fetch: ["api.example.com"], calls: ["a.get"], args: {}, handler: async () => ok(1) });'],
+      ['export const c = fns.mutation({ docs: "x", db: { write: ["notes"] }, files: "write", schedules: { list: true, bot: ["notes.send"] }, args: {}, handler: async () => ok() });'],
+      ['export const d = fns.pachcaEvent({ docs: "x", match: { event: "button.click", data: "join" }, pachca: { user: ["chats:read"] }, audiences: [planners, admins], calls: ["t.save"], handler: async () => ok() });'],
+      ['export const e = fns.job({ docs: "x", type: "action", returns: v.null(), args: {}, handler: async (ctx) => ctx.job.next("save", {}), steps: { save: { docs: "x", type: "mutation", db: { write: ["notes"] }, args: {}, handler: async () => ok() } } });'],
     ]);
-    expect([...fine.outside, ...fine.errors(0), ...fine.errors(1), ...fine.errors(2), ...fine.errors(3)], fine.output).toEqual([]);
+    expect([...fine.outside, ...[0, 1, 2, 3, 4].flatMap(fine.errors)], fine.output).toEqual([]);
   });
 });
 
-test('db ставится таблицам, вебхукам и событиям', () => {
+test('db ставится таблицам, вебхукам, событиям, заданиям и расписаниям', () => {
   expect(builtDb({}, ['_scheduled'])).toBe(false);
   expect(builtDb({}, ['notes', '_scheduled'])).toBe(true);
-  expect(builtDb({ 'a.on': { kind: 'pachcaEvent', event: 'message.new' } }, [])).toBe(true);
+  expect(builtDb({ 'a.on': { kind: 'pachcaEvent', match: { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] } } }, [])).toBe(true);
+  expect(builtDb({ 'j.run': { kind: 'job', type: 'action' } }, [])).toBe(true);
   expect(builtDb({ 'h.x': { kind: 'webhook' } }, [])).toBe(true);
+});
+
+test('_scheduled без audiences: путь через вызовы и шаги', () => {
+  const read = { db: { read: ['_scheduled'] } };
+  const ui = { callers: { ui: true } };
+  expect(openRuns({
+    'm.runs': { kind: 'query', ...read },
+    'm.own': { kind: 'query', ...ui, ...read },
+    'm.show': { kind: 'action', ...ui, calls: ['m.runs', 'm.own'] },
+    'm.admin': { kind: 'action', ...ui, audiences: ['admins'], calls: ['m.runs'] },
+    'm.card': { kind: 'widget', calls: ['m.runs'] },
+    'm.report': { kind: 'job', type: 'action', ...ui, steps: { save: { type: 'mutation', ...read }, send: { type: 'action', calls: ['m.runs'] } } },
+  })).toEqual(['m.own', 'm.show → m.runs', 'm.card → m.runs', 'm.report, шаг save', 'm.report, шаг send → m.runs']);
 });
 
 describe('пределы на всё приложение', () => {
   const action = (fetch: string[]): BuiltFunction => ({ kind: 'action', docs: 'Ходит', callers: { ui: true }, fetch });
   const hook = (secret: string): BuiltFunction => ({ kind: 'webhook', docs: 'Заказы', webhook: { signature: { header: 'X-Signature', secret, value: '{hex}' } } });
   const hosts = (from: number, n: number) => Array.from({ length: n }, (_, i) => `h${from + i}.example.com`);
-  const problems = (app: BuiltApp) => artifactProblems(app, fixture.tables);
+  const problems = (app: BuiltApp) => artifactProblems(app, fixture.tables).map((p) => problemText(p));
 
   test('прокси один: у одного подключения проходит, у двух отказ с одним именем секрета и с разными', () => {
     const tg = { secret: 'TG_TOKEN', path: '/bot{key}', proxy: 'PROXY_URL' };

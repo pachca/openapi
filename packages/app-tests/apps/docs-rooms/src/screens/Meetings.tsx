@@ -1,17 +1,19 @@
 import { Outlet, useNavigate } from "@tanstack/react-router";
 import { useBooking } from "../booking";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, confirm, Empty, List, ListItem, Menu, today } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, confirm, Empty, List, ListItem, Menu, today } from "@pachca/app-react/ui";
 import { api } from "../../_generated/api";
 import { when } from "../text";
 
 /** Ближайшие встречи сотрудника: свои брони и те, куда его позвали. */
 export function MeetingsScreen() {
-  const meetings = useQuery(api.bookings.mine, { from: today() });
+  const meetingsResult = useQuery(api.bookings.mine, { from: today() });
   const cancel = useMutation(api.bookings.cancel);
   const navigate = useNavigate();
   const { book } = useBooking();
 
+  if (meetingsResult && meetingsResult.isErr()) return <ErrorScreen error={meetingsResult.error} />;
+  const meetings = meetingsResult?.value;
   return (
     <>
       {meetings?.length === 0 ? (
@@ -41,7 +43,7 @@ export function MeetingsScreen() {
                         danger: true,
                         onSelect: async () => {
                           const text = `Встреча «${m.title}» пропадёт из календаря, и бот не напомнит о ней участникам. Действие нельзя отменить.`;
-                          if (await confirm({ title: "Отмена брони", text, confirm: "Отменить бронь", cancel: "Оставить", danger: true })) await cancel({ id: m._id });
+                          if (await confirm({ title: "Отмена брони", text, confirm: "Отменить бронь", cancel: "Оставить", danger: true })) return cancel({ id: m._id });
                         },
                       },
                     ]}

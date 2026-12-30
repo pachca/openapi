@@ -3,18 +3,24 @@ import { BuildError, SDK_VERSION } from '../build/index.js';
 import { TALL_CAP } from '../preview/views.js';
 import { ApiError, call, resolveApi } from './api.js';
 import { SETUP } from './setup.js';
-import { connector, consentFile, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
+import { audit } from './audit.js';
+import { connector, edit, logs, pull, remove, runBuild, runCheck, secret, ship, type ShipOptions } from './commands.js';
+import { reportFile } from './files.js';
 import { CliError, EXIT, type Io } from './io.js';
 import { preview } from './preview.js';
 import { shipReport } from './report.js';
+import { schedules } from './schedules.js';
 import { exclusive } from './state.js';
 import { noticeNewer, SdkOutdated, updateAndRerun } from './update.js';
 
 const HELP = `pachca-app ${SDK_VERSION}: команды разработки приложения Пачки. Запускайте из папки приложения: npx pachca-app <команда>
 
-  check                     типы, объявления функций, хосты, импорты
+  check                     типы, объявления функций, хосты, импорты, контракты других приложений
   build                     сборка в dist
-  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, функции и Пачка не участвуют
+  audit                     отчёт о приложении: кто запускает функции, что они вызывают и к чему обращаются, JSON в stdout
+      --json <файл>         тот же JSON в файл
+      --html <файл>         страница по этому JSON для человека, открывается без сети
+  preview [снимок|/путь …]  экраны на этом компьютере: ответы функций из preview.ts, без запуска функций и публикации
       --shots               снимки PNG и отчёт в .preview вместо сервера, затем выход
       --view <виды>         panel, panel-dark, phone, phone-dark, window, window-dark,
                             у виджетов widget, widget-dark, widget-narrow, widget-narrow-dark, или all
@@ -23,13 +29,17 @@ const HELP = `pachca-app ${SDK_VERSION}: команды разработки п�
       --port <порт>         порт сервера на 127.0.0.1 (по умолчанию первый свободный от 4178)
       --space-color <о,н,с> экраны в цвете пространства (оттенок, насыщенность, светлота),
                             например 155,0.15,0.56
-  ship                      проверка, сборка, создание приложения (первый раз) и загрузка версии
+  ship                      проверка, сборка, создание приложения (первый раз), предпросмотр и загрузка версии: до загрузки
+                            видны права, изменения базы, запуски заданий, которые версия завершит, и другие приложения,
+                            которые она затронет
       --name <название>     название нового приложения (по умолчанию pachca.name из package.json или имя папки)
       --approve-consent-screen <согласие>   человек подтвердил изменения прав, хостов и событий: значение печатает ship
       --force               загрузить поверх версии из другой папки (только по решению человека)
       --html <файл>         список, который ждёт согласия, одной страницей для человека
       --json                отчёт в JSON в stdout, без вопросов в терминале
   pull <папка> --app <id>   исходники текущей версии в новую папку, копию с --mode <режим>
+  schedules [-n 5]          расписания: правило, исполнитель, что сейчас, последние запуски с шагами, задержки и причины пропусков
+      --json                то же в JSON, все запуски, которые помнит платформа
   logs [-n 50] [-f]         журнал приложения на платформе, записи в stdout
   secret set|rm NAME        задать (скрытым вводом или из stdin) или удалить секрет приложения
   secret set NAME --basic   сохранить логин:пароль в Base64 для заголовка с prefix "Basic "
@@ -135,9 +145,23 @@ async function shipJson(io: Io, auth: { profile?: string }, opts: ShipOptions, a
   }
 }
 
+/** Значение `-n`. */
+function count(value: string | undefined, byDefault: number, what: string): number {
+  const n = Number(value ?? byDefault);
+  if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError(`-n: число ${what} от 1 до 200`, EXIT.usage);
+  return n;
+}
+
+function modeFlag(mode = 'production'): string {
+  if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
+  return mode;
+}
+
 async function dispatch(argv: string[], io: Io): Promise<number> {
-  const { values: f, positionals } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true });
-  const [cmd, ...rest] = positionals;
+  const { positionals: [cmd] } = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: false });
+  // У `audit` в `--json` имя файла, у остальных это вид ответа
+  const json = { type: cmd === 'audit' ? 'string' : 'boolean' } as const;
+  const { values: f, positionals: [, ...rest] } = parseArgs({ args: argv, options: { ...OPTIONS, json }, allowPositionals: true, strict: true });
   if (f.version) {
     io.out(`${SDK_VERSION}\n`);
     return 0;
@@ -147,30 +171,34 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
     return f.help ? 0 : EXIT.usage;
   }
   if (f.basic && (cmd !== 'secret' || rest[0] !== 'set')) throw new CliError('--basic только для secret set NAME', EXIT.usage);
-  if ((f.json || f.html !== undefined) && cmd !== 'ship') throw new CliError(`--${f.json ? 'json' : 'html'} только для ship`, EXIT.usage);
-  if (f.html !== undefined) consentFile(io.cwd, f.html);
-  const mode = f.mode ?? 'production';
-  if (!/^[a-z][a-z0-9-]{0,31}$/.test(mode)) throw new CliError('--mode: латиница в нижнем регистре, цифры и -, например staging', EXIT.usage);
+  if (f.json && cmd !== 'ship' && cmd !== 'schedules' && cmd !== 'audit') throw new CliError('--json только для ship, schedules и audit', EXIT.usage);
+  if (f.html !== undefined && cmd !== 'ship' && cmd !== 'audit') throw new CliError('--html только для ship и audit', EXIT.usage);
+  if (f.html !== undefined) reportFile(io.cwd, f.html, 'html', cmd === 'audit' ? 'audit.html' : 'consent.html');
+  const mode = modeFlag(f.mode);
   const auth = { profile: f.profile };
   const t = { mode, app: f.app };
 
-  if (cmd === 'check' || cmd === 'build' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
+  if (cmd === 'check' || cmd === 'build' || cmd === 'audit' || cmd === 'preview' || cmd === 'ship') await noticeNewer(io, SDK_VERSION);
   switch (cmd) {
     case 'check':
-      return (await exclusive(io.cwd, () => runCheck(io, mode))) ? 0 : EXIT.check;
+      return (await exclusive(io.cwd, () => runCheck(io, mode, auth))) ? 0 : EXIT.check;
     case 'build':
-      await exclusive(io.cwd, () => runBuild(io, mode));
+      await exclusive(io.cwd, () => runBuild(io, mode, auth));
       return 0;
+    case 'audit': {
+      const files = { json: typeof f.json === 'string' ? f.json : undefined, html: f.html };
+      return (await exclusive(io.cwd, () => audit(io, { ...t, ...auth, ...files }))) ? 0 : EXIT.check;
+    }
     case 'preview':
       try {
-        return await preview(io, { mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port, spaceColor: f['space-color'] });
+        return await preview(io, { ...auth, mode, targets: rest, shots: Boolean(f.shots), views: f.view, tall: Boolean(f.tall), port: f.port, spaceColor: f['space-color'] });
       } catch (e) {
         if (!(e instanceof CliError) || e.exitCode !== EXIT.usage) throw e;
         io.err(`${e.message}\n\n${HELP}`);
         return EXIT.usage;
       }
     case 'ship': {
-      const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force), json: f.json, html: f.html };
+      const opts = { ...t, name: f.name, approve: f['approve-consent-screen'], force: Boolean(f.force), json: Boolean(f.json), html: f.html };
       return (f.json ? shipJson : runShip)(io, auth, opts, argv);
     }
     case 'pull': {
@@ -178,9 +206,12 @@ async function dispatch(argv: string[], io: Io): Promise<number> {
       await pull(io, await resolveApi(io, auth), rest[0], f.app, f.mode);
       return 0;
     }
+    case 'schedules':
+      if (f.json && f.n !== undefined) throw new CliError('-n не нужен с --json: в JSON все запуски', EXIT.usage);
+      await schedules(io, await resolveApi(io, auth), t, { n: count(f.n, 5, 'запусков'), json: Boolean(f.json) });
+      return 0;
     case 'logs': {
-      const n = Number(f.n ?? 50);
-      if (!Number.isInteger(n) || n < 1 || n > 200) throw new CliError('-n: число записей от 1 до 200', EXIT.usage);
+      const n = count(f.n, 50, 'записей');
       await logs(io, await resolveApi(io, auth), t, { n, follow: Boolean(f.follow) });
       return 0;
     }

@@ -1,21 +1,23 @@
-import { AppError, type Actor } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, type Actor } from "@pachca/app-sdk/server";
 import type { Ctx } from "../../_generated/server";
 
 /** Кто вызвал функцию. Гостям и заданиям без сотрудника отказ. */
-export function requireEmployee(ctx: Ctx<{}>): Actor {
+export function requireEmployee(ctx: Ctx<{}>): Result<Actor, AppFailure> {
   const actor = ctx.actor;
-  if (!actor) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+  if (!actor) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
   if (actor.role === "guest" || actor.role === "multi_guest") {
-    throw new AppError("Приложение доступно только сотрудникам", { code: "guests_denied", status: 403 });
+    return err({ code: "guests_denied", status: 403, message: "Приложение доступно только сотрудникам" });
   }
-  return actor;
+  return ok(actor);
 }
 
 /** Пускает только владельца и администраторов пространства. */
-export function requireAdmin(ctx: Ctx<{}>): Actor {
-  const actor = requireEmployee(ctx);
+export function requireAdmin(ctx: Ctx<{}>): Result<Actor, AppFailure> {
+  const actorResult = requireEmployee(ctx);
+  if (actorResult.isErr()) return err(actorResult.error);
+  const actor = actorResult.value;
   if (actor.role !== "owner" && actor.role !== "admin") {
-    throw new AppError("Это может только администратор", { code: "forbidden", status: 403 });
+    return err({ code: "forbidden", status: 403, message: "Это может только администратор" });
   }
-  return actor;
+  return ok(actor);
 }

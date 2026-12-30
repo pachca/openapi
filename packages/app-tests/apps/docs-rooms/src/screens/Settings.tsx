@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import { Link } from "@tanstack/react-router";
-import { Button, Card, Checkbox, confirm, Empty, FormDialog, Input, List, ListItem, Loading, Menu, NumberInput, Page, Select, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Card, Checkbox, confirm, Empty, FormDialog, Input, List, ListItem, Loading, Menu, NumberInput, Page, Select, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { equipment, LIMITS, ZONES, zoneName } from "../../shared/rooms";
@@ -15,8 +15,8 @@ function OfficeDialog({ office, onClose }: { office?: Office; onClose: () => voi
   const form = useForm({ name: office?.name ?? "", zone: String(office?.offset ?? 180) });
   const submit = async () => {
     const values = { name: form.values.name, offset: Number(form.values.zone) };
-    if (office) await update({ id: office._id, ...values });
-    else await add(values);
+    if (office) return update({ id: office._id, ...values });
+    return add(values);
   };
   return (
     <FormDialog title={office ? "Офис" : "Новый офис"} submit={office ? "Сохранить" : "Добавить"} onSubmit={submit} onClose={onClose}>
@@ -32,8 +32,8 @@ function RoomDialog({ office, room, onClose }: { office: Id<"offices">; room?: R
   const form = useForm({ name: room?.name ?? "", seats: (room?.seats ?? null) as number | null, screen: room?.screen ?? false, video: room?.video ?? false });
   const submit = async () => {
     const values = { ...form.values, seats: form.values.seats ?? 0 };
-    if (room) await update({ id: room._id, ...values });
-    else await add({ office, ...values });
+    if (room) return update({ id: room._id, ...values });
+    return add({ office, ...values });
   };
   return (
     <FormDialog title={room ? "Переговорка" : "Новая переговорка"} submit={room ? "Сохранить" : "Добавить"} onSubmit={submit} onClose={onClose}>
@@ -50,11 +50,13 @@ function RoomDialog({ office, room, onClose }: { office: Id<"offices">; room?: R
  * Офис это карточка, переговорка строка в ней, правка и удаление в «…».
  */
 export function SettingsScreen() {
-  const places = useQuery(api.offices.list);
+  const placesResult = useQuery(api.offices.list);
   const removeOffice = useMutation(api.offices.removeOffice);
   const removeRoom = useMutation(api.offices.removeRoom);
   const [office, setOffice] = useState<Office | "new">();
+  const places = placesResult?.isOk() ? placesResult.value : undefined;
   const [room, setRoom] = useState<{ office: Id<"offices">; room?: Room }>();
+  if (placesResult && placesResult.isErr()) return <ErrorScreen error={placesResult.error} />;
 
   const page = (children: ReactNode) => (
     <Page
@@ -76,7 +78,7 @@ export function SettingsScreen() {
   if (!places.canManage) return page(<Empty icon="lock" title="Переговорки настраивает администратор офиса" />);
   const dropRoom = async (r: Room) => {
     if (await confirm({ title: "Удаление переговорки", text: `«${r.name}» пропадёт из списка вместе с прошедшими бронями. Действие нельзя отменить.`, confirm: "Удалить", danger: true })) {
-      await removeRoom({ id: r._id });
+      return removeRoom({ id: r._id });
     }
   };
 
@@ -111,7 +113,7 @@ export function SettingsScreen() {
                     danger: true,
                     onSelect: async () => {
                       if (await confirm({ title: "Удаление офиса", text: `Офис «${o.name}» пропадёт из списка. Действие нельзя отменить.`, confirm: "Удалить", danger: true })) {
-                        await removeOffice({ id: o._id });
+                        return removeOffice({ id: o._id });
                       }
                     },
                   },

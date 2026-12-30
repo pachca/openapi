@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, Card, confirm, Empty, FormDialog, Input, List, ListItem, Loading, Menu, NumberInput, Page, Segments, Textarea, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, Card, confirm, Empty, FormDialog, Input, List, ListItem, Loading, Menu, NumberInput, Page, Segments, Textarea, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../../_generated/api";
 import { count, duration, FIRST_STAGE, STAGES } from "../../shared/plans";
@@ -41,7 +41,7 @@ function RenameForm({ id, title, onClose }: { id: Id<"templates">; title: string
 export function TemplateScreen() {
   const { id: raw } = useParams({ strict: false });
   const id = Number(raw) as Id<"templates">;
-  const template = useQuery(api.templates.get, { id });
+  const templateResult = useQuery(api.templates.get, { id });
   const move = useMutation(api.templates.moveStep);
   const removeStep = useMutation(api.templates.removeStep);
   const remove = useMutation(api.templates.remove);
@@ -49,13 +49,16 @@ export function TemplateScreen() {
   const [editing, setEditing] = useState<Step | "new">();
   const [renaming, setRenaming] = useState(false);
 
+  if (templateResult && templateResult.isErr()) return <ErrorScreen error={templateResult.error} />;
+  const template = templateResult?.value;
   if (template === undefined) return <Loading />;
   if (template === null) return <Empty icon="list-checks" title="Шаблон удалили" actions={<Button render={<Link to="/settings" />}>К шаблонам</Button>} />;
 
   const ask = async () => {
     const yes = await confirm({ title: "Удаление шаблона", text: `Шаблон «${template.title}» пропадёт. Планы новичков, собранные по нему, останутся.`, confirm: "Удалить", danger: true });
     if (!yes) return;
-    await remove({ id });
+    const removeResult = await remove({ id });
+    if (removeResult.isErr()) return removeResult;
     await navigate({ to: "/settings" });
   };
 

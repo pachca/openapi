@@ -1,62 +1,136 @@
 {
   "_comment": "Коды ошибок, на которые опирается собранное приложение (SDK, @pachca/app-react, код функций). Изменение кода или статуса требует подъёма версии протокола, см. contract/README.md.",
   "function": {
-    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом), ошибка в result и transition шлюза ({code, message, status}) и ответ внешнего API. caller_forbidden: функция не открыта этому способу вызова (callers). not_in_audience: вызывающему не видно приложение или он не входит ни в одну аудиторию функции (audiences).",
-    "invalid_args": 400,
-    "invalid_result": 500,
-    "unknown_function": 404,
-    "caller_forbidden": 403,
-    "not_in_audience": 403,
-    "method_not_allowed": 405,
-    "read_only": 403,
-    "consent_required": 403,
-    "function_error": 500,
-    "app_error": 400
+    "_comment": "Отказ вызова функции: ответ /_fn ({error, message} со статусом), ошибка в result и transition шлюза ({code, message, status}) и ответ внешнего API. platform_caller_forbidden: функция не открыта этому способу вызова (callers). platform_not_in_audience: вызывающему не видно приложение или он не входит ни в одну аудиторию функции (audiences).",
+    "platform_invalid_args": 400,
+    "platform_invalid_result": 500,
+    "platform_unknown_function": 404,
+    "platform_caller_forbidden": 403,
+    "platform_not_in_audience": 403,
+    "platform_method_not_allowed": 405,
+    "platform_read_only": 403,
+    "platform_consent_required": 403,
+    "platform_function_error": 500,
+    "platform_app_error": 400,
+    "platform_transaction_rolled_back": 409,
+    "platform_ref_missing": 422,
+    "platform_ref_in_use": 409,
+    "platform_quota_exceeded": 422,
+    "platform_file_too_large": 413
   },
   "gateway": {
     "_comment": "Отказы, которые шлюз соединений даёт сам, без вызова функции.",
-    "unknown_function": 404,
-    "rate_limited": 429
+    "platform_unknown_function": 404,
+    "platform_rate_limited": 429
   },
   "api": {
-    "_comment": "Отказы внешнего API приложения (/api на его хосте) до вызова функции, кроме отказов из раздела function. unauthorized: нет токена или он недействителен. scope_required: токену не хватает app_functions:read (query), app_functions:use (mutation, action) или прав Пачки цепочки функции. consent_required (раздел function): у приложения есть права пользователя, а он их не подтвердил. unavailable: бэкенд не ответил о токене, повторить позже. idempotency_in_progress: запрос с этим Idempotency-Key ещё выполняется. idempotency_conflict: ключ уже использован с другим запросом.",
-    "unauthorized": 401,
-    "scope_required": 403,
-    "rate_limited": 429,
-    "unavailable": 503,
-    "idempotency_in_progress": 409,
-    "idempotency_conflict": 422
+    "_comment": "Отказы внешнего API приложения (/api на его хосте) до вызова функции, кроме отказов из раздела function. platform_unauthorized: нет токена или он недействителен. platform_scope_required: токену не хватает app_functions:read (query), app_functions:use (mutation, action) или прав Пачки цепочки функции. consent_required (раздел function): у приложения есть права пользователя, а он их не подтвердил. platform_unavailable: бэкенд не ответил о токене, повторить позже. platform_idempotency_in_progress: запрос с этим Idempotency-Key ещё выполняется. platform_idempotency_conflict: ключ уже использован с другим запросом.",
+    "platform_unauthorized": 401,
+    "platform_scope_required": 403,
+    "platform_rate_limited": 429,
+    "platform_unavailable": 503,
+    "platform_idempotency_in_progress": 409,
+    "platform_idempotency_conflict": 422
   },
-  "fatal": ["unauthorized", "version_changed", "protocol", "overloaded", "consent_required", "access_changed"],
+  "fatal": [
+    "platform_unauthorized",
+    "platform_version_changed",
+    "platform_protocol",
+    "platform_overloaded",
+    "platform_consent_required",
+    "platform_access_changed"
+  ],
   "client": {
-    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса. undeclared: обращение функции к тому, чего нет в её объявлении (таблица, хост, функция, сторона Пачки), отказ обёртки ctx в сборке до платформы. access_changed: платформа закрыла соединение кодом fatal access_changed (доступ человека к приложению изменился), документ остановлен до перезапуска.",
-    "connection_lost": 0,
-    "version_changed": 409,
-    "launch_required": 401,
-    "closed": 0,
-    "host_unsupported": 0,
-    "bad_url": 0,
-    "undeclared": 0,
-    "bad_filename": 0,
-    "download_failed": 0,
-    "access_changed": 409
+    "_comment": "Коды, которые SDK создаёт сам, без ответа платформы; 0 значит без HTTP-статуса. platform_undeclared: обращение функции к тому, чего нет в её объявлении (таблица, хост, функция, сторона Пачки), отказ обёртки ctx в сборке до платформы. platform_invalid_transition: ctx.job.next с шагом, которого у задания нет. platform_access_changed: платформа закрыла соединение кодом fatal platform_access_changed (доступ человека к приложению изменился), документ остановлен до перезапуска.",
+    "platform_connection_lost": 0,
+    "platform_version_changed": 409,
+    "platform_launch_required": 401,
+    "platform_closed": 0,
+    "platform_host_unsupported": 0,
+    "platform_bad_url": 0,
+    "platform_undeclared": 0,
+    "platform_invalid_transition": 0,
+    "platform_bad_filename": 0,
+    "platform_download_failed": 0,
+    "platform_access_changed": 409
   },
   "job": {
-    "_comment": "Код упавшего задания без AppError. AppError (4xx) доходит своим кодом.",
-    "failed": "job_failed"
+    "_comment": "У запуска с отказом в _scheduled.errorCode хранится код из err. Для необработанных исключений используется failed. В codes перечислены отказы платформы при выполнении задания.",
+    "failed": "platform_job_failed",
+    "codes": [
+      "platform_invalid_transition",
+      "platform_incompatible",
+      "platform_interrupted",
+      "platform_expired",
+      "platform_timeout",
+      "platform_call_cycle",
+      "platform_call_too_deep",
+      "platform_call_limit",
+      "platform_args_too_large",
+      "platform_result_too_large",
+      "platform_contract_changed",
+      "platform_consent_required",
+      "platform_scope_required",
+      "platform_access_denied",
+      "platform_not_in_audience",
+      "platform_bot_not_connected",
+      "platform_bot_scope_missing",
+      "platform_connector_consent_required",
+      "platform_connector_user_required",
+      "platform_canceled"
+    ]
+  },
+  "schedules": {
+    "_comment": "Отказ ctx.schedules.get(id, handler), в коде функции это err с полем code. platform_incompatible: расписание запускает другое задание или его сохранённые аргументы не подходят под args задания handler. На отсутствующее расписание и на личное расписание другого сотрудника отказа нет: get отвечает null, остальные методы false.",
+    "platform_incompatible": 409
+  },
+  "fetch": {
+    "_comment": "Отказы платформы в ctx.fetch, кроме отказов по объявлению (access): в коде функции это err с полем code, статус это статус ответа транспорта (fetch.json). platform_request_too_large, platform_response_too_large: тело больше предела. platform_rate_limited: нет свободного слота или памяти, запрос не уходил. platform_timeout: истёк срок запроса или обработчика. platform_canceled: запрос отменил код или отменён запуск.",
+    "platform_request_too_large": 413,
+    "platform_response_too_large": 502,
+    "platform_rate_limited": 429,
+    "platform_timeout": 504,
+    "platform_canceled": 499
   },
   "pachca": {
-    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это Error с полем code (не PachcaError): scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), response_too_large, если JSON-ответ Пачки больше 5 МБ. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
-    "scope_missing": 403,
-    "response_too_large": 502
+    "_comment": "Отказы платформы при вызове ctx.pachca, в коде функции это err с полем code (не PachcaError): platform_scope_missing, если у стороны нет скоупа в объявлении функции (у uploadFile и saveFile нет их скоупа), platform_response_too_large, если JSON-ответ Пачки больше 5 МБ, platform_bot_not_connected, если бот из pachca.as не подключён или его отключили, platform_bot_scope_missing, если подключение не даёт права, которое нужно методу. Отказы клиента SDK до запроса описывает pachca-transport.json. Статус это статус ответа прокси.",
+    "platform_scope_missing": 403,
+    "platform_response_too_large": 502,
+    "platform_bot_not_connected": 403,
+    "platform_bot_scope_missing": 403
+  },
+  "apps": {
+    "_comment": "Отказ вызова функции другого приложения (ctx.apps), в коде функции это AppCallError с code, status и appUrl. Функция не запускалась: platform_undeclared (вызова нет в объявлении), platform_no_user (сторона user там, где сотрудника нет), platform_unknown_function (приложение или функция удалены), platform_caller_forbidden, platform_not_in_audience, platform_consent_required, platform_scope_required, platform_contract_changed (аргументы или результат больше не подходят под контракт), platform_outdated (вызываемое приложение собрано на протоколе, который платформа уже не выполняет), platform_call_cycle (функция уже ждёт ответа в этой цепочке), platform_call_too_deep (больше 3 вложенных вызовов между приложениями или 10 переходов через задания), platform_invalid_args, platform_args_too_large (аргументы больше предела args_bytes из limits.json), platform_rate_limited, platform_idempotency_in_progress, platform_idempotency_conflict, platform_unavailable. platform_conflict: мутация проиграла все попытки и откатилась. platform_app_unavailable и platform_timeout: исход неизвестен, функция могла выполниться. platform_function_error и platform_invalid_result: сбой функции. Отказ вызванной функции приходит своим кодом и статусом 4xx.",
+    "platform_undeclared": 403,
+    "platform_no_user": 403,
+    "platform_unknown_function": 404,
+    "platform_caller_forbidden": 403,
+    "platform_not_in_audience": 403,
+    "platform_consent_required": 403,
+    "platform_scope_required": 403,
+    "platform_contract_changed": 409,
+    "platform_outdated": 409,
+    "platform_call_cycle": 409,
+    "platform_call_too_deep": 409,
+    "platform_invalid_args": 400,
+    "platform_args_too_large": 413,
+    "platform_rate_limited": 429,
+    "platform_idempotency_in_progress": 409,
+    "platform_idempotency_conflict": 422,
+    "platform_unavailable": 503,
+    "platform_conflict": 503,
+    "platform_app_unavailable": 502,
+    "platform_timeout": 504,
+    "platform_function_error": 500,
+    "platform_invalid_result": 500
   },
   "access": {
-    "_comment": "Отказ платформы в обращении функции, которого нет в объявлении её точки входа (ctx.db, ctx.files, ctx.scheduler, ctx.fetch, ctx.pachca, runQuery, runMutation). Обёртка ctx в сборке отказывает раньше кодами client, эти приходят, если обращение прошло мимо неё. В коде функции это Error с полем code. undeclared: нет в объявлении, absent: этой части ctx у функции нет, bad_url: адрес не https://<хост>/…, scope_missing: у стороны Пачки нет скоупа метода, bot_only: метод только для бота.",
-    "undeclared": 403,
-    "absent": 403,
-    "bad_url": 403,
-    "scope_missing": 403,
-    "bot_only": 403
+    "_comment": "Отказ платформы в обращении функции, которого нет в объявлении её точки входа (ctx.db, ctx.files, ctx.schedules, ctx.job, ctx.fetch, ctx.pachca, runQuery, runMutation). Обёртка ctx в сборке отказывает раньше кодами client, эти приходят, если обращение прошло мимо неё. В коде функции это err с полем code. platform_undeclared: нет в объявлении, platform_absent: этой части ctx у функции нет, platform_bad_url: адрес не https://<хост>/…, platform_scope_missing: у стороны Пачки нет скоупа метода, platform_bot_only: метод только для бота.",
+    "platform_undeclared": 403,
+    "platform_absent": 403,
+    "platform_bad_url": 403,
+    "platform_scope_missing": 403,
+    "platform_bot_only": 403
   },
   "deploy": {
     "_comment": "Отказы загрузки версии (тело {code, message, ...}), по ним pachca-app ведёт агента. sdk_outdated: сборка без manifest.sdk или на SDK ниже минимальной версии платформы. protocol_unsupported: протокол сборки платформа не выполняет, принимаемые версии в accepted. manifest_invalid, artifact_invalid, migration_blocked, quota_exceeded: что чинить, по строке в problems.",
@@ -71,7 +145,7 @@
   },
   "http": {
     "_comment": "Ответы HTTP-входов приложения: тело {\"error\": код}.",
-    "launch_required": 401,
-    "outdated": 409
+    "platform_launch_required": 401,
+    "platform_outdated": 409
   }
 }

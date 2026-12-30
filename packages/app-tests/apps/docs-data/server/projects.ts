@@ -1,4 +1,4 @@
-import { AppError, doc, v } from "@pachca/app-sdk/server";
+import { err, ok, doc, v } from "@pachca/app-sdk/server";
 import { mutation, query } from "../_generated/server";
 import schema from "../schema";
 
@@ -10,7 +10,7 @@ export const list = query({
   returns: v.array(doc(schema, "projects")),
   handler: async (ctx) => {
     const me = ctx.actor?.id;
-    if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!me) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     return ctx.db
       .query("projects")
       .withIndex("by_owner", (q) => q.eq("owner", me))
@@ -27,9 +27,9 @@ export const add = mutation({
   returns: v.id("projects"),
   handler: async (ctx, args) => {
     const me = ctx.actor?.id;
-    if (!me) throw new AppError("Откройте приложение в Пачке", { code: "unauthorized", status: 401 });
+    if (!me) return err({ code: "unauthorized", status: 401, message: "Откройте приложение в Пачке" });
     const title = args.title.trim();
-    if (!title || title.length > 100) throw new AppError("Название от 1 до 100 символов", { code: "bad_title", status: 422 });
+    if (!title || title.length > 100) return err({ code: "bad_title", status: 422, message: "Название от 1 до 100 символов" });
     return ctx.db.insert("projects", { title, owner: me });
   },
 });
@@ -40,9 +40,9 @@ export const taskCount = query({
   db: { read: ["projects", "counters"] },
   args: { id: v.id("projects") },
   handler: async (ctx, args) => {
-    const project = await ctx.db.get("projects", args.id);
-    if (!project || project.owner !== ctx.actor?.id) return null;
-    const row = await ctx.db.query("counters").withIndex("by_key", (q) => q.eq("key", `tasks:${args.id}`)).first();
-    return row?.value ?? 0;
+    const project = await ctx.db.get("projects", args.id).unwrapOr(null);
+    if (!project || project.owner !== ctx.actor?.id) return ok(null);
+    const row = await ctx.db.query("counters").withIndex("by_key", (q) => q.eq("key", `tasks:${args.id}`)).first().unwrapOr(null);
+    return ok(row?.value ?? 0);
   },
 });

@@ -1,43 +1,49 @@
-import { AppError, v } from "@pachca/app-sdk/server";
+import { err, ok, v } from "@pachca/app-sdk/server";
 import { internal } from "../_generated/api";
-import { internalAction, internalMutation, internalQuery, mutation } from "../_generated/server";
+import { job, mutation, query } from "../_generated/server";
 
-export const refresh = mutation({
-  docs: "Запускает обновление списка сотрудников из Пачки. Обновляет администратор",
+/** Одна страница за шаг: следующую берёт тот же шаг с новым курсором, поэтому размер пространства не важен. */
+export const refresh = job({
+  docs: "Обновляет список сотрудников из Пачки. Обновляет администратор",
+  type: "action",
   callers: { ui: true },
-  calls: ["employees.page"],
   args: {},
-  handler: async (ctx): Promise<void> => {
+  returns: v.null(),
+  handler: (ctx) => {
     if (ctx.actor?.role !== "owner" && ctx.actor?.role !== "admin") {
-      throw new AppError("Список обновляет администратор пространства", { code: "forbidden", status: 403 });
+      return err({ code: "forbidden", status: 403, message: "Список обновляет администратор пространства" });
     }
-    await ctx.scheduler.runAfter(0, internal.employees.page, {});
+    return ctx.job.next("page", {});
+  },
+  steps: {
+    page: {
+      docs: "Сохраняет одну страницу сотрудников",
+      type: "action",
+      pachca: { bot: ["users:read"] },
+      calls: [internal.employees.save],
+      args: { cursor: v.optional(v.string()) },
+      handler: async (ctx, { cursor }) => {
+        const listUsersResult = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
+        if (listUsersResult.isErr()) return err(listUsersResult.error);
+        const { data, meta } = listUsersResult.value;
+        const runMutationResult = await ctx.runMutation(internal.employees.save, {
+          people: data
+            .filter((u) => !u.bot)
+            .map((u) => ({
+              user: String(u.id),
+              name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.nickname,
+              title: u.title ?? undefined,
+              department: u.department ?? undefined,
+            })),
+        });
+        if (runMutationResult.isErr()) return err(runMutationResult.error);
+        return meta.paginate.hasNext ? ctx.job.next("page", { cursor: meta.paginate.nextPage }) : ok(null);
+      },
+    },
   },
 });
 
-/** Одна страница за запуск: следующую берёт следующее задание, поэтому размер пространства не важен. */
-export const page = internalAction({
-  docs: "Сохраняет одну страницу сотрудников из Пачки и ставит задание на следующую",
-  pachca: { bot: ["users:read"] },
-  calls: ["employees.save", "employees.page"],
-  args: { cursor: v.optional(v.string()) },
-  handler: async (ctx, { cursor }): Promise<void> => {
-    const { data, meta } = await ctx.pachca.bot.users.listUsers({ query: { limit: 50, cursor } });
-    await ctx.runMutation(internal.employees.save, {
-      people: data
-        .filter((u) => !u.bot)
-        .map((u) => ({
-          user: String(u.id),
-          name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.nickname,
-          title: u.title ?? undefined,
-          department: u.department ?? undefined,
-        })),
-    });
-    if (meta.paginate.hasNext) await ctx.scheduler.runAfter(0, internal.employees.page, { cursor: meta.paginate.nextPage });
-  },
-});
-
-export const save = internalMutation({
+export const save = mutation({
   docs: "Сохраняет сотрудников: новых добавляет, у знакомых обновляет имя, должность и отдел",
   db: { write: ["employees"] },
   args: {
@@ -45,21 +51,24 @@ export const save = internalMutation({
   },
   handler: async (ctx, { people }) => {
     for (const person of people) {
-      const row = await ctx.db.query("employees").withIndex("by_user", (q) => q.eq("user", person.user)).first();
+      const row = await ctx.db.query("employees").withIndex("by_user", (q) => q.eq("user", person.user)).first().unwrapOr(null);
       if (!row) {
-        await ctx.db.insert("employees", person);
+        const insertResult = await ctx.db.insert("employees", person);
+        if (insertResult.isErr()) return err(insertResult.error);
       } else if (row.name !== person.name || row.title !== person.title || row.department !== person.department) {
-        await ctx.db.patch("employees", row._id, {
+        const patchResult = await ctx.db.patch("employees", row._id, {
           name: person.name,
           title: person.title ?? null,
           department: person.department ?? null,
         });
+        if (patchResult.isErr()) return err(patchResult.error);
       }
     }
+    return ok();
   },
 });
 
-export const all = internalQuery({
+export const all = query({
   docs: "Все сохранённые сотрудники, до 5000",
   db: { read: ["employees"] },
   args: {},

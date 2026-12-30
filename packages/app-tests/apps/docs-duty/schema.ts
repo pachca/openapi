@@ -43,7 +43,6 @@ export default defineSchema({
     takenBy: v.optional(v.string()),
     takenAt: v.optional(v.number()),
     escalatedAt: v.optional(v.number()),
-    job: v.optional(v.id("_scheduled")), // передача резерву через 15 минут
+    transfer: v.optional(v.string()), // расписание, которое передаст вызов резерву через 15 минут
   }).index("by_team", ["team"]),
-  reminders: defineTable({ job: v.optional(v.id("_scheduled")) }), // строка есть, пока идут напоминания
 });

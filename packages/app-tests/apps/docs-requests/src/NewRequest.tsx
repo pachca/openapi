@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { createContext, useContext, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@pachca/app-react";
@@ -41,14 +42,16 @@ export const NewRequestContext = createContext<(draft?: Draft) => void>(() => {}
 /** Открыть окно новой заявки с любого экрана: пустое или с полями прежней заявки. */
 export const useNewRequest = () => useContext(NewRequestContext);
 
-type Type = NonNullable<ReturnType<typeof useQuery<typeof api.types.list>>>[number];
+type Type = NonNullable<(typeof api.types.list)["_return"]>[number];
 
 /** После отправки заявка открывается панелью: сотрудник сразу видит, у кого она. */
 function useSubmit(onClose: () => void) {
   const create = useMutation(api.requests.create);
   const navigate = useNavigate();
   return async (args: Parameters<typeof create>[0]) => {
-    const id = await create(args);
+    const idResult = await create(args);
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
     onClose();
     toast("Заявка отправлена на согласование", { tone: "success" });
     await navigate({ to: "/requests/$id", params: { id: String(id) } });
@@ -82,10 +85,14 @@ function TypedForm({ type, draft, onClose }: { type: Type; draft: Draft; onClose
 
 /** Своя заявка: сотрудник сам пишет, что согласовать, и называет согласующих. */
 function CustomForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
-  const me = useQuery(api.people.me);
-  const people = useQuery(api.people.list);
+  const meResult = useQuery(api.people.me);
+  const peopleResult = useQuery(api.people.list);
   const submit = useSubmit(onClose);
   const form = useForm({ title: draft.title ?? "", text: draft.text ?? "", approvers: [] as string[], mode: "chain" });
+  if (meResult && meResult.isErr()) return <ErrorScreen error={meResult.error} />;
+  const me = meResult?.value;
+  if (peopleResult && peopleResult.isErr()) return <ErrorScreen error={peopleResult.error} />;
+  const people = peopleResult?.value;
   const { title, text, approvers, mode } = form.values;
 
   return (
@@ -111,9 +118,13 @@ function CustomForm({ draft, onClose }: { draft: Draft; onClose: () => void }) {
 }
 
 export function NewRequest({ draft, onClose }: { draft: Draft; onClose: () => void }) {
-  const types = useQuery(api.types.list, {});
-  const settings = useQuery(api.settings.get);
+  const typesResult = useQuery(api.types.list, {});
+  const settingsResult = useQuery(api.settings.get);
+  const types = typesResult?.isOk() ? typesResult.value : undefined;
+  const settings = settingsResult?.isOk() ? settingsResult.value : undefined;
   const [picked, setPicked] = useState<Id<"types"> | "custom" | undefined>(draft.custom ? "custom" : draft.type);
+  if (settingsResult && settingsResult.isErr()) return <ErrorScreen error={settingsResult.error} />;
+  if (typesResult && typesResult.isErr()) return <ErrorScreen error={typesResult.error} />;
 
   if (types === undefined || settings === undefined) {
     return (

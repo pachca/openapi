@@ -13,7 +13,7 @@ export function SearchScreen() {
   return (
     <>
       <Card>
-        <Form submit="Найти" onSubmit={async () => setItems(await search(form.values))}>
+        <Form submit="Найти" onSubmit={() => search(form.values).map(setItems)}>
           <Input label="Название товара" hideLabel placeholder="Название товара" required {...form.field("text")} />
         </Form>
       </Card>

@@ -31,12 +31,16 @@ export function UploadDialog({ onClose }: { onClose: () => void }) {
 
   // Отказ покажет окно строкой над кнопкой. Файл, импортированный не до конца, останется в «Файлах», его можно удалить и загрузить снова
   const upload = async () => {
-    const id = await start({ name: file!.name, rows: rows.length });
+    const idResult = await start({ name: file!.name, rows: rows.length });
+    if (idResult.isErr()) return idResult;
+    const id = idResult.value;
     for (let i = 0; i < rows.length; i += PORTION) {
-      await add({ upload: id, rows: rows.slice(i, i + PORTION) });
+      const addResult = await add({ upload: id, rows: rows.slice(i, i + PORTION) });
+      if (addResult.isErr()) return addResult;
       setSaved(Math.min(i + PORTION, rows.length));
     }
-    await finish({ upload: id });
+    const finishResult = await finish({ upload: id });
+    if (finishResult.isErr()) return finishResult;
     await navigate({ to: "/summary", search: { file: id } });
   };
 

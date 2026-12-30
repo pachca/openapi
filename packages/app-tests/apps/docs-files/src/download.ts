@@ -2,7 +2,9 @@ import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 
 export async function download(id: Id<"documents">) {
-  const url = await pachca.query(api.documents.downloadUrl, { id });
+  const urlResult = await pachca.query(api.documents.downloadUrl, { id });
+  if (urlResult.isErr()) return urlResult;
+  const url = urlResult.value;
   return pachca.download(url);
 }
 

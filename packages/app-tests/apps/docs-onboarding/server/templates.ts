@@ -1,4 +1,4 @@
-import { AppError, v, type Id } from "@pachca/app-sdk/server";
+import { type Result, type AppFailure, err, ok, v, type Id } from "@pachca/app-sdk/server";
 import { mutation, query, type Ctx } from "../_generated/server";
 import { LIMITS, STAGES } from "../shared/plans";
 import { employee } from "./lib/access";
@@ -6,25 +6,27 @@ import { hr } from "./newcomers";
 
 type Steps = Ctx<{ db: { read: ["steps"] } }>;
 
-const stepsOf = (ctx: Steps, template: Id<"templates">) => ctx.db.query("steps").withIndex("by_template", (q) => q.eq("template", template)).take(LIMITS.steps);
+const stepsOf = (ctx: Steps, template: Id<"templates">) => ctx.db.query("steps").withIndex("by_template", (q) => q.eq("template", template)).take(LIMITS.steps).unwrapOr([]);
 
-function checkedTitle(raw: string): string {
+function checkedTitle(raw: string): Result<string, AppFailure> {
   const title = raw.trim();
-  if (!title || title.length > LIMITS.title) throw new AppError(`Название от 1 до ${LIMITS.title} символов`, { code: "bad_title" });
-  return title;
+  if (!title || title.length > LIMITS.title) return err({ code: "bad_title", message: `Название от 1 до ${LIMITS.title} символов` });
+  return ok(title);
 }
 
 /** Поля шага из формы: общие для нового и изменённого. */
 const fields = { stage: v.string(), title: v.string(), minutes: v.number(), text: v.string() };
 
 function checkedStep(args: { stage: string; title: string; minutes: number; text: string }) {
-  if (!Object.hasOwn(STAGES, args.stage)) throw new AppError("Выберите этап", { code: "bad_stage" });
+  if (!Object.hasOwn(STAGES, args.stage)) return err({ code: "bad_stage", message: "Выберите этап" });
   if (!Number.isInteger(args.minutes) || args.minutes < 5 || args.minutes > LIMITS.minutes) {
-    throw new AppError(`Длительность от 5 до ${LIMITS.minutes} минут`, { code: "bad_minutes" });
+    return err({ code: "bad_minutes", message: `Длительность от 5 до ${LIMITS.minutes} минут` });
   }
   const text = args.text.trim();
-  if (text.length > LIMITS.text) throw new AppError(`Описание до ${LIMITS.text} символов`, { code: "bad_text" });
-  return { stage: args.stage, title: checkedTitle(args.title), minutes: args.minutes, text };
+  if (text.length > LIMITS.text) return err({ code: "bad_text", message: `Описание до ${LIMITS.text} символов` });
+  const checkedTitleResult = checkedTitle(args.title);
+  if (checkedTitleResult.isErr()) return err(checkedTitleResult.error);
+  return ok({ stage: args.stage, title: checkedTitleResult.value, minutes: args.minutes, text });
 }
 
 export const list = query({
@@ -34,14 +36,15 @@ export const list = query({
   db: { read: ["templates", "steps"] },
   args: {},
   handler: async (ctx) => {
-    employee(ctx.actor);
-    const templates = await ctx.db.query("templates").take(LIMITS.templates);
-    return Promise.all(
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const templates = await ctx.db.query("templates").take(LIMITS.templates).unwrapOr([]);
+    return ok(await Promise.all(
       templates.map(async (t) => {
         const steps = await stepsOf(ctx, t._id);
         return { id: t._id, title: t.title, steps: steps.length, minutes: steps.reduce((sum, s) => sum + s.minutes, 0) };
       })
-    );
+    ));
   },
 });
 
@@ -52,9 +55,10 @@ export const get = query({
   db: { read: ["templates", "steps"] },
   args: { id: v.id("templates") },
   handler: async (ctx, { id }) => {
-    employee(ctx.actor);
-    const template = await ctx.db.get("templates", id);
-    return template && { ...template, steps: await stepsOf(ctx, id) };
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const template = await ctx.db.get("templates", id).unwrapOr(null);
+    return ok(template && { ...template, steps: await stepsOf(ctx, id) });
   },
 });
 
@@ -65,11 +69,14 @@ export const create = mutation({
   db: { write: ["templates"] },
   args: { title: v.string() },
   handler: async (ctx, { title }) => {
-    employee(ctx.actor);
-    if ((await ctx.db.query("templates").take(LIMITS.templates)).length >= LIMITS.templates) {
-      throw new AppError(`Шаблонов не больше ${LIMITS.templates}`, { code: "too_many", status: 409 });
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if ((await ctx.db.query("templates").take(LIMITS.templates).unwrapOr([])).length >= LIMITS.templates) {
+      return err({ code: "too_many", status: 409, message: `Шаблонов не больше ${LIMITS.templates}` });
     }
-    return ctx.db.insert("templates", { title: checkedTitle(title) });
+    const checkedTitleResult = checkedTitle(title);
+    if (checkedTitleResult.isErr()) return err(checkedTitleResult.error);
+    return ctx.db.insert("templates", { title: checkedTitleResult.value });
   },
 });
 
@@ -79,10 +86,15 @@ export const rename = mutation({
   audiences: [hr],
   db: { write: ["templates"] },
   args: { id: v.id("templates"), title: v.string() },
-  handler: async (ctx, { id, title }): Promise<void> => {
-    employee(ctx.actor);
-    if (!(await ctx.db.get("templates", id))) throw new AppError("Шаблон удалили", { code: "not_found", status: 404 });
-    await ctx.db.patch("templates", id, { title: checkedTitle(title) });
+  handler: async (ctx, { id, title }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (!(await ctx.db.get("templates", id).unwrapOr(null))) return err({ code: "not_found", status: 404, message: "Шаблон удалили" });
+    const checkedTitleResult = checkedTitle(title);
+    if (checkedTitleResult.isErr()) return err(checkedTitleResult.error);
+    const patchResult = await ctx.db.patch("templates", id, { title: checkedTitleResult.value });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -93,10 +105,18 @@ export const remove = mutation({
   audiences: [hr],
   db: { write: ["templates", "steps"] },
   args: { id: v.id("templates") },
-  handler: async (ctx, { id }): Promise<void> => {
-    employee(ctx.actor);
-    for (const step of await stepsOf(ctx, id)) await ctx.db.delete("steps", step._id);
-    if (await ctx.db.get("templates", id)) await ctx.db.delete("templates", id);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    for (const step of await stepsOf(ctx, id)) {
+      const deleteResult = await ctx.db.delete("steps", step._id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    if (await ctx.db.get("templates", id).unwrapOr(null)) {
+      const deleteResult2 = await ctx.db.delete("templates", id);
+      if (deleteResult2.isErr()) return err(deleteResult2.error);
+    }
+    return ok();
   },
 });
 
@@ -106,12 +126,17 @@ export const addStep = mutation({
   audiences: [hr],
   db: { write: ["steps"] },
   args: { template: v.id("templates"), ...fields },
-  handler: async (ctx, { template, ...args }): Promise<void> => {
-    employee(ctx.actor);
-    const step = checkedStep(args);
+  handler: async (ctx, { template, ...args }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const stepResult = checkedStep(args);
+    if (stepResult.isErr()) return err(stepResult.error);
+    const step = stepResult.value;
     const steps = await stepsOf(ctx, template);
-    if (steps.length >= LIMITS.steps) throw new AppError(`В шаблоне не больше ${LIMITS.steps} шагов`, { code: "too_many", status: 409 });
-    await ctx.db.insert("steps", { ...step, template, order: (steps.at(-1)?.order ?? 0) + 1 });
+    if (steps.length >= LIMITS.steps) return err({ code: "too_many", status: 409, message: `В шаблоне не больше ${LIMITS.steps} шагов` });
+    const insertResult = await ctx.db.insert("steps", { ...step, template, order: (steps.at(-1)?.order ?? 0) + 1 });
+    if (insertResult.isErr()) return err(insertResult.error);
+    return ok();
   },
 });
 
@@ -121,13 +146,18 @@ export const updateStep = mutation({
   audiences: [hr],
   db: { write: ["steps"] },
   args: { id: v.id("steps"), ...fields },
-  handler: async (ctx, { id, ...args }): Promise<void> => {
-    employee(ctx.actor);
-    const changed = checkedStep(args);
-    const step = await ctx.db.get("steps", id);
-    if (!step) throw new AppError("Шаг удалили", { code: "not_found", status: 404 });
+  handler: async (ctx, { id, ...args }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const changedResult = checkedStep(args);
+    if (changedResult.isErr()) return err(changedResult.error);
+    const changed = changedResult.value;
+    const step = await ctx.db.get("steps", id).unwrapOr(null);
+    if (!step) return err({ code: "not_found", status: 404, message: "Шаг удалили" });
     const last = step.stage === changed.stage ? undefined : (await stepsOf(ctx, step.template)).at(-1);
-    await ctx.db.patch("steps", id, { ...changed, ...(last && { order: last.order + 1 }) });
+    const patchResult = await ctx.db.patch("steps", id, { ...changed, ...(last && { order: last.order + 1 }) });
+    if (patchResult.isErr()) return err(patchResult.error);
+    return ok();
   },
 });
 
@@ -138,15 +168,19 @@ export const moveStep = mutation({
   audiences: [hr],
   db: { write: ["steps"] },
   args: { id: v.id("steps"), up: v.boolean() },
-  handler: async (ctx, { id, up }): Promise<void> => {
-    employee(ctx.actor);
-    const step = await ctx.db.get("steps", id);
-    if (!step) throw new AppError("Шаг удалили", { code: "not_found", status: 404 });
+  handler: async (ctx, { id, up }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    const step = await ctx.db.get("steps", id).unwrapOr(null);
+    if (!step) return err({ code: "not_found", status: 404, message: "Шаг удалили" });
     const stage = (await stepsOf(ctx, step.template)).filter((s) => s.stage === step.stage);
     const other = stage[stage.findIndex((s) => s._id === id) + (up ? -1 : 1)];
-    if (!other) return;
-    await ctx.db.patch("steps", id, { order: other.order });
-    await ctx.db.patch("steps", other._id, { order: step.order });
+    if (!other) return ok();
+    const patchResult = await ctx.db.patch("steps", id, { order: other.order });
+    if (patchResult.isErr()) return err(patchResult.error);
+    const patchResult2 = await ctx.db.patch("steps", other._id, { order: step.order });
+    if (patchResult2.isErr()) return err(patchResult2.error);
+    return ok();
   },
 });
 
@@ -156,8 +190,13 @@ export const removeStep = mutation({
   audiences: [hr],
   db: { write: ["steps"] },
   args: { id: v.id("steps") },
-  handler: async (ctx, { id }): Promise<void> => {
-    employee(ctx.actor);
-    if (await ctx.db.get("steps", id)) await ctx.db.delete("steps", id);
+  handler: async (ctx, { id }): Promise<Result<null, AppFailure>> => {
+    const employeeResult = employee(ctx.actor);
+    if (employeeResult.isErr()) return err(employeeResult.error);
+    if (await ctx.db.get("steps", id).unwrapOr(null)) {
+      const deleteResult = await ctx.db.delete("steps", id);
+      if (deleteResult.isErr()) return err(deleteResult.error);
+    }
+    return ok();
   },
 });

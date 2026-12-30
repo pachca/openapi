@@ -1,3 +1,4 @@
+import { ErrorScreen } from "@pachca/app-react/ui";
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
 import {
@@ -35,7 +36,7 @@ import { deadline, moment, term, useNow } from "../time";
 import { Deadline } from "./Deadline";
 import { Share } from "./Share";
 
-type Data = NonNullable<ReturnType<typeof useQuery<typeof api.polls.get>>>;
+type Data = NonNullable<(typeof api.polls.get)["_return"]>;
 type View = "answers" | "tags" | "days";
 
 const votes = (n: number) => count(n, "голос", "голоса", "голосов");
@@ -164,7 +165,7 @@ function Votes({ poll, names }: { poll: Data; names: string[] }) {
 export function PollScreen() {
   const id = Number(useParams({ from: "/polls/$id" }).id) as Id<"polls">;
   const { created } = useSearch({ from: "/polls/$id" });
-  const poll = useQuery(api.polls.get, { id });
+  const pollResult = useQuery(api.polls.get, { id });
   const vote = useMutation(api.polls.vote);
   const addOption = useMutation(api.polls.addOption);
   const remind = useMutation(api.remind.remind);
@@ -175,6 +176,8 @@ export function PollScreen() {
   const [sharing, setSharing] = useState(false);
   const [timing, setTiming] = useState(false);
 
+  if (pollResult && pollResult.isErr()) return <ErrorScreen error={pollResult.error} />;
+  const poll = pollResult?.value;
   if (poll === undefined) {
     return (
       <Page title="Опрос" back={<Link to="/" />}>
@@ -210,7 +213,7 @@ export function PollScreen() {
     if (!(await confirm(question))) return;
     if (action === "close") return close({ id });
     await navigate({ to: "/" });
-    await remove({ id });
+    return remove({ id });
   };
   const closeShare = () => {
     setSharing(false);
@@ -253,7 +256,9 @@ export function PollScreen() {
             wide
             disabled={reminded}
             onClick={async () => {
-              const count = await remind({ id });
+              const countResult = await remind({ id });
+              if (countResult.isErr()) return countResult;
+              const count = countResult.value;
               toast(count ? `Напоминание отправлено: ${count}` : "Все уже ответили", { tone: "success" });
             }}
           >

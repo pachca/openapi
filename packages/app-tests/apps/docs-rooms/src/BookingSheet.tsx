@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@pachca/app-react";
-import { Button, confirm, Empty, Facts, Form, Loading, Menu, Person, Sheet, Stack, useForm } from "@pachca/app-react/ui";
+import { ErrorScreen, Button, confirm, Empty, Facts, Form, Loading, Menu, Person, Sheet, Stack, useForm } from "@pachca/app-react/ui";
 import type { Id } from "@pachca/app-sdk";
 import { api } from "../_generated/api";
 import { argsOf, blank, BookingFields } from "./BookingForm";
@@ -8,13 +8,17 @@ import { dayName } from "./text";
 
 /** Бронь в панели поверх календаря или списка встреч: у неё свой адрес, по нему ведёт кнопка в напоминании бота. */
 export function BookingSheet({ id, onClose }: { id: Id<"bookings">; onClose: () => void }) {
-  const booking = useQuery(api.bookings.get, { id });
-  const places = useQuery(api.offices.list);
+  const bookingResult = useQuery(api.bookings.get, { id });
+  const placesResult = useQuery(api.offices.list);
   const update = useMutation(api.bookings.update);
   const cancel = useMutation(api.bookings.cancel);
   const [editing, setEditing] = useState(false);
   const form = useForm(blank({}));
 
+  if (bookingResult && bookingResult.isErr()) return <ErrorScreen error={bookingResult.error} />;
+  const booking = bookingResult?.value;
+  if (placesResult && placesResult.isErr()) return <ErrorScreen error={placesResult.error} />;
+  const places = placesResult?.value;
   if (booking === undefined) {
     return (
       <Sheet title="Бронь" onClose={onClose}>
@@ -39,7 +43,8 @@ export function BookingSheet({ id, onClose }: { id: Id<"bookings">; onClose: () 
   const drop = async () => {
     const text = `Встреча «${title}» пропадёт из календаря, и бот не напомнит о ней участникам. Действие нельзя отменить.`;
     if (!(await confirm({ title: "Отмена брони", text, confirm: "Отменить бронь", cancel: "Оставить", danger: true }))) return;
-    await cancel({ id });
+    const cancelResult = await cancel({ id });
+    if (cancelResult.isErr()) return cancelResult;
     onClose();
   };
 

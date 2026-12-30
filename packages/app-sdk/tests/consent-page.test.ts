@@ -109,18 +109,18 @@ test('условие события словами: кнопка, форма и 
   expect([
     { event: 'button.click', data: 'join' }, { event: 'button.click' }, { event: 'view.submit', callback_id: 'vacation' }, { event: 'view.submit' },
     { event: 'message.new', addressing: ['direct', 'mention', 'reply'] }, { event: 'message.new', addressing: ['none'] },
-    { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, { event: 'message.new' },
+    { event: 'message.new', addressing: ['direct', 'mention', 'none', 'reply'] }, { event: 'message.new' }, { event: 'video_call.started' },
   ].map(matchText)).toEqual([
     'кнопка "join"', 'любая кнопка', 'форма "vacation"', 'любая форма',
-    'сообщения лично боту, с упоминанием бота, в ответ боту', 'сообщения остальные', 'все сообщения', 'все сообщения',
+    'сообщения лично боту, с упоминанием бота, в ответ боту', 'сообщения остальные', 'все сообщения', 'все сообщения', 'начало видеозвонка',
   ]);
 });
 
 test('исполнитель события: сотрудник только у прямого обращения', () => {
   expect([
     { event: 'button.click' }, { event: 'view.submit', callback_id: 'vacation' }, { event: 'message.new', addressing: ['direct', 'reply'] },
-    { event: 'message.new', addressing: ['direct', 'none'] }, { event: 'message.new' },
-  ].map(eventActor)).toEqual(['сотрудник', 'сотрудник', 'сотрудник', 'бот приложения', 'бот приложения']);
+    { event: 'message.new', addressing: ['direct', 'none'] }, { event: 'message.new' }, { event: 'video_call.started' },
+  ].map(eventActor)).toEqual(['сотрудник', 'сотрудник', 'сотрудник', 'бот приложения', 'бот приложения', 'бот приложения']);
   expect(rightsRows({ callers: ['event:message.new', 'cron'] }, { event: 'message.new', addressing: ['none'] })).toEqual([
     ['условие', 'сообщения остальные'], ['исполнитель', 'бот приложения'], ['запускает', 'событие message.new, расписание из кода'],
   ]);

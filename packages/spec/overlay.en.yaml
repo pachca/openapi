@@ -154,6 +154,30 @@ actions:
         Creates a new video call link on behalf of the token owner. The link is independent of any chat. Creating the link does not start the call.
 
         By default, only workspace members can join. To allow external guests, pass `external_guests_allowed: true`. If the workspace settings prohibit external guests, such a request returns `403`.
+  - target: $.paths['/video_rooms/{video_room_id}/recording'].post
+    update:
+      description: |-
+        Start a video call recording
+
+        Starts recording an ongoing video call on behalf of the token owner. You do not have to join the call, access to its chat is enough. For a call in a thread, a bot only needs to be a member of the chat the thread belongs to.
+
+        To record calls automatically, call this method when you receive the `video_call_started` [webhook](/guides/webhook/events): the call ID comes in its `video_room_id` field. The `video_call_recording_ready` event tells you when the file is ready.
+
+        A call has one recording at a time: if a recording is in progress or still stopping, the method returns `409` with the `already_exists` code. If the call has not started or has already ended, it returns `422`. If the call moderator has restricted recording or the token owner has no access to the chat, it returns `403`.
+  - target: $.paths['/video_rooms/{video_room_id}/recording'].post.parameters[?(@.name=='video_room_id')]
+    update:
+      description: Video call ID. Comes in the `video_room_id` field of the video call webhook
+  - target: $.paths['/video_rooms/{video_room_id}/recording'].delete
+    update:
+      description: |-
+        Stop a video call recording
+
+        Stops the current recording of a video call, the call itself continues. You can also stop a recording started by another participant.
+
+        The file is not available immediately: the recording is processed, and the `video_call_recording_ready` event tells you when it is ready. If there is no recording in progress, the method returns `404`.
+  - target: $.paths['/video_rooms/{video_room_id}/recording'].delete.parameters[?(@.name=='video_room_id')]
+    update:
+      description: Video call ID. Comes in the `video_room_id` field of the video call webhook
   - target: $.paths['/chats'].post
     update:
       description: |-
@@ -4106,6 +4130,7 @@ actions:
         chats_archive: Archive and unarchive chats
         chats_leave: Leave chats
         video_room_links_create: Create video call links with the option to invite external guests
+        video_calls_record: Manage video call recording
         chat_members_read: View chat members
         chat_members_write: Add, update, and remove chat members
         chat_exports_read: Download chat exports
@@ -6836,7 +6861,7 @@ actions:
       description: "Which Pachca events the handler gets. Without `data` it gets every button click, without `callback_id` every form."
   - target: $.components.schemas.AppEntryMatch.properties.event
     update:
-      description: "Event: `message.new` (a new message), `button.click` (a button click) or `view.submit` (a form submission)"
+      description: "Event: `message.new` (a new message), `button.click` (a button click), `view.submit` (a form submission) or `video_call.started` (a video call has started)"
   - target: $.components.schemas.AppEntryMatch.properties.data
     update:
       description: "The `data` value of the clicked button"

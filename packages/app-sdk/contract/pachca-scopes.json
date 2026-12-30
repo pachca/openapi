@@ -339,6 +339,18 @@
    "scope": "video_room_links:create"
   },
   {
+   "name": "chats.stopVideoCallRecording",
+   "method": "DELETE",
+   "path": "/video_rooms/{video_room_id}/recording",
+   "scope": "video_calls:record"
+  },
+  {
+   "name": "chats.startVideoCallRecording",
+   "method": "POST",
+   "path": "/video_rooms/{video_room_id}/recording",
+   "scope": "video_calls:record"
+  },
+  {
    "name": "views.submitViewResponse",
    "method": "POST",
    "path": "/views/{view_id}/submit_response",
@@ -418,6 +430,7 @@
   "users:delete": false,
   "users:read": true,
   "users:update": false,
+  "video_calls:record": true,
   "video_room_links:create": true,
   "views:write": true,
   "webhooks:events:delete": false,

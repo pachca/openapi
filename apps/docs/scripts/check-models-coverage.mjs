@@ -28,6 +28,8 @@ const HTTP_METHODS = ['get', 'post', 'put', 'delete', 'patch'];
  */
 const ALLOWLIST = new Set([
   // 'METHOD /path', // reason
+  'POST /video_rooms/{video_room_id}/recording', // 204, no data model
+  'DELETE /video_rooms/{video_room_id}/recording', // 204, no data model
 ]);
 
 const openapi = yaml.load(fs.readFileSync(openapiPath, 'utf8'));

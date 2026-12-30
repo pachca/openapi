@@ -390,6 +390,16 @@ const ROUTES: Record<string, Record<string, RouteConfig>> = {
 				{ api: 'external_guests_allowed', n8n: 'externalGuestsAllowed' },
 			],
 		},
+		startVideoCallRecording: {
+			method: 'POST' as IHttpRequestMethods,
+			path: '/video_rooms/{video_room_id}/recording',
+			pathParams: [{ api: 'video_room_id', n8n: 'videoRoomId' }],
+		},
+		stopVideoCallRecording: {
+			method: 'DELETE' as IHttpRequestMethods,
+			path: '/video_rooms/{video_room_id}/recording',
+			pathParams: [{ api: 'video_room_id', n8n: 'videoRoomId' }],
+		},
 		getMembers: {
 			method: 'GET' as IHttpRequestMethods,
 			path: '/chats/{chatId}/members',

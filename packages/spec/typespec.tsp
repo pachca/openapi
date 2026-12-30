@@ -2187,6 +2187,7 @@ model InviteLink {
   chats_archive: "Архивация и разархивация чатов",
   chats_leave: "Выход из чатов",
   video_room_links_create: "Создание ссылок на видеозвонки с возможностью приглашать внешних гостей",
+  video_calls_record: "Управление записью видеозвонков",
   chat_members_read: "Просмотр участников чата",
   chat_members_write: "Добавление, изменение и удаление участников чата",
   chat_exports_read: "Скачивание экспортов чата",
@@ -2250,7 +2251,7 @@ model InviteLink {
 })
 // Скоупы, которые бэкенд выдаёт приложениям (`app: true` в config/oauth_scopes.yml pachca-back). Копию этого списка
 // сверяет spec/lib/oauth_scopes_spec.rb бэкенда: меняйте его там в том же изменении.
-@extension("x-app-scopes", #["chats:read", "chats:create", "chats:update", "chats:mark_unread", "chats:mark_read", "chats:archive", "chats:leave", "video_room_links:create", "search:chats", "chat_members:read", "chat_members:write", "messages:read", "messages:create", "messages:update", "messages:delete", "search:messages", "reactions:read", "reactions:write", "pins:write", "threads:read", "threads:create", "link_previews:write", "users:read", "search:users", "user_status:read", "group_tags:read", "profile:read", "profile_status:read", "profile_status:write", "custom_properties:read", "company:read", "tasks:read", "tasks:create", "tasks:update", "tasks:delete", "files:read", "uploads:write", "views:write"])
+@extension("x-app-scopes", #["chats:read", "chats:create", "chats:update", "chats:mark_unread", "chats:mark_read", "chats:archive", "chats:leave", "video_room_links:create", "video_calls:record", "search:chats", "chat_members:read", "chat_members:write", "messages:read", "messages:create", "messages:update", "messages:delete", "search:messages", "reactions:read", "reactions:write", "pins:write", "threads:read", "threads:create", "link_previews:write", "users:read", "search:users", "user_status:read", "group_tags:read", "profile:read", "profile_status:read", "profile_status:write", "custom_properties:read", "company:read", "tasks:read", "tasks:create", "tasks:update", "tasks:delete", "files:read", "uploads:write", "views:write"])
 @extension("x-scope-roles", #{
   chats_read: #["owner", "admin", "user", "multi_guest", "bot"],
   chats_create: #["owner", "admin", "user", "bot"],
@@ -2260,6 +2261,7 @@ model InviteLink {
   chats_archive: #["owner", "admin", "user", "multi_guest", "bot"],
   chats_leave: #["owner", "admin", "user", "bot"],
   video_room_links_create: #["owner", "admin", "user", "bot"],
+  video_calls_record: #["owner", "admin", "user", "multi_guest", "bot"],
   chat_members_read: #["owner", "admin", "user", "multi_guest", "bot"],
   chat_members_write: #["owner", "admin", "user", "multi_guest", "bot"],
   chat_exports_read: #["owner"],
@@ -2345,6 +2347,9 @@ enum OAuthScope {
 
   @doc("Создание ссылок на видеозвонки с возможностью приглашать внешних гостей")
   video_room_links_create: "video_room_links:create",
+
+  @doc("Управление записью видеозвонков")
+  video_calls_record: "video_calls:record",
 
   @doc("Просмотр участников чата")
   chat_members_read: "chat_members:read",
@@ -7432,6 +7437,84 @@ interface VideoCallOperations {
     @statusCode _: 403;
     @body body: ForbiddenError;
   };
+
+  @extension("x-requirements", #{
+    scope: "video_calls:record",
+  })
+  @doc("""
+Запуск записи видеозвонка
+
+Включает запись идущего видеозвонка от имени владельца токена. Участвовать в звонке не нужно, достаточно доступа к чату звонка. Боту для звонка в треде хватает участия в чате, где находится тред.
+
+Чтобы запись включалась сама, вызовите метод по [вебхуку о начале видеозвонка](/guides/webhook/events) `video_call_started`: идентификатор звонка приходит в нём полем `video_room_id`. О готовности файла сообщит событие `video_call_recording_ready`.
+
+Одновременно у звонка бывает одна запись: если она уже идёт или ещё останавливается, метод отвечает `409` с кодом `already_exists`. Если звонок ещё не начался или уже завершился, ответ `422`. Когда запись запретил модератор звонка или чат недоступен владельцу токена, ответ `403`.
+""")
+  @route("/video_rooms/{video_room_id}/recording")
+  @post
+  startVideoCallRecording(
+    @doc("Идентификатор видеозвонка. Приходит в поле `video_room_id` вебхука о видеозвонке")
+    @extension("example", 9012)
+    @path video_room_id: int32
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 409;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 422;
+    @body body: ApiError;
+  };
+
+  @extension("x-requirements", #{
+    scope: "video_calls:record",
+  })
+  @doc("""
+Остановка записи видеозвонка
+
+Останавливает текущую запись видеозвонка, сам звонок продолжается. Остановить можно и запись, которую включил другой участник.
+
+Файл появляется не сразу: запись обрабатывается, и о её готовности сообщит событие `video_call_recording_ready`. Если записи сейчас нет, метод отвечает `404`.
+""")
+  @route("/video_rooms/{video_room_id}/recording")
+  @delete
+  stopVideoCallRecording(
+    @doc("Идентификатор видеозвонка. Приходит в поле `video_room_id` вебхука о видеозвонке")
+    @extension("example", 9012)
+    @path video_room_id: int32
+  ): {
+    @statusCode _: 204;
+  } | {
+    @statusCode _: 400;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 401;
+    @body body: OAuthError;
+  } | {
+    @statusCode _: 402;
+    @body body: ApiError;
+  } | {
+    @statusCode _: 403;
+    @body body: ForbiddenError;
+  } | {
+    @statusCode _: 404;
+    @body body: ApiError;
+  };
 }
 
 @route("/chats")
@@ -12143,7 +12226,7 @@ model AppEntryRights {
 
 @doc("Какие события Пачки получает обработчик. Без `data` он получает все нажатия, без `callback_id` все формы.")
 model AppEntryMatch {
-  @doc("Событие: `message.new` (новое сообщение), `button.click` (нажатие кнопки) или `view.submit` (отправка формы)")
+  @doc("Событие: `message.new` (новое сообщение), `button.click` (нажатие кнопки), `view.submit` (отправка формы) или `video_call.started` (начало видеозвонка)")
   @example("button.click")
   event: string;
 

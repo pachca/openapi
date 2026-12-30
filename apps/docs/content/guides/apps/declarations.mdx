@@ -322,14 +322,14 @@ related:
 
 ## События Пачки
 
-Функция `pachcaEvent({ match: { event: "message.new" }, … })` получает события, которые подходят под `match`. Событий три: `message.new`, `button.click` и `view.submit`. Условие видно в списке прав.
+Функция `pachcaEvent({ match: { event: "message.new" }, … })` получает события, которые подходят под `match`. Событий четыре: `message.new`, `button.click`, `view.submit` и `video_call.started`. Условие видно в списке прав.
 
 <AppRef id="sig:EventMatch" />
 
 <AppRef id="sig:Addressing" />
 
 - У сообщений поле `addressing` обязательно: одно значение или список. Все сообщения это `["direct", "mention", "reply", "none"]`, пустой список `check` не пропустит.
-- Кнопку можно уточнить полем `data`, форму полем `callback_id`. Значения точные, масок нет.
+- Кнопку можно уточнить полем `data`, форму полем `callback_id`. Значения точные, масок нет. У начала звонка уточнений нет.
 - Подходить под событие должна одна функция. Если условия пересекаются, `check` назовёт обе.
 - Права сотрудника есть у кнопки, у формы и у сообщения, где `addressing` составлен только из `direct`, `mention` и `reply`.
 

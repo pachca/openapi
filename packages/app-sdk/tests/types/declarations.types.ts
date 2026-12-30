@@ -117,6 +117,15 @@ export const onAnswer = pachcaEvent({ docs: "Обращение к боту", ma
 } });
 export const onJoin = pachcaEvent({ docs: "Запись на смену", match: { event: "button.click", data: "join" }, handler: async (ctx, event) => success([ctx.actor?.id, event.trigger_id, event.user_id]) });
 export const onForm = pachcaEvent({ docs: "Заявка", match: { event: "view.submit", callback_id: "request" }, pachca: { user: ["messages:create"] }, handler: async (_, event) => success(event.data) });
+export const onCall = pachcaEvent({ docs: "Начало звонка", match: { event: "video_call.started" }, pachca: { bot: ["video_calls:record"] }, handler: async (ctx, event) => {
+  const nobody: null = ctx.actor;
+  await ctx.pachca.bot.chats.startVideoCallRecording({ path: { videoRoomId: event.video_room_id } });
+  return success([nobody, event.owner_id]);
+} });
+// @ts-expect-error начало звонка приходит без сотрудника
+pachcaEvent({ docs: "Начало звонка", match: { event: "video_call.started" }, pachca: { user: ["chats:read"] }, handler: async () => { return success(); } });
+// @ts-expect-error addressing бывает только у сообщений
+pachcaEvent({ docs: "Начало звонка", match: { event: "video_call.started", addressing: ["direct"] }, handler: async () => { return success(); } });
 // @ts-expect-error события других сообщений приходят без сотрудника
 pachcaEvent({ docs: "Все сообщения", match: { event: "message.new", addressing: ["direct", "none"] }, pachca: { user: ["chats:read"] }, handler: async () => { return success(); } });
 // @ts-expect-error неизвестное событие

@@ -64,14 +64,39 @@ export interface ViewSubmitEvent {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * Начало видеозвонка в чате, где есть бот приложения, или в треде этого чата. Включить запись: `chats.startVideoCallRecording`
+ * с `video_room_id` из события, скоуп `video_calls:record`.
+ */
+export interface VideoCallStartedEvent {
+  readonly type: "video_call";
+  readonly event: "started";
+  readonly webhook_timestamp: number;
+  /** Идентификатор звонка. */
+  readonly video_room_id: number;
+  /** Чат, в котором идёт звонок. */
+  readonly chat_id: number;
+  /** Кто начал звонок. */
+  readonly owner_id: number;
+  /** Тред звонка: `id` это сам тред, `chat_id` его чат, `message_id` сообщение, под которым он открыт. */
+  readonly thread: {
+    readonly id: number;
+    readonly chat_id: number;
+    readonly message_id: number | null;
+    readonly message_chat_id: number | null;
+  } | null;
+  readonly started_at: string;
+}
+
 /** Типы событий: имя это `type.event` из тела вебхука Пачки. */
 export interface PachcaEvents {
   "message.new": MessageNewEvent;
   "button.click": ButtonClickEvent;
   "view.submit": ViewSubmitEvent;
+  "video_call.started": VideoCallStartedEvent;
 }
 export type PachcaEventType = keyof PachcaEvents;
-export const EVENTS = ["message.new", "button.click", "view.submit"] as const satisfies readonly PachcaEventType[];
+export const EVENTS = ["message.new", "button.click", "view.submit", "video_call.started"] as const satisfies readonly PachcaEventType[];
 
 /**
  * Кому адресовано сообщение: `direct` личный диалог с ботом, `mention` упоминание бота, `reply` ответ на его сообщение, `none`
@@ -89,7 +114,8 @@ export const ADDRESSINGS = ["direct", "mention", "none", "reply"] as const satis
 export type EventMatch =
   | { readonly event: "message.new"; readonly addressing: Addressing | readonly [Addressing, ...Addressing[]]; readonly data?: never; readonly callback_id?: never }
   | { readonly event: "button.click"; readonly data?: string; readonly addressing?: never; readonly callback_id?: never }
-  | { readonly event: "view.submit"; readonly callback_id?: string; readonly addressing?: never; readonly data?: never };
+  | { readonly event: "view.submit"; readonly callback_id?: string; readonly addressing?: never; readonly data?: never }
+  | { readonly event: "video_call.started"; readonly addressing?: never; readonly data?: never; readonly callback_id?: never };
 
 /** Сотрудник обратился сам: нажал кнопку, отправил форму, написал боту, упомянул его или ответил ему. */
 export type IsDirect<M> = M extends { readonly event: "button.click" | "view.submit" }

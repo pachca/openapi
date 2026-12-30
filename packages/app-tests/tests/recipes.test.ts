@@ -533,3 +533,15 @@ describe('рассылка с согласованием', () => {
     expect(states()).toEqual({ sent: list.length });
   });
 });
+
+test('свободная переговорная: safeTry возвращает первый отказ, map отличает занятую от свободной', async () => {
+  const rooms = copy('docs-errors', 'recipes-rooms');
+  await build(rooms, { skipCheck: true, log: () => {} });
+  const app = await memory(rooms);
+  const check = (room: string, slot: string) => app.call('rooms.available', { room, slot }, maria);
+  await expect(check(' ', '')).rejects.toMatchObject({ code: 'required', message: 'Выберите переговорную' });
+  await expect(check('Лес', '')).rejects.toMatchObject({ code: 'required', message: 'Выберите время' });
+  expect(await check('Лес', '11:00')).toBe(true);
+  await app.call('bookings.book', { room: 'Лес', slot: '11:00' }, timur);
+  expect(await check(' Лес ', '11:00')).toBe(false);
+});

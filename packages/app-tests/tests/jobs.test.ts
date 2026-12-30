@@ -102,3 +102,35 @@ test('утренняя сводка: отказ 429 посреди порции 
   await app.pass(2 * 60_000);
   expect(sent).toEqual(users);
 });
+
+test('остатки: отказ по артикулу сохраняет остальные ответы, повторы пропускаются', async () => {
+  const seen: string[] = [];
+  const app = await memory(jobs, {
+    fetch: async (url) => {
+      const sku = url.split('/').pop()!;
+      seen.push(sku);
+      if (sku === 'B') return new Response(null, { status: 404 });
+      if (sku === 'C') return new Response('сломанный JSON');
+      if (sku === 'D') return Response.json(-1);
+      return Response.json(sku === 'A' ? 0 : 7);
+    },
+  });
+  await app.call('stock.checkStock', { skus: ['A', 'B', 'C', 'D', 'A', 'E'] }, { id: '7' });
+  await app.pass(1000);
+  expect(seen).toEqual(['A', 'B', 'C', 'D', 'E']);
+  const run = app.rows('_scheduled')[0]!;
+  expect(run.state).toBe('success');
+  expect(JSON.parse(run.result)).toEqual({
+    items: [{ sku: 'A', count: 0 }, { sku: 'E', count: 7 }],
+    failures: [{ sku: 'B', code: 'http_404' }, { sku: 'C', code: 'invalid_count' }, { sku: 'D', code: 'invalid_count' }],
+  });
+});
+
+test('остатки: неверный артикул останавливает всю проверку до первого запроса', async () => {
+  const fetch = vi.fn(async () => Response.json(1));
+  const app = await memory(jobs, { fetch });
+  await app.call('stock.checkStock', { skus: ['A', ''] }, { id: '7' });
+  await app.pass(1000);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(app.rows('_scheduled')[0]).toMatchObject({ state: 'failed', errorCode: 'bad_skus' });
+});

@@ -240,6 +240,16 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
 
 ## Функции (`server/<модуль>.ts`)
 
+| Нужно | Выбирайте | Что получит экран |
+| --- | --- | --- |
+| Читать данные приложения, обновлять список | `query` | Данные с подпиской |
+| Проверить и записать данные одной транзакцией без сети | `mutation` | Итог записи |
+| Быстро найти данные во внешнем API, дождаться ответа | `action` | Ответ в том же вызове. При обрыве исход может быть неизвестен |
+| Сделать платёж, пройти несколько шагов, дождаться долгого запроса | `job` | Номер запуска для отслеживания результата |
+| Запустить `job` позже или регулярно | `ctx.schedules.create` | Строковый id расписания. У каждого запуска свой номер |
+
+Расписание задаёт время запуска `job`. Общее расписание приложения объявляйте через `cron` в коде. Из работающего `job` продолжайте тот же запуск через `ctx.job.next` или `ctx.job.call`.
+
 Импорт строителей: `import { query, mutation, action, job } from "../_generated/server"`, ссылок на свои функции:
 `import { internal } from "../_generated/api"` (файлы появляются после `check` или `build`).
 Аргументы описываются через `v` (`import { v } from "@pachca/app-sdk/server"`): `args: { text: v.string(), note: v.optional(v.string()) }`,
@@ -281,10 +291,12 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   У действий, `job` с `type: "action"`, вебхуков и событий `db` нет, с базой они работают через `ctx.runQuery` и `ctx.runMutation`.
 - `files: "read" | "write"`: без поля `ctx.files` нет, у запросов только `"read"`.
 - `pachca: { bot: [...], user: [...], as: { quiz: [...] } }`. `user` бывает там, где есть сотрудник: в `action`, `widget`, `job` и в
-  событиях, где он сам обратился к боту. У запросов и мутаций `pachca` нет. Другой бот пространства это
-  `export const quizBot = bot({ name: "quiz", scopes: ["chats:read"] })` и вызов `ctx.pachca.as(quizBot)`. Подключает его владелец или
-  администратор: `pachca apps set-bot <id> quiz --bot-id <id бота> --scopes '["chats:read"]'`, иначе `check` и `ship` отказывают `bot_not_connected`.
-  Токену для этой команды кроме `apps:write` нужно право `bots:write`: профилем только с `apps:read` и `apps:write` бота не подключить.
+  событиях, где он сам обратился к боту. У запросов и мутаций `pachca` нет.
+- **Существующий бот с вебхуком.** Оставьте адрес вебхука и подписки на события как есть. Приложение получает отдельный токен для исходящих вызовов. Входящие события бота по-прежнему получает его вебхук, в `pachcaEvent` приложения они не дублируются.
+  1. Импортируйте `bot` из `@pachca/app-sdk/server`. Объявите `export const quizBot = bot({ name: "quiz", scopes: ["messages:create"] })`. В функции укажите `pachca: { as: { quiz: ["messages:create"] } }`, вызывайте `ctx.pachca.as(quizBot).messages.createMessage(…)`.
+  2. Возьмите id приложения из `.pachca-app.json`, в том числе если первый `ship` уже вернул `bot_not_connected`. Новое приложение можно создать без версии через `pachca apps create --name "Викторина"`.
+  3. **До загрузки версии** подключите бота под именем `quiz` в настройках приложения на вкладке «Связи» или через `pachca apps set-bot <id приложения> quiz --bot-id <id бота> --scopes '["messages:create"]'`. Нужны права управлять приложением и выпускать токены бота, токену CLI нужны `apps:write` и `bots:write`.
+  4. Запустите `npx pachca-app check` и `npx pachca-app ship`. Для первой загрузки после `pachca apps create` укажите `--app <id>`. При `bot_scope_missing` добавьте недостающие права подключению. Проверьте отправку в чате, куда добавлен бот.
 - `fetch` у действий и фоновых функций: хост без схемы и пути (`"api.example.com"`, `"api.example.com:8443"`), масок нет,
   подключение с ключом или коннектор с входом сотрудника (см. ключи ниже). `ctx.fetch` принимает только адрес `https://<объявленный хост>/…`. Хосты Пачки
   (`pachca.com` и поддомены) закрыты для `fetch`, `connection` и `browser.ts`. Обращайтесь к API через `ctx.pachca`.
@@ -311,6 +323,10 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
   Операции базы, файлов и расписаний, `ctx.fetch`, `ctx.pachca`, вызовы функций и других приложений возвращают `ResultAsync`. Прямой результат можно вернуть как есть.
   Когда он нужен в коде, проверьте `const row = await ctx.db.get("notes", id)`, затем `if (row.isErr()) return err(row.error)`. Документ или `null` в `row.value`.
   Отказ из вспомогательной функции тоже передайте вызывающему. Учитывайте его до изменения состояния экрана или следующего действия.
+- **Рецепты Result.** Импортируйте `Result` и `safeTry` из `@pachca/app-sdk/server`. Для `Result.combine` нужен импорт значения, одного `import type` недостаточно.
+  - Преобразовать успех и передать отказ без изменений — `return ctx.db.get("tasks", id).map(row => row?.text ?? null)`.
+  - Собрать уже вычисленные независимые проверки — `Result.combine([checkRoom(room), checkSlot(slot)])`. Получите значения в том же порядке либо первую ошибку. Обе проверки выполнятся.
+  - Остановиться при первом отказе — `return safeTry(async function* () { const [room, slot] = yield* Result.combine([checkRoom(args.room), checkSlot(args.slot)]); const id = yield* ctx.db.insert("bookings", { room, slot, owner }); return ok(id); })`. Каждое `yield*` извлекает значение или сразу возвращает `err`. Исключения остаются сбоями. Для разных действий при успехе и отказе используйте `await` и `isErr()`.
 - Ограничения по значению (длина, диапазон, набор значений) в типах пока не выразить: проверяйте в обработчике и возвращайте `err({ code, message })`.
 - `query`: только чтение, `ctx.db.query(table).withIndex(name, q => q.eq(field, v)).order("desc").collect()|take(n)|first()`,
   `ctx.db.get(table, id)`. Фронт держит его живым (`useQuery`), платформа перезапускает при изменении данных. `Date.now()` в запросе это
@@ -393,6 +409,11 @@ https://dev.pachca.com/.well-known/skills/pachca-apps-design/SKILL.md (пост�
     },
   });
   ```
+- **Частичный успех в задании.** Например, при проверке остатков передавайте между шагами `remaining`, `items` и `failures`.
+  Шаг `request` берёт один артикул и возвращает `ctx.job.next("collect", { sku, remaining, items, failures, reply: ctx.job.call(http.fetch, { url, timeout: 15_000 }) })`.
+  В `collect` объявите `reply: v.result(v.fetchResponse())`. При `reply.isErr()` сохраните код ошибки рядом с артикулом, при `!reply.value.ok` — статус HTTP. Проверьте тело перед добавлением в `items`.
+  Верните `ctx.job.next("request", { remaining, items, failures })`. Когда список пуст, верните `ok({ items, failures })`. Для повторной проверки возьмите только артикулы из `failures`.
+  Полный пример с правами и типами в https://dev.pachca.com/guides/apps/jobs#chastichnyy-uspeh.
 - Шаги и вложенные задания. У каждого шага свои `docs`, `type`, `args`, права и `handler`, а `callers`, `audiences` и `returns` одни на
   всё задание. `return ctx.job.next("шаг", args, { delay })` переходит к шагу, без `return` ничего не произойдёт. На вход вернуться
   нельзя, а шаг может вернуть сам себя: так читают страницы (`{ cursor }`) и обходят таблицу порциями.

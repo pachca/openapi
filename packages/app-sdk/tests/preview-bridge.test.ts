@@ -1,5 +1,6 @@
 // Подменный window.pachca без DOM: правила вызовов как у клиента Пачки (ключ подписки, слои, отказы, задания, файлы).
 import { describe, expect, test } from "vitest";
+import { anyApi } from "../src/api.ts";
 import type { FunctionRef, OptimisticStore } from "../src/index.ts";
 import { readFileSync } from "node:fs";
 import { createStandIn, FunctionError, outsideAudience, pathSlug, type Kinds, type PreviewEvent } from "../src/preview/bridge.ts";
@@ -7,6 +8,8 @@ import { fail, pending, queued, running } from "../src/preview/index.ts";
 import type { ResultAsync } from "../src/result.ts";
 
 const ref = (name: string) => ({ _name: name }) as unknown as FunctionRef<any, any, any>;
+const api = anyApi as { card: { note: ReturnType<typeof ref> }; notes: { add: ReturnType<typeof ref> } };
+const button = (name: string) => ({ _name: name, fromWidget: true }) as unknown as FunctionRef<"action", unknown, unknown>;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 const KINDS: Kinds = {
@@ -374,6 +377,24 @@ test("имя снимка по адресу", () => {
   expect(pathSlug("/Notes/Мои?tab=2")).toBe("notes");
 });
 
+test("виджет на экране загружается по ссылке из api", async () => {
+  const block = { blocks: [{ type: "text", text: "Созвон" }] };
+  const { pachca } = createStandIn({ data: { card: { note: block } } }, KINDS);
+  expect(await value(pachca.action(api.card.note, { id: 1 }))).toEqual(block);
+});
+
+test("мутация по ссылке из api не проходит через action без нажатия кнопки", async () => {
+  const { p, rows } = stand();
+  expect(await caught(p.action(api.notes.add, { text: "План" }))).toMatchObject({ status: 405, code: "platform_method_not_allowed" });
+  expect(rows).toHaveLength(1);
+});
+
+test("кнопка виджета вызывает мутацию, но не сам виджет", async () => {
+  const { p } = stand();
+  expect(await value(p.action(button("notes.add"), { text: "План" }))).toBe(2);
+  expect(await caught(p.action(button("card.note"), { id: 1 }))).toMatchObject({ status: 405, code: "platform_method_not_allowed" });
+});
+
 test("виджет: ответ своего снимка поверх общих, имя по функции, без примера событие missing и отказ", async () => {
   const events: PreviewEvent[] = [];
   const block = (text: string) => ({ blocks: [{ type: "text", text }] });
@@ -434,8 +455,7 @@ describe("аудитории функций", () => {
 
   test("кнопка виджета зовёт функцию вне аудитории: тот же отказ, что с экрана", async () => {
     const { p, events } = open("outsider");
-    const fromWidget = { _name: "notes.add", fromWidget: true } as unknown as FunctionRef<"action", unknown, unknown>;
-    expect(await caught(p.action(fromWidget, {}))).toMatchObject({ code: "platform_not_in_audience", status: 403 });
+    expect(await caught(p.action(button("notes.add"), {}))).toMatchObject({ code: "platform_not_in_audience", status: 403 });
     expect(await caught(p.action(ref("card.note"), {}))).toMatchObject({ code: "platform_not_in_audience" });
     expect(events.map((e) => e.kind)).toEqual(["audience", "audience"]);
   });

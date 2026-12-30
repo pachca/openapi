@@ -494,7 +494,7 @@ export function createStandIn(preview: AnyPreview | undefined, kinds: Kinds, env
   const call = (method: "mutation" | "action", ref: FunctionRef<Kind, unknown, unknown>, args: unknown, optimistic?: (s: OptimisticStore, a: unknown) => void) =>
     new Promise<unknown>((resolve, reject) => {
       const name = ref._name;
-      const refused = refusal(name, method === "mutation" ? ["mutation", "job"] : (ref as { fromWidget?: true }).fromWidget ? ["mutation", "action", "job"] : ["action", "widget"]);
+      const refused = refusal(name, method === "mutation" ? ["mutation", "job"] : (ref as { fromWidget?: true }).fromWidget === true ? ["mutation", "action", "job"] : ["action", "widget"]);
       let layer: Layer | undefined;
       if (optimistic) {
         layer = { name, apply: (store) => optimistic(store, args) };

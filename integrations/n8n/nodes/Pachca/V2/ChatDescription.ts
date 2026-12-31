@@ -64,6 +64,16 @@ export const chatOperations: INodeProperties[] = [
 				action: 'Request a chat export',
 			},
 			{
+				name: 'Start Video Call Recording',
+				value: 'startVideoCallRecording',
+				action: 'Start a video call recording',
+			},
+			{
+				name: 'Stop Video Call Recording',
+				value: 'stopVideoCallRecording',
+				action: 'Stop a video call recording',
+			},
+			{
 				name: 'Unarchive',
 				value: 'unarchive',
 				action: 'Unarchive a chat',
@@ -704,5 +714,23 @@ export const chatFields: INodeProperties[] = [
 				description: 'Whether to allow people to join without a workspace account',
 			},
 		],
+	},
+	{
+		displayName: 'Video Room ID',
+		name: 'videoRoomId',
+		type: 'number',
+		required: true,
+		default: 0,
+		displayOptions: { show: { resource: ['chat'], operation: ['startVideoCallRecording'] } },
+		description: 'Video call ID. Comes in the `video_room_id` field of the video call webhook.',
+	},
+	{
+		displayName: 'Video Room ID',
+		name: 'videoRoomId',
+		type: 'number',
+		required: true,
+		default: 0,
+		displayOptions: { show: { resource: ['chat'], operation: ['stopVideoCallRecording'] } },
+		description: 'Video call ID. Comes in the `video_room_id` field of the video call webhook.',
 	},
 ];

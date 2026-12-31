@@ -18,6 +18,8 @@ const OPERATION_OVERRIDES: Record<string, string> = {
   // IA renames: дробление тега Common + перенос token-info/unfurl в профильные разделы.
   // URL пиним явно, т.к. от слага зависит и имя CLI-команды.
   'POST /video_room_links': '/api/chats/create-video-room-link',
+  'POST /video_rooms/{video_room_id}/recording': '/api/chats/start-video-call-recording',
+  'DELETE /video_rooms/{video_room_id}/recording': '/api/chats/stop-video-call-recording',
   'POST /chats/exports': '/api/chats/request-export',
   'GET /chats/exports/{id}': '/api/chats/download-export',
   'POST /uploads': '/api/files/uploads',

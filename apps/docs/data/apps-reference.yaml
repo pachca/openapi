@@ -265,6 +265,7 @@ events:
   message.new: Новое сообщение в чате, где есть бот приложения. Сообщения самого бота не приходят
   button.click: Нажатие кнопки под сообщением бота
   view.submit: Отправка формы, которую открыл бот
+  video_call.started: Начало видеозвонка в чате, где есть бот приложения, или в его треде
 
 jobStates:
   pending: Ждёт своего времени или места в очереди
@@ -1172,6 +1173,7 @@ exports:
         MessageNewEvent,
         ButtonClickEvent,
         ViewSubmitEvent,
+        VideoCallStartedEvent,
         PachcaFileInput,
         PachcaDownload,
         PachcaSavedFile,

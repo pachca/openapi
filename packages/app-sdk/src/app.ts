@@ -301,7 +301,9 @@ const noActor = (h: Handler) =>
     ? "у вебхука нет сотрудника, работайте от бота"
     : h.kind === "widget"
       ? "виджет открывается вместе с чатом, это не обращение сотрудника. Создавайте личное расписание из функции, которую вызывает кнопка"
-      : 'событие может быть не обращено к приложению, и сотрудника у него нет. Перечислите в match.addressing только "direct", "mention" и "reply" или работайте от бота';
+      : h.match && h.match.event !== "message.new"
+        ? `у события ${h.match.event} нет сотрудника, работайте от бота`
+        : 'событие может быть не обращено к приложению, и сотрудника у него нет. Перечислите в match.addressing только "direct", "mention" и "reply" или работайте от бота';
 
 function webhookProblems(fn: string, name: string, w: BuiltWebhook): Problem[] {
   const out: Problem[] = [];

@@ -71,6 +71,7 @@ const ADDRESSING_TEXT: Record<string, string> = { direct: 'лично боту',
 export function matchText({ event, data, callback_id, addressing }: EntryMatch): string {
   if (event === 'button.click') return data === undefined ? 'любая кнопка' : `кнопка ${JSON.stringify(data)}`;
   if (event === 'view.submit') return callback_id === undefined ? 'любая форма' : `форма ${JSON.stringify(callback_id)}`;
+  if (event === 'video_call.started') return 'начало видеозвонка';
   // Версии на прежних протоколах приходят без условия
   if (event === 'message.new') return addressing && ADDRESSINGS.some((a) => !addressing.includes(a)) ? `сообщения ${addressing.map((a) => ADDRESSING_TEXT[a] ?? a).join(', ')}` : 'все сообщения';
   return event;

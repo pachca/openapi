@@ -71,6 +71,7 @@ function endpointToOperation(ep: Endpoint, resource: string): string {
 	if (ep.path === '/bot/recreate_token' && method === 'POST') return 'recreateTokenSelf';
 	if (ep.path === '/threads' && method === 'POST') return 'createStandalone';
 	if (ep.path === '/video_room_links' && method === 'POST') return 'createVideoRoomLink';
+	if (ep.path === '/video_rooms/{video_room_id}/recording') return method === 'POST' ? 'startVideoCallRecording' : 'stopVideoCallRecording';
 	if (ep.path === '/chats/exports' && method === 'POST') return 'requestExport';
 	if (ep.path === '/chats/exports/{id}' && method === 'GET') return 'downloadExport';
 	if (ep.path === '/messages/{id}/link_previews' && method === 'POST') return 'unfurl';
